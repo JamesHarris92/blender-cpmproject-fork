@@ -10,7 +10,7 @@ Implemented in the current development branch:
 - Import the six vanilla player parts and their nested cube children.
 - Import the skin image into a Blender material (optional).
 - Import box UVs and per-face UVs, using the project's declared UV grid dimensions.
-- Retain the imported config.json in a Blender Text datablock so unimplemented CPM config fields can survive export.
+- Retain imported config.json in a Blender Text datablock; preserve project-level settings and unsupported root entries where they are not replaced.
 - Export supported core-part geometry and skin image.
 - Preserve custom UV-grid dimensions when CPM's customGridSize option is enabled, and check the required matching aspect ratio.
 - Avoid crashing when the skin image is absent; leave unsupported CPM root parts from the original config untouched.
@@ -18,6 +18,7 @@ Implemented in the current development branch:
 Known limitations:
 - Cape, elytra, armor, and other non-core root groups are not yet represented as editable Blender objects.
 - Extra archive assets beyond skin.png are not yet round-tripped.
+- Unknown CPM metadata attached to child elements may be lost when those children are reconstructed for export.
 - Animation, effects, and advanced CPM properties are not yet mapped to Blender.
 - Export still assumes child objects can be represented as CPM cube elements; arbitrary Blender meshes, modifiers, and procedural materials are not yet baked or converted.
 - Full Blender 5.3 runtime testing has not yet been completed.
