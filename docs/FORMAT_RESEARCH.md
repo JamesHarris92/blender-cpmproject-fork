@@ -14,7 +14,7 @@ The Blockbench plugin is an implementation reference. It is not a published form
 - It recognizes texture identifiers skin, cape, elytra, armor1, armor2, and desc_icon; some are represented by PNG assets while armor textures have separate flags.
 - The vanilla part definitions include head, body, both arms, both legs, cape, elytra wings, and armor-related parts.
 - The codec constructs nested element data and handles both box UVs and face UVs. The plugin warns that loose root-level cubes are unsupported.
-- CPM element data includes fields beyond position/size/UV, so treating the project as only six cubes is insufficient.
+- CPM element data includes fields beyond position/size/UV. The runtime ElementsLoaderV1 reads customPart, dup, storeID, showInEditor, locked, disableVanillaAnim, name/nameColor on root parts; child elements additionally carry texture, textureSize, rscale, scale, color, glow, recolor, hidden, singleTex, extrude, itemRenderer, copyTransform, and other fields.
 - CPM runtime source (TexturesLoaderV1 and SkinSettingsPopup) confirms that skinSize is the UV grid size, not necessarily the PNG pixel dimensions. With textures.skin.customGridSize enabled, UV-grid dimensions may differ from image dimensions, but CPM's UI tooltip says the aspect ratio should match. When customGridSize is disabled, the grid follows the image dimensions. The runtime also rejects editable texture images larger than ETextures.MAX_TEX_SIZE; the inspected runtime constant is 8192 pixels per dimension.
 
 ## Confirmed defects in the inherited Blender add-on
@@ -28,10 +28,10 @@ The Blockbench plugin is an implementation reference. It is not a published form
 ## Open research items
 - Current CPM runtime version compatibility and whether the project codec format has changed beyond version 1.
 - Any additional constraints imposed by specific runtime targets or texture formats.
-- Texture asset naming and serialization for all supported texture slots.
+- Texture asset naming and serialization for all supported texture slots. Runtime TextureSheetType defines skin (64x64), cape (64x32), elytra (64x32), list_icon (8x8), and armor1/armor2 (64x32; non-editable default sheets).
 - Face UV rotation/coordinate conventions and mirror behavior.
 - All element types, root groups, and CPM-specific element properties.
-- Animation, effects, and behavior data structures.
+- Animation, effects, and behavior data structures. ProjectIO registers AnimationsLoaderV1, DescriptionLoaderV1, PropertiesLoaderV1, TemplateLoaderV1, and TagsLoaderV1 in addition to elements and textures.
 - Alpha, glow/emission, recolor, and other rendering semantics.
 
 ## Engineering rule
