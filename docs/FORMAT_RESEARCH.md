@@ -25,6 +25,17 @@ The Blockbench plugin is an implementation reference. It is not a published form
 - Import/export operators expose import-oriented options on the export operator.
 - The exporter serializes every child object's bounds as a CPM cube without first verifying that the object is a compatible cube mesh.
 
+## Additional project files confirmed in CPM runtime
+
+ProjectIO V1 registers these project loaders:
+- config.json: elements, properties, and texture metadata.
+- animations/*.json: separate animation files. Animation frames reference model elements by storeID and store per-component position, rotation, color, visibility, and scale; animation metadata includes duration, priority, loop, interpolation, layer/property flags, and related fields.
+- anim_enc.json: animation encoding layer settings.
+- description.json and desc_icon.png: model description, camera framing, copy protection, and a 256x256 icon.
+- tags/items.json, tags/blocks.json, tags/entities.json, and tags/biomes.json: tag definitions.
+
+ProjectIO reports project file version 1. The current Blender fork stores config.json in the .blend, but does not yet preserve these additional archive paths on export.
+
 ## Open research items
 - Current CPM runtime version compatibility and whether the project codec format has changed beyond version 1.
 - Any additional constraints imposed by specific runtime targets or texture formats.
