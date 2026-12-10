@@ -579,7 +579,7 @@ def apply_copy_transform_drivers():
                 variable.name = 'src'
                 variable.type = 'SINGLE_PROP'
                 variable.targets[0].id = source
-                variable.targets[0].data_path = path
+                variable.targets[0].data_path = '["cpm_anim_color_' + channel + '"]'
                 driver.expression = 'src'
 , 'LAYER'), ('$value
         if bpy.data.actions.get(action_name) is not None:
