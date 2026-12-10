@@ -332,6 +332,8 @@ def add_child(child_obj, data, depth=0):
         child_data = copy.deepcopy(child_template)
     if not isinstance(child_data, dict):
         child_data = copy.deepcopy(child_template)
+    # Children are rebuilt from the current Blender hierarchy below.
+    child_data.pop('children', None)
 
     print('{} {}'.format(' '*depth, child_obj.name))
 
