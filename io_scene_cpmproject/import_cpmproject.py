@@ -540,6 +540,13 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_rscale'] = [float(child.get('rscale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
         cube['cpm_mesh_scale'] = [float(child.get('scale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
         cube['cpm_color'] = str(child.get('color', '0'))
+        try:
+            color_rgb = int(str(child.get('color', '0')).replace('#', ''), 16)
+        except (TypeError, ValueError):
+            color_rgb = 0xffffff
+        cube['cpm_color_r'] = float((color_rgb >> 16) & 255)
+        cube['cpm_color_g'] = float((color_rgb >> 8) & 255)
+        cube['cpm_color_b'] = float(color_rgb & 255)
         cube['cpm_glow'] = bool(child.get('glow', False))
         cube['cpm_recolor'] = bool(child.get('recolor', False))
         cube['cpm_hidden'] = bool(child.get('hidden', False))
