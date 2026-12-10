@@ -1,41 +1,41 @@
 # Blender CPMProject tools
 
-A modernization of Ximmer's Blender importer/exporter for Minecraft Customizable Player Models (CPM). The goal is a Blender-native authoring workflow that keeps Blender as the editable source of truth and exports validated CPM project files.
+A Blender-native importer/exporter for Minecraft Customizable Player Models (CPM) project files.
 
-## Current development status
+## Current status
 
-This is an early development branch. It is not yet a complete CPM editor or a guaranteed lossless round-trip tool.
+This is an experimental development build, not yet a complete CPM editor or a guaranteed lossless semantic round-trip tool. The current branch contains substantially more work than the original importer, but it still needs Blender runtime and real-project validation.
 
-Implemented in the current development branch:
-- Import the six vanilla player parts and their nested cube children.
-- Import the skin image into a Blender material (optional).
-- Import box UVs and per-face UVs, using the project's declared UV grid dimensions.
-- Retain imported config.json in a Blender Text datablock; preserve project-level settings and unsupported root entries where they are not replaced.
-- Preserve non-config ZIP members (animations, description, tags, auxiliary textures, and unknown files) byte-for-byte in Blender Text datablocks and restore them on export.
-- Export supported core-part geometry and skin image.
-- Preserve custom UV-grid dimensions when CPM's customGridSize option is enabled, and check the required matching aspect ratio.
-- Avoid crashing when the skin image is absent; leave unsupported CPM root parts from the original config untouched.
+### Implemented in the current development branch
 
-Known limitations:
-- Cape, elytra, armor, and other non-core root groups are not yet represented as editable Blender objects.
-- Additional CPM archive content is not yet round-tripped, including cape/elytra/armor textures, animations/*.json, anim_enc.json, description.json, desc_icon.png, and tags/*.json.
-- Original child-element JSON is retained on imported Blender objects, so unedited CPM-specific child fields survive export; fields currently mapped to Blender geometry/UVs are updated.
-- Animation, effects, and advanced CPM properties are not yet mapped to Blender.
-- Export still assumes child objects can be represented as CPM cube elements; arbitrary Blender meshes, modifiers, and procedural materials are not yet baked or converted.
-- Full Blender 5.3 runtime testing has not yet been completed.
+- Import/export of the six vanilla player roots, supported additional CPM root groups (cape, elytra and armor), and nested cube children.
+- Root transforms, visibility, duplicate/custom-root identity metadata, and a broad set of child-element properties.
+- Skin image materials, box UVs, per-face UVs, custom UV-grid dimensions, and packaged fallback texture sheets for cape, elytra and armor materials.
+- Preservation of non-config archive members, including auxiliary images and unsupported/unknown files, through Blender Text datablocks.
+- Editable Blender Text documents for project descriptions, tags, templates, animation JSON and animation encoding metadata.
+- Blender Action previews and export mapping for supported animation channels and metadata.
+- Editable scene properties for player scaling, first-person hand transforms, skin type and several project-level settings.
+- Template display/argument metadata mapping.
+- Python syntax validation through GitHub Actions.
+
+### Important limitations
+
+- Syntax CI is not a Blender runtime test. The current build has not yet been verified on Blender 5.3 Android after the latest changes.
+- Some CPM semantics are still represented as editable custom properties or JSON documents rather than full Blender-native controls.
+- Animation channels and special cases need fixture-based verification; do not assume every CPM animation feature round-trips correctly yet.
+- Texture-sheet fallback materials and all root-to-sheet mappings need real project validation. Texture baking and full animated-texture authoring are not complete.
+- Templates, descriptions, tags and several advanced CPM properties need deeper editable UI and semantic round-trip coverage.
+- Archive preservation stores non-config assets as base64 text and may increase .blend memory/storage use, especially for large images.
 
 ## Install
 
-1. Download the repository as a ZIP, or use the ZIP built from the development branch.
-2. In Blender, open Preferences > Get Extensions/Add-ons and install the ZIP using the local install option (the exact menu label depends on Blender version).
-3. Enable **Minecraft CPMProject**.
-4. Use File > Import > Minecraft (.cpmproject) or File > Export > Minecraft (.cpmproject).
+Download the development-branch ZIP and install it as a Blender add-on. The repository root contains the add-on package entry point. In Blender, use Preferences to install the ZIP, enable **Minecraft CPMProject**, then use File > Import/Export > Minecraft (.cpmproject).
 
-## Format research and roadmap
+## Development references
 
+- [CPM feature matrix](docs/CPM_FEATURE_MATRIX.md)
+- [Development handoff](docs/HANDOFF.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Format research](docs/FORMAT_RESEARCH.md)
-- [Development roadmap](docs/ROADMAP.md)
 
-## Compatibility
-
-Development target: Blender 5.3, with compatibility retained for Blender 4.x where practical. CPM format behavior is being checked against the CPM runtime source and its Blockbench codec; unsupported fields should be preserved rather than silently rewritten.
+Target: Blender 5.3 on Android where practical, with Blender 4.x+ compatibility as a secondary goal.
