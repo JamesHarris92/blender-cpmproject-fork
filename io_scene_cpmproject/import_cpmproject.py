@@ -377,9 +377,25 @@ def load(context,
         if not isinstance(data, dict) or not isinstance(data.get('elements'), list):
             print('Invalid CPM config: elements must be a list')
             return {"CANCELLED"}
+        if int(data.get('version', 1)) != 1:
+            print('Unsupported CPM project version: {}'.format(data.get('version')))
+            return {"CANCELLED"}
         if not isinstance(data.get('skinSize'), dict) or 'x' not in data['skinSize'] or 'y' not in data['skinSize']:
             print('Invalid CPM config: skinSize must contain x and y')
             return {"CANCELLED"}
+        try:
+            grid_width = int(data['skinSize']['x'])
+            grid_height = int(data['skinSize']['y'])
+        except (TypeError, ValueError):
+            print('Invalid CPM config: skinSize dimensions must be integers')
+            return {"CANCELLED"}
+        if grid_width <= 0 or grid_height <= 0:
+            print('Invalid CPM config: skinSize dimensions must be positive')
+            return {"CANCELLED"}
+        for index, element in enumerate(data['elements']):
+            if not isinstance(element, dict) or not isinstance(element.get('id'), str):
+                print('Invalid CPM config: element {} has no valid id'.format(index))
+                return {"CANCELLED"}
 
         context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
         objects = []
