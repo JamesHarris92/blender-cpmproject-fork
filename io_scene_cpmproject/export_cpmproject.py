@@ -327,12 +327,14 @@ def vec3_sub(a, b):
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 
 def add_child(child_obj, data, depth=0, texture_size=None):
-    if child_obj.type != 'MESH':
-        raise ValueError('CPM export currently supports mesh cube children only: ' + child_obj.name)
-    if len(child_obj.data.vertices) != 8 or len(child_obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in child_obj.data.polygons):
-        raise ValueError('CPM export requires an unmodified six-face cube mesh: ' + child_obj.name)
-    if any(mod.show_viewport for mod in child_obj.modifiers):
-        raise ValueError('Apply or disable modifiers before CPM export: ' + child_obj.name)
+    is_item_renderer = child_obj.type == 'EMPTY' and bool(child_obj.get('cpm_item_renderer', ''))
+    if child_obj.type != 'MESH' and not is_item_renderer:
+        raise ValueError('CPM export supports cube meshes and item-renderer empties only: ' + child_obj.name)
+    if child_obj.type == 'MESH':
+        if len(child_obj.data.vertices) != 8 or len(child_obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in child_obj.data.polygons):
+            raise ValueError('CPM export requires an unmodified six-face cube mesh: ' + child_obj.name)
+        if any(mod.show_viewport for mod in child_obj.modifiers):
+            raise ValueError('Apply or disable modifiers before CPM export: ' + child_obj.name)
     source_json = child_obj.get('cpm_source_json', '')
     try:
         child_data = json.loads(source_json) if source_json else copy.deepcopy(child_template)
@@ -387,6 +389,21 @@ def add_child(child_obj, data, depth=0, texture_size=None):
         except (TypeError, ValueError):
             pass
     child_data['pos'] = to_vec3(zy(child_obj.matrix_local.to_translation()))
+    rotation = child_obj.matrix_local.to_euler()
+    rotation = [math.degrees(i) for i in rotation]
+    child_data['rotation'] = to_vec3(zy(rotation))
+
+    if is_item_renderer:
+        offset = list(child_obj.get('cpm_offset', [0.0, 0.0, 0.0]))
+        source_size = list(child_obj.get('cpm_source_size', [1.0, 1.0, 1.0]))
+        child_data['offset'] = to_vec3(offset)
+        child_data['size'] = to_vec3(source_size)
+        child_data['itemRenderer'] = str(child_obj.get('cpm_item_renderer', child_data.get('itemRenderer', '')))
+        if child_obj.children:
+            child_data['children'] = []
+            for child in child_obj.children:
+                child_data['children'].append(add_child(child, data, depth + 1, texture_size))
+        return child_data
 
     bounds = [max(corner[i] for corner in child_obj.bound_box) - min(corner[i] for corner in child_obj.bound_box) for i in range(3)]
     size = [bounds[0], bounds[1], -bounds[2]]
@@ -402,10 +419,6 @@ def add_child(child_obj, data, depth=0, texture_size=None):
         if abs(float(source_size[2])) < 0.000001 and bounds[1] <= 0.0011:
             size_cpm[2] = 0.0
     child_data['size'] = to_vec3(size_cpm)
-
-    rotation = child_obj.matrix_local.to_euler()
-    rotation = [math.degrees(i) for i in rotation]
-    child_data['rotation'] = to_vec3(zy(rotation))
 
     offset = child_obj.data.vertices[1].co
     child_data['offset'] = to_vec3(zy(offset))
