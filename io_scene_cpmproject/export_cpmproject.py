@@ -436,8 +436,8 @@ def add_child(child_obj, data, depth=0, texture_size=None):
                     all(abs(a - b) < 0.000001 for a, b in zip(current_uv, original_uv)))
     if not uv_unchanged:
         if child_data.get('singleTex', False) or child_data.get('extrude', False):
-            texel_scale = int(child_data.get('textureSize', 0))
-            if texel_scale <= 0:
+            texel_scale = abs(int(child_data.get('textureSize', 0)))
+            if texel_scale == 0:
                 raise ValueError('CPM singleTex/extrude UV edits require textureSize greater than zero: ' + child_obj.name)
             first_face = mesh.polygons[0]
             origin_uv = uv_layer[first_face.loop_start + 2].uv
