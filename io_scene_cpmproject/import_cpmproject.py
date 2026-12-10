@@ -223,6 +223,41 @@ def process_uv(cube, uv, size, skinSize, mirror):
         uv_layer[k + (2 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + 0 + y) / skinSize[1]
         uv_layer[k + (3 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + h + y) / skinSize[1]
 
+def process_effect_uv(cube, uv, size, texture_size, sheet_size, single_tex=False, extrude=False, mc_scale=0.0):
+    """Map CPM single-texture and extruded-plane UV modes."""
+    if texture_size <= 0:
+        return
+    dx, dy, dz = [abs(float(v)) for v in size]
+    if extrude:
+        width = dx * texture_size
+        height = dy * texture_size
+    elif single_tex and mc_scale == 0 and (dx == 0 or dy == 0 or dz == 0):
+        if dx == 0:
+            width, height = dz * texture_size, dy * texture_size
+        elif dy == 0:
+            width, height = dx * texture_size, dz * texture_size
+        else:
+            width, height = dx * texture_size, dy * texture_size
+    else:
+        side = max(math.ceil(dx), math.ceil(dy), math.ceil(dz)) * texture_size
+        width, height = side, side
+
+    x0 = float(uv[0]) * texture_size
+    y0 = float(uv[1]) * texture_size
+    x1 = x0 + width
+    y1 = y0 + height
+    coords = (
+        (x1 / sheet_size[0], 1.0 - y1 / sheet_size[1]),
+        (x1 / sheet_size[0], 1.0 - y0 / sheet_size[1]),
+        (x0 / sheet_size[0], 1.0 - y0 / sheet_size[1]),
+        (x0 / sheet_size[0], 1.0 - y1 / sheet_size[1]),
+    )
+    uv_layer = cube.data.uv_layers.active.data
+    for face in cube.data.polygons:
+        for loop_index, coord in enumerate(coords):
+            uv_layer[face.loop_start + loop_index].uv = coord
+
+
 def load(context,
          filepath,
          import_uvs = True,               # import face uvs
@@ -659,9 +694,13 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         ]
 
         if import_uvs:
-            process_uv(cube, uv, size, skin_size, mirror)
-            if 'faceUV' in child:
-                process_faceuv(cube, child['faceUV'], skin_size)
+            if child.get('extrude', False) or child.get('singleTex', False):
+                process_effect_uv(cube, uv, size, int(child.get('textureSize', 0)), skin_size,
+                                  bool(child.get('singleTex', False)), bool(child.get('extrude', False)), mcScale)
+            else:
+                process_uv(cube, uv, size, skin_size, mirror)
+                if 'faceUV' in child:
+                    process_faceuv(cube, child['faceUV'], skin_size)
         if cube.data.uv_layers.active is not None:
             cube['cpm_uv_snapshot'] = [float(component) for loop in cube.data.uv_layers.active.data for component in loop.uv]
 
