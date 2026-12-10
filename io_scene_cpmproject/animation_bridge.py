@@ -141,7 +141,17 @@ def build_animation_actions(scene, editable_json_files):
         animation_type = 'POSE' if file_prefix == 'v' else 'CUSTOM_POSE' if file_prefix == 'c' else 'GESTURE'
         display_name = encoded_name
         if file_prefix == 'g':
-            for name_prefix, type_name in (('$layer
+            for name_prefix, type_name in (
+                (chr(36) + 'layer' + chr(36), 'LAYER'),
+                (chr(36) + 'value' + chr(36), 'VALUE_LAYER'),
+                (chr(36) + 'pre' + chr(36), 'SETUP'),
+                (chr(36) + 'post' + chr(36), 'FINISH'),
+            ):
+                if encoded_name.startswith(name_prefix):
+                    animation_type = type_name
+                    display_name = encoded_name[len(name_prefix):]
+                    break
+        action_name = 'CPM - ' + display_name
         if bpy.data.actions.get(action_name) is not None:
             action_name += ' [' + filename[:24] + ']'
         action = bpy.data.actions.new(action_name)
@@ -341,7 +351,14 @@ def export_animation_documents(editable_json_files):
         additive = bool(action.get('cpm_additive', False))
         display_name = str(action.get('cpm_display_name', data.get('name', 'Unnamed')))
         animation_type = str(action.get('cpm_type', 'GESTURE'))
-        type_prefixes = {'LAYER': '$layer
+        type_prefixes = {
+            'LAYER': chr(36) + 'layer' + chr(36),
+            'VALUE_LAYER': chr(36) + 'value' + chr(36),
+            'SETUP': chr(36) + 'pre' + chr(36),
+            'FINISH': chr(36) + 'post' + chr(36),
+        }
+        data['name'] = type_prefixes.get(animation_type, '') + display_name
+        data['additive'] = additive
         data['duration'] = int(action.get('cpm_duration_ms', data.get('duration', 1000)))
         data['loop'] = bool(action.get('cpm_loop', data.get('loop', False)))
         data['interpolator'] = str(action.get('cpm_interpolator', data.get('interpolator', 'poly_loop'))).lower()
