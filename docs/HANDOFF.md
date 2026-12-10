@@ -71,3 +71,14 @@ At the start of every follow-up thread:
 4. Make incremental commits with clear messages.
 5. Update this handoff after meaningful changes, including exact commits, what is tested, and what remains untested.
 6. Do not claim Android runtime validation unless the user tested it or a real Blender runtime test was run.
+
+
+## Full base-CPM feature pass (active)
+- User direction (2026-12-10): do not send micro-updates or request intermediate testing. Complete the base CPM feature compatibility pass first; user will test only after the full pass is ready. Keep tool output silent in chat to protect mobile heap.
+- New authoritative checklist: `docs/CPM_FEATURE_MATRIX.md`. It was created from CPM source inspected at `tom5454/CustomPlayerModels` master commit `129b76fc7561fb0947107fe45a954881ac774921`.
+- The checklist covers all ProjectIO V1 loaders: elements, properties, templates, animations/animation encoding, textures/animated textures, descriptions/icons, and tags; plus geometry/root groups and all serialized element properties.
+- Important distinction: opaque JSON/archive preservation is not feature support. A feature is complete only when it is editable in Blender, exports correctly, and passes a semantic round-trip fixture. The existing archive preservation remains useful as a safety net for unsupported/unknown data.
+- Current status: foundation only; base CPM feature-complete status is NOT achieved. No intermediate user test is requested.
+- Work order: CPM project schema/loader coverage; all root types and duplicate/storeID identity; complete child geometry/properties; every texture sheet and animated texture; player scaling/first-person/player settings; description/icon/tags/templates; complete animation authoring/encoding; validation and regression fixtures. Follow dependencies where source requires.
+- Release gates are documented in `docs/CPM_FEATURE_MATRIX.md`. Update its checkboxes only after implementation and fixture evidence. Do not mark features complete based only on source JSON pass-through or static syntax checks.
+- User's Android target remains Blender 5.3 on Galaxy A17 (4 GB). Avoid desktop-only dependencies and avoid memory-heavy designs; archive base64 storage still needs real device validation.
