@@ -1,0 +1,251 @@
+import json
+import math
+import os
+
+import bpy
+from mathutils import Vector
+
+
+ROOT_STORE_IDS = {
+    'head': 0,
+    'body': 1,
+    'left_arm': 2,
+    'right_arm': 3,
+    'left_leg': 4,
+    'right_leg': 5,
+}
+
+
+def _vec3(data, default=(0.0, 0.0, 0.0)):
+    if not isinstance(data, dict):
+        return list(default)
+    return [float(data.get(k, default[i])) for i, k in enumerate(('x', 'y', 'z'))]
+
+
+def _cpm_to_blender(values):
+    return Vector((values[0], values[2], -values[1]))
+
+
+def _hex_color(value):
+    try:
+        rgb = int(str(value).replace('#', ''), 16)
+        return ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)
+    except (TypeError, ValueError):
+        return (255, 255, 255)
+
+
+def _object_store_map():
+    candidates = {}
+    ambiguous = set()
+    for obj in bpy.data.objects:
+        if 'cpm_root_index' in obj:
+            root_id = str(obj.get('cpm_root_id', '')).lower()
+            store_id = int(obj.get('cpm_root_store_id', ROOT_STORE_IDS.get(root_id, -1)))
+        elif 'cpm_store_id' in obj:
+            store_id = int(obj.get('cpm_store_id', -1))
+        else:
+            continue
+        if store_id < 0:
+            continue
+        if store_id in candidates:
+            ambiguous.add(store_id)
+        else:
+            candidates[store_id] = obj
+    for store_id in ambiguous:
+        candidates.pop(store_id, None)
+    return candidates
+
+
+def _set_interpolation(action, slot, interpolator, loop):
+    try:
+        strip = action.layers[0].strips[0]
+        channelbag = strip.channelbag(slot)
+        if channelbag is None:
+            return
+        if interpolator in ('NO_INTERPOLATE', 'no_interpolate'):
+            mode = 'CONSTANT'
+        elif str(interpolator).upper().startswith('LINEAR'):
+            mode = 'LINEAR'
+        else:
+            mode = 'BEZIER'
+        for curve in channelbag.fcurves:
+            for point in curve.keyframe_points:
+                point.interpolation = mode
+            if loop:
+                try:
+                    curve.modifiers.new(type='CYCLES')
+                except (RuntimeError, TypeError):
+                    pass
+            curve.update()
+    except (AttributeError, IndexError, TypeError):
+        pass
+
+
+def build_animation_actions(scene, editable_json_files):
+    """Build muted, editable Blender Actions from CPM V1 animation documents.
+
+    The original CPM JSON Text datablocks remain the lossless export source. Actions
+    provide native transform/visibility/color keyframes for Blender editing/preview.
+    """
+    if not isinstance(editable_json_files, dict):
+        return
+    objects_by_store = _object_store_map()
+    if not objects_by_store:
+        return
+
+    fps = float(scene.render.fps) / max(float(scene.render.fps_base), 0.0001)
+    for source_path, text_name in editable_json_files.items():
+        if not source_path.startswith('animations/') or not source_path.endswith('.json'):
+            continue
+        text_block = bpy.data.texts.get(text_name)
+        if text_block is None:
+            continue
+        try:
+            data = json.loads(text_block.as_string())
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(data.get('frames'), list):
+            continue
+        frames = data.get('frames', [])
+        if not frames:
+            continue
+
+        # Collect only referenced, unambiguous CPM elements.
+        frame_components = []
+        referenced = set()
+        for frame in frames:
+            components = frame.get('components', []) if isinstance(frame, dict) else []
+            current = {}
+            for component in components:
+                if not isinstance(component, dict):
+                    continue
+                try:
+                    store_id = int(component.get('storeID', -1))
+                except (TypeError, ValueError):
+                    continue
+                obj = objects_by_store.get(store_id)
+                if obj is None:
+                    continue
+                current[obj.name] = component
+                referenced.add(obj.name)
+            frame_components.append(current)
+        if not referenced:
+            continue
+
+        filename = os.path.basename(source_path)
+        display_name = str(data.get('name', filename))
+        action_name = 'CPM - ' + display_name
+        if bpy.data.actions.get(action_name) is not None:
+            action_name += ' [' + filename[:24] + ']'
+        action = bpy.data.actions.new(action_name)
+        action.use_fake_user = True
+        action['cpm_source_path'] = source_path
+        action['cpm_display_name'] = display_name
+        action['cpm_additive'] = bool(data.get('additive', False))
+        action['cpm_duration_ms'] = int(data.get('duration', 1000) or 1000)
+        action['cpm_loop'] = bool(data.get('loop', False))
+        action['cpm_interpolator'] = str(data.get('interpolator', 'poly_loop'))
+        action['cpm_priority'] = int(data.get('priority', 0) or 0)
+        action['cpm_order'] = int(data.get('order', 0) or 0)
+        action['cpm_group'] = str(data.get('group', '') or '')
+        action['cpm_is_property'] = bool(data.get('isProperty', False))
+        action['cpm_command'] = bool(data.get('command', False))
+        action['cpm_layer_controlled'] = bool(data.get('layerControlled', True))
+        action['cpm_layer_default'] = float(data.get('layerDefault', 0.0) or 0.0)
+        action['cpm_max_value'] = int(data.get('maxValue', 100) or 100)
+        action['cpm_interpolate_value'] = bool(data.get('interpolateVal', True))
+        action['cpm_must_finish'] = bool(data.get('mustFinish', False))
+        action['cpm_hidden'] = bool(data.get('hidden', False))
+
+        layer = action.layers.new('CPM Animation')
+        strip = layer.strips.new(type='KEYFRAME')
+        duration_ms = max(int(data.get('duration', 1000) or 1000), 1)
+        frame_step = duration_ms * fps / 1000.0 / max(len(frames), 1)
+        additive = bool(data.get('additive', False))
+        filename_token = filename[:32]
+
+        for object_name in sorted(referenced):
+            obj = bpy.data.objects.get(object_name)
+            if obj is None:
+                continue
+            component_samples = [components.get(object_name) for components in frame_components]
+            if not any(sample is not None for sample in component_samples):
+                continue
+
+            slot = action.slots.new(id_type='OBJECT', name=obj.name)
+            strip.channelbag(slot, ensure=True)
+            animation_data = obj.animation_data_create()
+            previous_action = animation_data.action
+            previous_slot = getattr(animation_data, 'action_slot', None)
+            base_location = obj.location.copy()
+            base_rotation = obj.rotation_euler.copy()
+            base_scale = obj.scale.copy()
+            is_root = 'cpm_root_index' in obj
+
+            animation_data.action = action
+            animation_data.action_slot = slot
+            obj.rotation_mode = 'XYZ'
+
+            for frame_index, component in enumerate(component_samples):
+                if component is None:
+                    continue
+                frame_number = 1.0 + frame_index * frame_step
+                position = _cpm_to_blender(_vec3(component.get('pos')))
+                rotation = _cpm_to_blender(_vec3(component.get('rotation')))
+                if is_root and not additive:
+                    position += _cpm_to_blender((0.0, -24.0, 0.0))
+                if additive:
+                    position += base_location
+                    rotation = base_rotation + Vector(tuple(math.radians(v) for v in rotation))
+                else:
+                    rotation = Vector(tuple(math.radians(v) for v in rotation))
+                scale_data = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
+                scale_factor = Vector(scale_data)
+                target_scale = Vector((base_scale.x * scale_factor.x,
+                                       base_scale.y * scale_factor.y,
+                                       base_scale.z * scale_factor.z))
+                visible = bool(component.get('show', True))
+                color = _hex_color(component.get('color', 'ffffff'))
+
+                obj.location = position
+                obj.rotation_euler = rotation
+                obj.scale = target_scale
+                obj.hide_viewport = not visible
+                obj.hide_render = not visible
+                obj['cpm_anim_color_r'] = float(color[0])
+                obj['cpm_anim_color_g'] = float(color[1])
+                obj['cpm_anim_color_b'] = float(color[2])
+
+                for path in ('location', 'rotation_euler', 'scale', 'hide_viewport', 'hide_render'):
+                    obj.keyframe_insert(data_path=path, frame=frame_number, group='CPM Animation')
+                for prop in ('cpm_anim_color_r', 'cpm_anim_color_g', 'cpm_anim_color_b'):
+                    obj.keyframe_insert(data_path='["' + prop + '"]', frame=frame_number, group='CPM Animation')
+
+            _set_interpolation(action, slot, data.get('interpolator', 'poly_loop'), bool(data.get('loop', False)))
+
+            # Keep the original scene action intact; put this CPM animation on a
+            # muted NLA track so it can be enabled deliberately in the NLA editor.
+            animation_data.action = previous_action
+            if previous_action is not None:
+                try:
+                    animation_data.action_slot = previous_slot
+                except (AttributeError, TypeError):
+                    pass
+            else:
+                try:
+                    animation_data.action_slot = None
+                except (AttributeError, TypeError):
+                    pass
+            try:
+                track_name = 'CPM ' + filename_token
+                old_track = animation_data.nla_tracks.get(track_name)
+                if old_track is not None:
+                    animation_data.nla_tracks.remove(old_track)
+                track = animation_data.nla_tracks.new()
+                track.name = track_name
+                track.mute = True
+                nla_strip = track.strips.new(action.name, 1.0, action)
+                nla_strip.action_slot = slot
+            except (AttributeError, RuntimeError, TypeError):
+                # The Action remains in bpy.data.actions even if NLA is unavailable.
+                pass
