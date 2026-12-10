@@ -510,6 +510,8 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_face_uv'] = json.dumps(child.get('faceUV')) if 'faceUV' in child else ''
         cube['cpm_item_renderer'] = str(child.get('itemRenderer', ''))
         cube['cpm_copy_transform'] = json.dumps(child.get('copyTransform')) if 'copyTransform' in child else ''
+        mesh_scale = child.get('scale', {})
+        cube.scale = [float(mesh_scale.get(k, 1.0)) for k in ('x', 'y', 'z')]
 
         if import_uvs:
             process_uv(cube, uv, size, skin_size, mirror)
@@ -517,7 +519,50 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 process_faceuv(cube, child['faceUV'], skin_size)
 
         if material is not None:
-            cube.data.materials.append(material)
+            child_material = material
+            color_value = str(child.get('color', '0'))
+            try:
+                rgb = int(color_value.replace('#', ''), 16)
+                tint = (((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, 1.0)
+            except (TypeError, ValueError):
+                tint = (1.0, 1.0, 1.0, 1.0)
+            if (not child.get('texture', True) or child.get('recolor', False) or child.get('glow', False)):
+                child_material = material.copy()
+                child_material.name = 'CPM_' + cube.name
+                nodes = child_material.node_tree.nodes
+                links = child_material.node_tree.links
+                image_node = next((n for n in nodes if n.type == 'TEX_IMAGE'), None)
+                shader = next((n for n in nodes if n.type == 'BSDF_PRINCIPLED'), None)
+                if shader is not None:
+                    base_input = shader.inputs.get('Base Color')
+                    alpha_input = shader.inputs.get('Alpha')
+                    if not child.get('texture', True):
+                        if base_input:
+                            base_input.default_value = tint
+                        if alpha_input:
+                            alpha_input.default_value = 1.0
+                        if image_node is not None:
+                            for link in list(links):
+                                if link.from_node == image_node:
+                                    links.remove(link)
+                    elif child.get('recolor', False) and image_node is not None and base_input is not None:
+                        mix = nodes.new(type='ShaderNodeMixRGB')
+                        mix.blend_type = 'MULTIPLY'
+                        mix.inputs['Fac'].default_value = 1.0
+                        mix.inputs[2].default_value = tint
+                        links.new(image_node.outputs['Color'], mix.inputs[1])
+                        links.new(mix.outputs['Color'], base_input)
+                    if child.get('glow', False):
+                        emission_input = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
+                        emission_strength = shader.inputs.get('Emission Strength')
+                        if emission_input is not None:
+                            if image_node is not None and child.get('texture', True):
+                                links.new(image_node.outputs['Color'], emission_input)
+                            else:
+                                emission_input.default_value = tint
+                        if emission_strength is not None:
+                            emission_strength.default_value = 1.0
+            cube.data.materials.append(child_material)
 
         parent_without_movement(cube, parent)
 
