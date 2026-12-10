@@ -325,6 +325,12 @@ def vec3_sub(a, b):
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 
 def add_child(child_obj, data, depth=0):
+    if child_obj.type != 'MESH':
+        raise ValueError('CPM export currently supports mesh cube children only: ' + child_obj.name)
+    if len(child_obj.data.vertices) != 8 or len(child_obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in child_obj.data.polygons):
+        raise ValueError('CPM export requires an unmodified six-face cube mesh: ' + child_obj.name)
+    if any(mod.show_viewport for mod in child_obj.modifiers):
+        raise ValueError('Apply or disable modifiers before CPM export: ' + child_obj.name)
     source_json = child_obj.get('cpm_source_json', '')
     try:
         child_data = json.loads(source_json) if source_json else copy.deepcopy(child_template)
@@ -364,6 +370,8 @@ def add_child(child_obj, data, depth=0):
     ]
 
     mesh = child_obj.data
+    if mesh.uv_layers.active is None:
+        mesh.uv_layers.new(name='UVMap')
     uv_layer = mesh.uv_layers.active.data
     rot = 0
     child_data['faceUV'] = {}
