@@ -465,7 +465,9 @@ def load(context,
                 # go through the core parts
                 root_object = bpy.data.objects.get(element_id)
                 if root_object is None:
-                    # Preserve CPM parts not represented by this Blender scene.
+                    # Preserve imported CPM parts not represented by this add-on.
+                    if not source_config and element_id in alex_model:
+                        raise ValueError('Missing required core object: ' + element_id)
                     continue
 
                 if element_id in alex_model:
