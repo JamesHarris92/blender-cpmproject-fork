@@ -609,9 +609,10 @@ def load(context,
 
             for root_index, element in enumerate(data['elements']):
                 # Match by original element index, not ID: CPM allows duplicated roots.
+                has_indexed_roots = any('cpm_root_index' in obj for obj in bpy.data.objects)
                 root_object = next((obj for obj in bpy.data.objects
                                     if obj.get('cpm_root_index', -1) == root_index), None)
-                if root_object is None:
+                if root_object is None and not has_indexed_roots:
                     root_object = bpy.data.objects.get(element.get('id', ''))
                 if root_object is None:
                     continue
