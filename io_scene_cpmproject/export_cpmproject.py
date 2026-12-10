@@ -404,8 +404,18 @@ def load(context,
             # texture
             skin = bpy.data.images.get('skin.png')
 
-            data = copy.deepcopy(data_template)
-            data['skinSize'] = {'x': skin.size[0], 'y': skin.size[1] }
+            # Reuse the imported config so unknown CPM fields survive round trips.
+            source_config = bpy.context.scene.get('cpmproject_config', '')
+            try:
+                data = json.loads(source_config) if source_config else copy.deepcopy(data_template)
+            except (TypeError, ValueError):
+                data = copy.deepcopy(data_template)
+            if not isinstance(data, dict) or not isinstance(data.get('elements'), list):
+                data = copy.deepcopy(data_template)
+            if skin is not None:
+                data['skinSize'] = {'x': int(skin.size[0]), 'y': int(skin.size[1])}
+            elif not isinstance(data.get('skinSize'), dict):
+                data['skinSize'] = {'x': 64, 'y': 64}
 
             if skin is not None:
                 skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
@@ -419,7 +429,8 @@ def load(context,
                 # go through the core parts
                 root_object = bpy.data.objects.get(element_id)
                 if root_object is None:
-                    raise Exception('Missing core object \'{}\''.format(element_id))
+                    # Preserve CPM parts not represented by this Blender scene.
+                    continue
 
                 if element_id in alex_model:
                     model_pos = vec3_add(inv_zy(alex_model[element_id]['pos']), [0, 0, 24])
