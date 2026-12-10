@@ -377,8 +377,13 @@ def load(context,
         if not isinstance(data, dict) or not isinstance(data.get('elements'), list):
             print('Invalid CPM config: elements must be a list')
             return {"CANCELLED"}
-        if int(data.get('version', 1)) != 1:
-            print('Unsupported CPM project version: {}'.format(data.get('version')))
+        try:
+            project_version = int(data.get('version', 1))
+        except (TypeError, ValueError):
+            print('Invalid CPM project version')
+            return {"CANCELLED"}
+        if project_version != 1:
+            print('Unsupported CPM project version: {}'.format(project_version))
             return {"CANCELLED"}
         if not isinstance(data.get('skinSize'), dict) or 'x' not in data['skinSize'] or 'y' not in data['skinSize']:
             print('Invalid CPM config: skinSize must contain x and y')
