@@ -529,20 +529,6 @@ def load(context,
                     except (TypeError, ValueError):
                         pass
 
-            textures = data.get('textures', {})
-            texture_settings = textures.get('skin', {}) if isinstance(textures, dict) else {}
-            custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
-            if skin is not None and (skin.size[0] > 8192 or skin.size[1] > 8192):
-                raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
-            if skin is not None and custom_grid:
-                grid = data['skinSize']
-                if grid.get('x', 0) <= 0 or grid.get('y', 0) <= 0:
-                    raise ValueError('CPM custom UV grid dimensions must be positive')
-                image_ratio = float(skin.size[0]) / float(skin.size[1])
-                grid_ratio = float(grid['x']) / float(grid['y'])
-                if abs(image_ratio - grid_ratio) > 0.0001:
-                    raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios')
-
             # Apply editable texture metadata before validating each image/grid pair.
             texture_settings_text_name = scene.get('cpm_texture_settings_text', 'CPM_Texture_Settings')
             texture_settings_text = bpy.data.texts.get(texture_settings_text_name)
@@ -556,6 +542,20 @@ def load(context,
                         raise ValueError('CPM texture settings must be a JSON object')
                 except (TypeError, ValueError) as exc:
                     raise ValueError('Invalid CPM texture settings: {}'.format(exc))
+
+            textures = data.get('textures', {})
+            texture_settings = textures.get('skin', {}) if isinstance(textures, dict) else {}
+            custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
+            if skin is not None and (skin.size[0] > 8192 or skin.size[1] > 8192):
+                raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
+            if skin is not None and custom_grid:
+                grid = data['skinSize']
+                if grid.get('x', 0) <= 0 or grid.get('y', 0) <= 0:
+                    raise ValueError('CPM custom UV grid dimensions must be positive')
+                image_ratio = float(skin.size[0]) / float(skin.size[1])
+                grid_ratio = float(grid['x']) / float(grid['y'])
+                if abs(image_ratio - grid_ratio) > 0.0001:
+                    raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios')
 
             try:
                 imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
