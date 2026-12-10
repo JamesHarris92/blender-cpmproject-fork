@@ -308,8 +308,16 @@ def load(context,
                     pos = vec3_add(pos, element_pos)
                 offset = default['offset']
                 size = default['size']
+                # Root-part rotation is part of CPM's element data. Keep it on
+                # the Blender object so it remains editable and can round-trip.
+                root_rotation = element.get('rotation', {})
+                rotation = [
+                    float(root_rotation.get('x', 0.0)),
+                    float(root_rotation.get('y', 0.0)),
+                    float(root_rotation.get('z', 0.0)),
+                ]
 
-                cube = add_cube(pos, offset, [0,0,0], size, 0, element['id'], False)
+                cube = add_cube(pos, offset, rotation, size, 0, element['id'], False)
                 cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
 
                 if 'uv' in default:
