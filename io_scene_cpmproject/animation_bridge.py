@@ -472,8 +472,36 @@ def apply_copy_transform_drivers():
                 add_transform_driver(target, source, 'rotation_euler', target_axis,
                                      'ROT_' + blender_axis, sign, multiply, additive)
             if settings.get('s' + cpm_axis, False):
-                add_transform_driver(target, source, 'scale', target_axis,
-                                     'SCALE_' + blender_axis, 1.0, multiply, additive)
+                scale_prop = 'cpm_rscale_' + cpm_axis
+                mesh_scale = float(target.get('cpm_mesh_scale_' + cpm_axis, 1.0))
+                base_rscale = float(target.get(scale_prop, 1.0))
+                try:
+                    target.driver_remove('["' + scale_prop + '"]')
+                except (TypeError, RuntimeError):
+                    pass
+                prop_curve = target.driver_add('["' + scale_prop + '"]')
+                prop_driver = prop_curve.driver
+                prop_driver.type = 'SCRIPTED'
+                prop_var = prop_driver.variables.new()
+                prop_var.name = 'src'
+                prop_var.type = 'SINGLE_PROP'
+                prop_var.targets[0].id = source
+                prop_var.targets[0].data_path = '["' + scale_prop + '"]'
+                prop_driver.expression = ('{:.9g}+'.format(base_rscale) if additive else '') + 'src*{:.9g}'.format(multiply)
+
+                try:
+                    target.driver_remove('scale', target_axis)
+                except (TypeError, RuntimeError):
+                    pass
+                scale_curve = target.driver_add('scale', target_axis)
+                scale_driver = scale_curve.driver
+                scale_driver.type = 'SCRIPTED'
+                scale_var = scale_driver.variables.new()
+                scale_var.name = 'src'
+                scale_var.type = 'SINGLE_PROP'
+                scale_var.targets[0].id = source
+                scale_var.targets[0].data_path = '["' + scale_prop + '"]'
+                scale_driver.expression = '{:.9g}*('.format(mesh_scale) + ('{:.9g}+'.format(base_rscale) if additive else '') + 'src*{:.9g})'.format(multiply)
 
         if settings.get('cv', False):
             for path in ('hide_viewport', 'hide_render'):
@@ -491,7 +519,7 @@ def apply_copy_transform_drivers():
                 variable.targets[0].data_path = '["cpm_hidden"]'
                 driver.expression = 'src'
 
-        if settings.get('color', settings.get('r', False)):
+        if settings.get('color', False) or settings.get('r', False):
             for channel in ('r', 'g', 'b'):
                 path = '["cpm_color_' + channel + '"]'
                 try:
