@@ -244,7 +244,7 @@ def build_animation_actions(scene, editable_json_files):
                 target_scale = Vector((mesh_scale_blender.x * scale_factor.x,
                                        mesh_scale_blender.y * scale_factor.y,
                                        mesh_scale_blender.z * scale_factor.z))
-                visible = bool(component.get('show', True))
+                visible = bool(component.get('show', False))
                 color = _hex_color(component.get('color', 'ffffff'))
 
                 obj.location = position
