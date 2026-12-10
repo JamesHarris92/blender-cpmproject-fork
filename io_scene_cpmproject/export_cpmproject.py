@@ -762,6 +762,8 @@ def load(context,
                     texture_sheet = 'skin'
                 default_texture_size = {'skin': (64, 64), 'cape': (64, 32), 'elytra': (64, 32), 'armor1': (64, 32), 'armor2': (64, 32)}
                 size_data = data.get(texture_sheet + 'Size', {}) if texture_sheet != 'skin' else data.get('skinSize', {})
+                if not isinstance(size_data, dict):
+                    size_data = {}
                 texture_size = [
                     int(size_data.get('x', default_texture_size[texture_sheet][0])),
                     int(size_data.get('y', default_texture_size[texture_sheet][1])),
