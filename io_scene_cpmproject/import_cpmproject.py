@@ -7,6 +7,7 @@ from mathutils import Euler, Vector
 import tempfile
 import base64
 import hashlib
+from . import animation_bridge
 
 alex_model = {
     'head': {
@@ -499,6 +500,12 @@ def load(context,
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs)
                 objects.extend(child_objects)
 
+        # Convert CPM animation files into native, muted Blender Actions. The
+        # editable JSON documents remain the exact source for CPM export.
+        try:
+            animation_bridge.build_animation_actions(context.scene, editable_json_files)
+        except Exception as exc:
+            print('CPM animation preview could not be generated: {}'.format(exc))
 
     return {"FINISHED"}
 
