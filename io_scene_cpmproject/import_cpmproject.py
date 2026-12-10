@@ -285,6 +285,7 @@ def load(context,
                 size = default['size']
 
                 cube = add_cube(pos, offset, [0,0,0], size, 0, element['id'], False)
+                cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
 
                 if 'uv' in default:
                     uv = [default['uv']['x'], default['uv']['y']]
@@ -322,6 +323,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         mcScale = child['mcScale']
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child['name'])
+        cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
 
         if import_uvs:
             process_uv(cube, uv, size, skin_size, mirror)
