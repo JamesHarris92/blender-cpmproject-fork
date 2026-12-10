@@ -595,6 +595,8 @@ def load(context,
             custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
             if skin is not None and (skin.size[0] > 8192 or skin.size[1] > 8192):
                 raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
+            if skin is not None and (int(skin.size[0]) > 8192 or int(skin.size[1]) > 8192):
+                raise ValueError('CPM skin texture dimensions cannot exceed 8192 pixels')
             if skin is not None and custom_grid:
                 grid = data['skinSize']
                 if grid.get('x', 0) <= 0 or grid.get('y', 0) <= 0:
