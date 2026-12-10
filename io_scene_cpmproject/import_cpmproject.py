@@ -404,6 +404,10 @@ def load(context,
                 return {"CANCELLED"}
 
         context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
+        texture_settings_text = bpy.data.texts.get('CPM_Texture_Settings') or bpy.data.texts.new('CPM_Texture_Settings')
+        texture_settings_text.clear()
+        texture_settings_text.write(json.dumps(data.get('textures', {}), indent=2))
+        context.scene['cpm_texture_settings_text'] = texture_settings_text.name
         objects = []
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
