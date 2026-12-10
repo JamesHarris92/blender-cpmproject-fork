@@ -199,6 +199,7 @@ def load(context,
             return {"CANCELLED"}
 
         material = None
+        context.scene['cpmproject_skin_image'] = ''
 
         # textures
         if import_textures and 'skin.png' in zip_file.namelist():
@@ -210,8 +211,11 @@ def load(context,
             temp_file.close()
 
             image = bpy.data.images.load(temp_file.name)
+            image.pack()
+            os.unlink(temp_file.name)
             bpy.context.view_layer.update()
             image.name = 'skin.png'
+            context.scene['cpmproject_skin_image'] = image.name
 
             material = bpy.data.materials.new(name="skin")
             try:
