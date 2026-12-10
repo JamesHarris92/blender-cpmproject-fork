@@ -1,0 +1,100 @@
+# CPM base-feature compatibility matrix
+
+Reference: CPM source repository `tom5454/CustomPlayerModels`, inspected at master commit `129b76fc7561fb0947107fe45a954881ac774921`. The project codec currently reports `.cpmproject` version 1. This matrix is the acceptance checklist for the Blender bridge, not a claim that these features are implemented.
+
+**Status definitions**
+- [x] Verified implementation and round-trip coverage exists.
+- [~] Source data is retained/passed through, but is not yet editable as a Blender-native feature.
+- [ ] Not implemented or not yet verified.
+- [!] Requires format/runtime investigation or a fixture before implementation.
+
+A feature is not complete merely because its JSON survives in an opaque Text datablock. Completion requires editable representation, export, and a round-trip fixture.
+
+## Project container and metadata
+- [x] ZIP container and `config.json` version 1 import/export foundation.
+- [~] Unknown config fields retained through source-config preservation.
+- [~] Unknown archive members retained byte-for-byte through archive-entry preservation (large base64 Text datablocks need mobile memory validation).
+- [ ] Atomic, validated export and duplicate-entry/path collision tests.
+- [ ] Unsupported-version detection and clear compatibility report.
+- [ ] Full preservation tests for every known project file.
+
+## Geometry, roots, hierarchy, transforms
+- [~] Six vanilla roots: head, body, left/right arms, left/right legs (basic import).
+- [ ] CPM custom roots: cape, left/right elytra, helmet/body/arms/leggings/legs/feet armor roots.
+- [ ] Duplicated vanilla roots and custom root IDs with stable unique `storeID` mapping.
+- [ ] Arbitrary nested cube hierarchy.
+- [ ] Root and child position, rotation, pivot/offset, size, mesh scale, runtime scale and MC scale.
+- [ ] Mirror behavior and slim/default skin geometry.
+- [ ] Root/child visibility and editor visibility as separate properties.
+- [ ] Locking, naming, name color, generated/template state.
+- [ ] Exact cube face topology, face winding and per-face UV rotation.
+- [ ] Root groups and texture-sheet association.
+- [ ] Non-cube geometry / unsupported mesh reporting (CPM's serialized element model is cube-oriented).
+- [ ] Correct transforms when parent objects are moved, rotated, or scaled in Blender.
+
+## CPM element properties
+- [ ] Root: `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name`, `nameColor`.
+- [ ] Child: `texture`, `textureSize`, `offset`, `pos`, `rotation`, `size`, `rscale`, `scale`, `u`, `v`, `color`, `mirror`, `mcScale`.
+- [ ] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude`.
+- [ ] Child behavior: `itemRenderer`, `copyTransform`.
+- [ ] Child identity/organization: `storeID`, `locked`, `nameColor`, nested `children`.
+- [ ] Per-face `faceUV` and `autoUV` semantics.
+- [ ] All property defaults and enum values verified against runtime source.
+- [ ] Unknown future properties preserved without clobbering known editable values.
+
+## Texture sheets and UV
+- [~] Skin image import and basic material; skin UV grid handling.
+- [ ] Skin sheet: dimensions, custom grid, animation regions, frame time/count, direction and interpolation.
+- [ ] Cape sheet and cape texture.
+- [ ] Elytra sheet and texture.
+- [ ] List icon sheet (8x8).
+- [ ] Armor1/armor2 generated/default sheets and their root-group assignments.
+- [ ] Per-element texture enable/disable and texture size behavior.
+- [ ] Texture alpha, transparency, glow/emission, recolor and single-texture semantics.
+- [ ] Blender node/material representation for every CPM texture/render behavior.
+- [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
+- [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
+
+## Animation system
+- [~] Original animation JSON files are retained in archive pass-through only.
+- [ ] Animation file families: vanilla poses (`v_`), custom poses (`c_`), gestures and special groups (`g_`).
+- [ ] Animation metadata: name/type, additive, duration, priority, loop, interpolator, layer default, order, property/group/command flags, layer control, max value, value interpolation, must-finish and hidden.
+- [ ] Frame/component data keyed by stable element `storeID`.
+- [ ] Per-frame position, rotation, color, visibility and scale.
+- [ ] Blender Actions/keyframes representation and export back to CPM frame data.
+- [ ] Animation encoding: free skin layers and default layer values in `anim_enc.json`.
+- [ ] Correct support for interpolation modes, loop modes, timing and animation ordering.
+- [ ] Animated textures on all supported sheets.
+- [ ] Animation preview/scrubbing in Blender and validation for missing/duplicate store IDs.
+
+## Project properties and player behavior
+- [~] Raw config fields retained.
+- [ ] Skin type (default/slim) and custom-skin-type behavior.
+- [ ] Entity scaling and all `scalingEx` options.
+- [ ] Render position, rotation and scale.
+- [ ] First-person left/right hand position, rotation and scale.
+- [ ] Remove bed offset, remove armor offset, hide head if skull, invisible glow.
+- [ ] Model ID and other version-specific settings.
+- [ ] Validate numeric ranges and CPM defaults.
+
+## Descriptions, tags, templates
+- [~] Archive members retained but not editable.
+- [ ] `description.json`: name, description, camera zoom/look/position and copy-protection mode.
+- [ ] `desc_icon.png`: exact 256x256 icon handling.
+- [ ] `tags/items.json`, `blocks.json`, `entities.json`, `biomes.json`.
+- [ ] `templates.json`: template definitions, generated elements, parameters and part references.
+- [ ] `template_settings.json`: texture setting, argument types/data and display element IDs.
+- [ ] Template-generated geometry, texture generation and stable storeID links.
+- [ ] Copy-transform effect settings and source/destination references.
+
+## Validation and release gates
+For each feature group:
+1. Build or obtain a CPM-generated fixture that exercises it.
+2. Import to Blender and verify editable data/scene behavior.
+3. Modify a representative value in Blender.
+4. Export and validate the CPM JSON/archive structure.
+5. Re-import and compare semantics, not just file bytes.
+6. Open/run the result in CPM where the feature requires runtime behavior.
+7. Test Blender 5.3 Android memory and UI behavior before calling it mobile-ready.
+
+**Current conclusion:** the bridge is an import/export foundation with opaque preservation for several unimplemented project files. It is not yet base-CPM feature complete. No user testing is requested until the matrix has been worked through and the release gates are met.
