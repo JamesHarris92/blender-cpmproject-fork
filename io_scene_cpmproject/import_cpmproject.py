@@ -344,6 +344,7 @@ def load(context,
             cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
             cube['cpm_root_index'] = root_index
+            cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_id'] = element_id
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
