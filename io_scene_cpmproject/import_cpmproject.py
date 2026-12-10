@@ -625,6 +625,12 @@ def load(context,
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, texture_sizes.get(sheet_name, skin_size), import_uvs, used_store_ids, element_id)
                 objects.extend(child_objects)
 
+        # Mark template display elements using their stable CPM store IDs.
+        try:
+            animation_bridge.apply_template_metadata(editable_json_files)
+        except Exception as exc:
+            print('CPM template metadata import skipped: {}'.format(exc))
+
         # Convert CPM animation files into native, muted Blender Actions. The
         # editable JSON documents remain the exact source for CPM export.
         try:
