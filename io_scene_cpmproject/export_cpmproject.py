@@ -447,6 +447,12 @@ def load(context,
     try:
 
         with zipfile.ZipFile(cpmproject_file.name, "w") as zip_file:
+            written_paths = set()
+
+            def reserve_path(archive_path):
+                if archive_path in written_paths:
+                    raise ValueError('Duplicate CPM archive path: ' + archive_path)
+                written_paths.add(archive_path)
 
             # Restore untouched project assets byte-for-byte before writing edited data.
             scene = bpy.context.scene
@@ -477,6 +483,7 @@ def load(context,
                         or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
                     continue
                 try:
+                    reserve_path(archive_path)
                     zip_file.writestr(archive_path, base64.b64decode(text_block.as_string(), validate=True))
                 except (ValueError, TypeError):
                     raise ValueError('Could not restore preserved CPM archive entry: ' + archive_path)
@@ -583,6 +590,7 @@ def load(context,
                     if isinstance(entry, dict) and entry.get('path') == 'skin.png':
                         text_block = bpy.data.texts.get(entry.get('text', ''))
                         if text_block is not None:
+                            reserve_path('skin.png')
                             zip_file.writestr('skin.png', base64.b64decode(text_block.as_string(), validate=True))
                         break
 
@@ -591,6 +599,7 @@ def load(context,
                 skin_temp_path = skin_file.name
                 skin_file.close()
                 skin.save_render(skin_file.name, scene=None)
+                reserve_path('skin.png')
                 zip_file.write(skin_file.name, 'skin.png')
 
             try:
@@ -608,6 +617,7 @@ def load(context,
                 temp.close()
                 extra_temp_paths.append(temp_path)
                 image.save_render(temp_path, scene=None)
+                reserve_path(sheet_name + '.png')
                 zip_file.write(temp_path, sheet_name + '.png')
 
             # Write editable CPM JSON documents back to their original archive paths.
@@ -624,6 +634,7 @@ def load(context,
                     json.loads(payload_text)
                 except ValueError as exc:
                     raise ValueError('Invalid JSON in Blender text datablock for ' + archive_path) from exc
+                reserve_path(archive_path)
                 zip_file.writestr(archive_path, payload_text.encode('utf-8'))
 
             icon_image_name = scene.get('cpm_desc_icon_image', '')
@@ -636,6 +647,7 @@ def load(context,
                 icon_file.close()
                 extra_temp_paths.append(icon_path)
                 icon_image.save_render(icon_path, scene=None)
+                reserve_path('desc_icon.png')
                 zip_file.write(icon_path, 'desc_icon.png')
 
             # Preserve texture-sheet animation definitions and other sheet settings.
@@ -688,6 +700,7 @@ def load(context,
                         element['children'].append(child_data)
 
             # write data
+            reserve_path('config.json')
             with zip_file.open('config.json', 'w') as config_json:
                 config_json.write(json.dumps(data).encode('utf-8'))
 
