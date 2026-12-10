@@ -402,7 +402,8 @@ def load(context,
         with zipfile.ZipFile(cpmproject_file.name, "w") as zip_file:
 
             # texture
-            skin = bpy.data.images.get('skin.png')
+            skin_name = bpy.context.scene.get('cpmproject_skin_image', None)
+            skin = bpy.data.images.get(skin_name) if skin_name else (None if skin_name == '' else bpy.data.images.get('skin.png'))
 
             # Reuse the imported config so unknown CPM fields survive round trips.
             source_text_name = bpy.context.scene.get('cpmproject_source_text', 'CPMProject_Source_Config')
