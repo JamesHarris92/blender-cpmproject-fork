@@ -416,8 +416,8 @@ def add_child(child_obj, data, depth=0, texture_size=None):
             child_data['faceUV'][order[i]] = {
                 'sx': int(uvs[0] * texture_size[0]),
                 'sy': int((1 - uvs[1]) * texture_size[1]),
-                'ex': int(uve[0] * data['skinSize']['x']),
-                'ey': int((1 - uve[1]) * data['skinSize']['y']),
+                'ex': int(uve[0] * texture_size[0]),
+                'ey': int((1 - uve[1]) * texture_size[1]),
                 'rot': '0',
                 'autoUV': False,
             }
