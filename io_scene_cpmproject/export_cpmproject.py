@@ -639,7 +639,23 @@ def load(context,
                     raise ValueError('Invalid CPM texture settings: {}'.format(exc))
 
             textures = data.get('textures', {})
-            texture_settings = textures.get('skin', {}) if isinstance(textures, dict) else {}
+            if not isinstance(textures, dict):
+                textures = {}
+            for sheet_name in ('skin', 'cape', 'elytra', 'armor1', 'armor2'):
+                size_key = 'skinSize' if sheet_name == 'skin' else sheet_name + 'Size'
+                current_size = data.get(size_key, {})
+                if not isinstance(current_size, dict):
+                    current_size = {}
+                current_size['x'] = int(scene.get('cpm_texture_size_' + sheet_name + '_x', current_size.get('x', 64)))
+                current_size['y'] = int(scene.get('cpm_texture_size_' + sheet_name + '_y', current_size.get('y', 64 if sheet_name == 'skin' else 32)))
+                data[size_key] = current_size
+                sheet_settings = textures.get(sheet_name, {})
+                if not isinstance(sheet_settings, dict):
+                    sheet_settings = {}
+                sheet_settings['customGridSize'] = bool(scene.get('cpm_texture_custom_grid_' + sheet_name, sheet_settings.get('customGridSize', False)))
+                textures[sheet_name] = sheet_settings
+            data['textures'] = textures
+            texture_settings = textures.get('skin', {})
             custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
             if skin is not None and (skin.size[0] > 8192 or skin.size[1] > 8192):
                 raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
