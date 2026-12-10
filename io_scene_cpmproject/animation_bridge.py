@@ -10321,8 +10321,27 @@ def apply_template_metadata(editable_json_files):
         display_ids = {int(value) for value in data.get('displayElems', [])}
     except (TypeError, ValueError):
         return
-    for store_id, obj in _object_store_map().items():
+    objects = _object_store_map()
+    for store_id, obj in objects.items():
         obj['cpm_template_element'] = store_id in display_ids
+        obj['cpm_template_args'] = '[]'
+    for argument in data.get('args', []):
+        if not isinstance(argument, dict) or 'parts' not in argument:
+            continue
+        argument_name = str(argument.get('name', ''))
+        for value in argument.get('parts', []):
+            try:
+                obj = objects.get(int(value))
+            except (TypeError, ValueError):
+                obj = None
+            if obj is not None:
+                try:
+                    names = json.loads(obj.get('cpm_template_args', '[]'))
+                except (TypeError, ValueError):
+                    names = []
+                if argument_name and argument_name not in names:
+                    names.append(argument_name)
+                obj['cpm_template_args'] = json.dumps(names, separators=(',', ':'))
 
 
 def export_template_metadata(editable_json_files):
@@ -10334,9 +10353,23 @@ def export_template_metadata(editable_json_files):
         data = json.loads(text_block.as_string())
     except (TypeError, ValueError):
         return
+    objects = _object_store_map()
     data['displayElems'] = [
-        int(store_id) for store_id, obj in _object_store_map().items()
+        int(store_id) for store_id, obj in objects.items()
         if bool(obj.get('cpm_template_element', False))
     ]
+    for argument in data.get('args', []):
+        if not isinstance(argument, dict) or 'parts' not in argument:
+            continue
+        argument_name = str(argument.get('name', ''))
+        parts = []
+        for store_id, obj in objects.items():
+            try:
+                names = json.loads(obj.get('cpm_template_args', '[]'))
+            except (TypeError, ValueError):
+                names = []
+            if argument_name in names:
+                parts.append(int(store_id))
+        argument['parts'] = parts
     text_block.clear()
     text_block.write(json.dumps(data, separators=(',', ':')))
