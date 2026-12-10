@@ -539,6 +539,48 @@ def load(context,
                 if abs(image_ratio - grid_ratio) > 0.0001:
                     raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios')
 
+            # Apply editable texture metadata before validating each image/grid pair.
+            raw_texture_settings = scene.get('cpm_texture_settings', '')
+            if raw_texture_settings:
+                try:
+                    texture_settings = json.loads(raw_texture_settings)
+                    if isinstance(texture_settings, dict):
+                        data['textures'] = texture_settings
+                except (TypeError, ValueError):
+                    pass
+
+            try:
+                imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
+            except (TypeError, ValueError):
+                imported_texture_map = {}
+            default_sheet_sizes = {'list_icon': (8, 8), 'cape': (64, 32), 'elytra': (64, 32)}
+            for sheet_name, image_name in imported_texture_map.items():
+                if sheet_name == 'skin':
+                    continue
+                image = bpy.data.images.get(image_name)
+                if image is None:
+                    continue
+                if image.size[0] > 8192 or image.size[1] > 8192:
+                    raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
+                sheet_settings = data.get('textures', {}).get(sheet_name, {})
+                custom_sheet_grid = bool(sheet_settings.get('customGridSize', False)) if isinstance(sheet_settings, dict) else False
+                size_key = sheet_name + 'Size'
+                if not custom_sheet_grid:
+                    data[size_key] = {'x': int(image.size[0]), 'y': int(image.size[1])}
+                else:
+                    grid = data.get(size_key, {})
+                    if not isinstance(grid, dict):
+                        grid = {}
+                    gx = int(grid.get('x', default_sheet_sizes.get(sheet_name, (0, 0))[0]))
+                    gy = int(grid.get('y', default_sheet_sizes.get(sheet_name, (0, 0))[1]))
+                    if gx <= 0 or gy <= 0:
+                        raise ValueError('CPM custom UV grid dimensions must be positive for ' + sheet_name)
+                    image_ratio = float(image.size[0]) / float(image.size[1])
+                    grid_ratio = float(gx) / float(gy)
+                    if abs(image_ratio - grid_ratio) > 0.0001:
+                        raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios for ' + sheet_name)
+                    data[size_key] = {'x': gx, 'y': gy}
+
             if skin is None:
                 for entry in archive_entries:
                     if isinstance(entry, dict) and entry.get('path') == 'skin.png':
@@ -599,16 +641,7 @@ def load(context,
                 icon_image.save_render(icon_path, scene=None)
                 zip_file.write(icon_path, 'desc_icon.png')
 
-            # Preserve texture-sheet settings, including animation definitions and custom grids.
-            raw_texture_settings = scene.get('cpm_texture_settings', '')
-            if raw_texture_settings:
-                try:
-                    texture_settings = json.loads(raw_texture_settings)
-                    if isinstance(texture_settings, dict):
-                        data['textures'] = texture_settings
-                except (TypeError, ValueError):
-                    pass
-
+            # Preserve texture-sheet animation definitions and other sheet settings.
             for root_index, element in enumerate(data['elements']):
                 # Match by original element index, not ID: CPM allows duplicated roots.
                 has_indexed_roots = any('cpm_root_index' in obj for obj in bpy.data.objects)
