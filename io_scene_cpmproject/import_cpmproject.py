@@ -458,7 +458,7 @@ def load(context,
                 sheet_name = 'armor1'
             elif element_id in ('armor_leggings_body', 'armor_left_leg', 'armor_right_leg'):
                 sheet_name = 'armor2'
-            root_material = texture_materials.get(sheet_name) if sheet_name in ('cape', 'elytra') else material
+            root_material = texture_materials.get(sheet_name) if sheet_name in ('cape', 'elytra', 'armor1', 'armor2') else material
             if root_material is not None:
                 cube.data.materials.append(root_material)
 
