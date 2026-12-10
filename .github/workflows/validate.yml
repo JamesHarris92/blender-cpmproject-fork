@@ -21,6 +21,7 @@ jobs:
         run: |
           mkdir -p package/blender_cpmproject
           cp __init__.py package/blender_cpmproject/__init__.py
+          cp blender_manifest.toml package/blender_cpmproject/blender_manifest.toml
           cp -R io_scene_cpmproject package/blender_cpmproject/io_scene_cpmproject
           cd package
           zip -qr ../blender_cpmproject.zip blender_cpmproject
