@@ -412,10 +412,21 @@ def load(context,
                 data = copy.deepcopy(data_template)
             if not isinstance(data, dict) or not isinstance(data.get('elements'), list):
                 data = copy.deepcopy(data_template)
-            if skin is not None:
-                data['skinSize'] = {'x': int(skin.size[0]), 'y': int(skin.size[1])}
-            elif not isinstance(data.get('skinSize'), dict):
+            if not isinstance(data.get('skinSize'), dict):
                 data['skinSize'] = {'x': 64, 'y': 64}
+            texture_settings = data.get('textures', {}).get('skin', {})
+            custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
+            if skin is not None and not custom_grid:
+                # CPM uses the image dimensions as its UV grid unless customGridSize is enabled.
+                data['skinSize'] = {'x': int(skin.size[0]), 'y': int(skin.size[1])}
+            elif skin is not None and custom_grid:
+                grid = data['skinSize']
+                if grid.get('x', 0) <= 0 or grid.get('y', 0) <= 0:
+                    raise ValueError('CPM custom UV grid dimensions must be positive')
+                image_ratio = float(skin.size[0]) / float(skin.size[1])
+                grid_ratio = float(grid['x']) / float(grid['y'])
+                if abs(image_ratio - grid_ratio) > 0.0001:
+                    raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios')
 
             if skin is not None:
                 skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
