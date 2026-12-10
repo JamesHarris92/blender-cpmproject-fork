@@ -546,14 +546,18 @@ def load(context,
                     raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios')
 
             # Apply editable texture metadata before validating each image/grid pair.
-            raw_texture_settings = scene.get('cpm_texture_settings', '')
+            texture_settings_text_name = scene.get('cpm_texture_settings_text', 'CPM_Texture_Settings')
+            texture_settings_text = bpy.data.texts.get(texture_settings_text_name)
+            raw_texture_settings = texture_settings_text.as_string() if texture_settings_text else scene.get('cpm_texture_settings', '')
             if raw_texture_settings:
                 try:
                     texture_settings = json.loads(raw_texture_settings)
                     if isinstance(texture_settings, dict):
                         data['textures'] = texture_settings
-                except (TypeError, ValueError):
-                    pass
+                    else:
+                        raise ValueError('CPM texture settings must be a JSON object')
+                except (TypeError, ValueError) as exc:
+                    raise ValueError('Invalid CPM texture settings: {}'.format(exc))
 
             try:
                 imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
