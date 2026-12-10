@@ -567,7 +567,7 @@ def apply_copy_transform_drivers():
 
         if settings.get('color', False) or settings.get('r', False):
             for channel in ('r', 'g', 'b'):
-                path = '["cpm_color_' + channel + '"]'
+                path = '["cpm_anim_color_' + channel + '"]'
                 try:
                     target.driver_remove(path)
                 except (TypeError, RuntimeError):
