@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import hashlib
 
 import bpy
 from mathutils import Vector
@@ -140,6 +141,7 @@ def build_animation_actions(scene, editable_json_files):
         action = bpy.data.actions.new(action_name)
         action.use_fake_user = True
         action['cpm_source_path'] = source_path
+        action['cpm_source_sha256'] = hashlib.sha256(text_block.as_string().encode('utf-8')).hexdigest()
         action['cpm_display_name'] = display_name
         action['cpm_additive'] = bool(data.get('additive', False))
         action['cpm_duration_ms'] = int(data.get('duration', 1000) or 1000)
@@ -285,3 +287,128 @@ def build_animation_actions(scene, editable_json_files):
             except (AttributeError, RuntimeError, TypeError):
                 # The Action remains in bpy.data.actions even if NLA is unavailable.
                 pass
+
+
+
+def export_animation_documents(editable_json_files):
+    """Write edited Blender Action channels back into their CPM V1 frame JSON."""
+    if not isinstance(editable_json_files, dict):
+        return 0
+    updated = 0
+    for action in bpy.data.actions:
+        source_path = action.get('cpm_source_path', '')
+        text_name = editable_json_files.get(source_path)
+        if not source_path or not text_name:
+            continue
+        text_block = bpy.data.texts.get(text_name)
+        if text_block is None:
+            continue
+        original_text = text_block.as_string()
+        current_hash = hashlib.sha256(original_text.encode('utf-8')).hexdigest()
+        # A direct JSON edit takes precedence over the generated Action preview.
+        if current_hash != action.get('cpm_source_sha256', ''):
+            continue
+        try:
+            data = json.loads(original_text)
+            frame_numbers = json.loads(action.get('cpm_frame_numbers', '[]'))
+            slot_store_ids = json.loads(action.get('cpm_slot_store_ids', '{}'))
+            object_bases = json.loads(action.get('cpm_object_bases', '{}'))
+        except (TypeError, ValueError):
+            continue
+        frames = data.get('frames', []) if isinstance(data, dict) else []
+        if not isinstance(frames, list) or not frames:
+            continue
+        additive = bool(action.get('cpm_additive', False))
+        try:
+            strip = action.layers[0].strips[0]
+        except (AttributeError, IndexError):
+            continue
+
+        for slot in action.slots:
+            store_id = slot_store_ids.get(slot.identifier)
+            if store_id is None:
+                continue
+            try:
+                store_id = int(store_id)
+            except (TypeError, ValueError):
+                continue
+            base = object_bases.get(str(store_id), {})
+            base_location = Vector(base.get('location', (0.0, 0.0, 0.0)))
+            base_rotation = Vector(base.get('rotation', (0.0, 0.0, 0.0)))
+            base_scale = Vector(base.get('scale', (1.0, 1.0, 1.0)))
+            is_root = bool(base.get('root', False))
+            channelbag = strip.channelbag(slot)
+            if channelbag is None:
+                continue
+            curves = {(curve.data_path, curve.array_index): curve for curve in channelbag.fcurves}
+
+            def sample(path, index, frame_number, fallback):
+                curve = curves.get((path, index))
+                return float(curve.evaluate(frame_number)) if curve is not None else fallback
+
+            for frame_index, frame in enumerate(frames):
+                if frame_index >= len(frame_numbers) or not isinstance(frame, dict):
+                    continue
+                frame_number = float(frame_numbers[frame_index])
+                components = frame.get('components', [])
+                if not isinstance(components, list):
+                    continue
+                component = next((c for c in components
+                                  if isinstance(c, dict) and int(c.get('storeID', -1)) == store_id), None)
+                if component is None:
+                    continue
+
+                old_pos = _vec3(component.get('pos'))
+                loc = Vector((
+                    sample('location', 0, frame_number, 0.0),
+                    sample('location', 1, frame_number, 0.0),
+                    sample('location', 2, frame_number, 0.0),
+                ))
+                if additive:
+                    pos = loc - base_location
+                    pos = (pos.x, pos.y, pos.z)
+                    pos_cpm = (pos[0], pos[2], -pos[1])
+                else:
+                    pos_cpm = (loc.x, loc.z, -loc.y)
+                    if is_root:
+                        pos_cpm = (pos_cpm[0], pos_cpm[1] + 24.0, pos_cpm[2])
+                component['pos'] = {'x': pos_cpm[0], 'y': pos_cpm[1], 'z': pos_cpm[2]}
+
+                old_rot = _vec3(component.get('rotation'))
+                rot = Vector((
+                    sample('rotation_euler', 0, frame_number, 0.0),
+                    sample('rotation_euler', 1, frame_number, 0.0),
+                    sample('rotation_euler', 2, frame_number, 0.0),
+                ))
+                if additive:
+                    rot -= base_rotation
+                rot_degrees = tuple(math.degrees(v) for v in rot)
+                component['rotation'] = {
+                    'x': rot_degrees[0],
+                    'y': -rot_degrees[2],
+                    'z': rot_degrees[1],
+                }
+
+                old_scale = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
+                scale_values = []
+                for axis in range(3):
+                    value = sample('scale', axis, frame_number, base_scale[axis])
+                    scale_values.append(value / base_scale[axis] if abs(base_scale[axis]) > 0.000001 else old_scale[axis])
+                component['scale'] = {'x': scale_values[0], 'y': scale_values[1], 'z': scale_values[2]}
+
+                old_visible = bool(component.get('show', True))
+                hidden = sample('hide_viewport', 0, frame_number, 0.0 if old_visible else 1.0)
+                component['show'] = not bool(round(hidden))
+
+                color_values = []
+                for axis, prop in enumerate(('cpm_anim_color_r', 'cpm_anim_color_g', 'cpm_anim_color_b')):
+                    path = '["' + prop + '"]'
+                    color_values.append(int(round(sample(path, 0, frame_number, _hex_color(component.get('color', 'ffffff'))[axis]))))
+                rgb = ((color_values[0] & 255) << 16) | ((color_values[1] & 255) << 8) | (color_values[2] & 255)
+                component['color'] = format(rgb, 'x')
+
+        text_block.clear()
+        text_block.write(json.dumps(data, separators=(',', ':')))
+        action['cpm_source_sha256'] = hashlib.sha256(text_block.as_string().encode('utf-8')).hexdigest()
+        updated += 1
+    return updated
