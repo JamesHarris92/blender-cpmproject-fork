@@ -225,27 +225,30 @@ def process_uv(cube, uv, size, skinSize, mirror):
 
 def process_effect_uv(cube, uv, size, texture_size, sheet_size, single_tex=False, extrude=False, mc_scale=0.0):
     """Map CPM single-texture and extruded-plane UV modes."""
-    if texture_size <= 0:
+    if texture_size == 0:
         return
+    texture_scale = abs(texture_size)
     dx, dy, dz = [abs(float(v)) for v in size]
     if extrude:
-        width = dx * texture_size
-        height = dy * texture_size
+        width = dx * texture_scale
+        height = dy * texture_scale
     elif single_tex and mc_scale == 0 and (dx == 0 or dy == 0 or dz == 0):
         if dx == 0:
-            width, height = dz * texture_size, dy * texture_size
+            width, height = dz * texture_scale, dy * texture_scale
         elif dy == 0:
-            width, height = dx * texture_size, dz * texture_size
+            width, height = dx * texture_scale, dz * texture_scale
         else:
-            width, height = dx * texture_size, dy * texture_size
+            width, height = dx * texture_scale, dy * texture_scale
     else:
-        side = max(math.ceil(dx), math.ceil(dy), math.ceil(dz)) * texture_size
+        side = max(math.ceil(dx), math.ceil(dy), math.ceil(dz)) * texture_scale
         width, height = side, side
 
-    x0 = float(uv[0]) * texture_size
-    y0 = float(uv[1]) * texture_size
+    x0 = float(uv[0]) * texture_scale
+    y0 = float(uv[1]) * texture_scale
     x1 = x0 + width
     y1 = y0 + height
+    if texture_size < 0:
+        x0, x1 = x1, x0
     coords = (
         (x1 / sheet_size[0], 1.0 - y1 / sheet_size[1]),
         (x1 / sheet_size[0], 1.0 - y0 / sheet_size[1]),
