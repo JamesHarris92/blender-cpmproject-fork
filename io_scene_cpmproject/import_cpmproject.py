@@ -329,7 +329,6 @@ def load(context,
                 if os.path.exists(temp_file.name):
                     os.unlink(temp_file.name)
         context.scene['cpm_texture_images'] = json.dumps(texture_images, separators=(',', ':'))
-        context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
 
 
         # geometry
@@ -343,6 +342,7 @@ def load(context,
             print('Invalid CPM config: skinSize must contain x and y')
             return {"CANCELLED"}
 
+        context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
         objects = []
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
