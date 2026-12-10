@@ -521,6 +521,8 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             process_uv(cube, uv, size, skin_size, mirror)
             if 'faceUV' in child:
                 process_faceuv(cube, child['faceUV'], skin_size)
+        if cube.data.uv_layers.active is not None:
+            cube['cpm_uv_snapshot'] = [float(component) for loop in cube.data.uv_layers.active.data for component in loop.uv]
 
         if material is not None:
             child_material = material
