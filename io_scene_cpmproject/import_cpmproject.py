@@ -196,15 +196,18 @@ def drive_material_color_socket(material, node, socket_index, obj):
             node_tree.driver_remove(data_path, channel)
         except (TypeError, RuntimeError):
             pass
-        curve = node_tree.driver_add(data_path, channel)
-        driver = curve.driver
-        driver.type = 'SCRIPTED'
-        variable = driver.variables.new()
-        variable.name = 'src'
-        variable.type = 'SINGLE_PROP'
-        variable.targets[0].id = obj
-        variable.targets[0].data_path = '["cpm_anim_color_' + color_channel + '"]'
-        driver.expression = 'src/255.0'
+        try:
+            curve = node_tree.driver_add(data_path, channel)
+            driver = curve.driver
+            driver.type = 'SCRIPTED'
+            variable = driver.variables.new()
+            variable.name = 'src'
+            variable.type = 'SINGLE_PROP'
+            variable.targets[0].id = obj
+            variable.targets[0].data_path = '["cpm_anim_color_' + color_channel + '"]'
+            driver.expression = 'src/255.0'
+        except (AttributeError, RuntimeError, TypeError):
+            continue
 
 
 def create_texture_material(image, name):
