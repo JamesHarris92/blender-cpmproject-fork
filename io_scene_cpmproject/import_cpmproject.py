@@ -540,7 +540,7 @@ def load(context,
                 root_store_id = default_root_ids.get(element_id, root_store_id)
             used_store_ids.add(root_store_id)
             cube['cpm_root_store_id'] = root_store_id
-            cube['cpm_root_show'] = bool(element.get('show', True))
+            cube['cpm_root_show'] = bool(element.get('show', False))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube['cpm_root_locked'] = bool(element.get('locked', False))
             if cube['cpm_root_locked']:
@@ -616,10 +616,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
         # Expose CPM element settings as editable Blender custom properties.
-        cube['cpm_show_in_editor'] = bool(child.get('show', True))
+        cube['cpm_show_in_editor'] = bool(child.get('show', False))
         cube['cpm_store_id'] = store_id
-        cube['cpm_texture'] = bool(child.get('texture', True))
-        cube['cpm_texture_size'] = int(child.get('textureSize', 1))
+        cube['cpm_texture'] = bool(child.get('texture', False))
+        cube['cpm_texture_size'] = int(child.get('textureSize', 0))
         cube['cpm_mirror'] = bool(child.get('mirror', False))
         cube['cpm_mc_scale'] = float(child.get('mcScale', 0.0))
         cube['cpm_rscale'] = [float(child.get('rscale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
@@ -673,7 +673,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 tint = (((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, 1.0)
             except (TypeError, ValueError):
                 tint = (1.0, 1.0, 1.0, 1.0)
-            if (not child.get('texture', True) or child.get('recolor', False) or child.get('glow', False)):
+            if (not child.get('texture', False) or child.get('recolor', False) or child.get('glow', False)):
                 child_material = material.copy()
                 child_material.name = 'CPM_' + cube.name
                 nodes = child_material.node_tree.nodes
@@ -683,7 +683,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 if shader is not None:
                     base_input = shader.inputs.get('Base Color')
                     alpha_input = shader.inputs.get('Alpha')
-                    if not child.get('texture', True):
+                    if not child.get('texture', False):
                         if base_input:
                             base_input.default_value = tint
                         if alpha_input:
