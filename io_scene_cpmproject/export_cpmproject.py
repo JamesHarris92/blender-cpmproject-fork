@@ -355,7 +355,13 @@ def add_child(child_obj, data, depth=0, texture_size=None):
     child_data['mirror'] = bool(child_obj.get('cpm_mirror', child_data.get('mirror', False)))
     child_data['mcScale'] = float(child_obj.get('cpm_mc_scale', child_data.get('mcScale', 0.0)))
     child_data['rscale'] = to_vec3([float(child_obj.get('cpm_rscale_' + axis, default)) for axis, default in zip(('x', 'y', 'z'), (1.0, 1.0, 1.0))])
-    child_data['scale'] = to_vec3([float(child_obj.scale.x), float(child_obj.scale.z), float(child_obj.scale.y)])
+    render_scale = [float(child_obj.get('cpm_rscale_' + axis, 1.0)) for axis in ('x', 'y', 'z')]
+    mesh_scale = [
+        float(child_obj.scale.x) / render_scale[0] if abs(render_scale[0]) > 0.000001 else float(child_obj.get('cpm_mesh_scale_x', 1.0)),
+        float(child_obj.scale.z) / render_scale[2] if abs(render_scale[2]) > 0.000001 else float(child_obj.get('cpm_mesh_scale_z', 1.0)),
+        float(child_obj.scale.y) / render_scale[1] if abs(render_scale[1]) > 0.000001 else float(child_obj.get('cpm_mesh_scale_y', 1.0)),
+    ]
+    child_data['scale'] = to_vec3(mesh_scale)
     color_rgb = [int(round(float(child_obj.get('cpm_color_' + axis, default)))) for axis, default in zip(('r', 'g', 'b'), (255, 255, 255))]
     child_data['color'] = format(((color_rgb[0] & 255) << 16) | ((color_rgb[1] & 255) << 8) | (color_rgb[2] & 255), 'x')
     child_data['glow'] = bool(child_obj.get('cpm_glow', child_data.get('glow', False)))
