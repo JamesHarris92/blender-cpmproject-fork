@@ -444,6 +444,8 @@ def load(context,
                 if root_object.hide_get():
                     element['show'] = False
 
+                # Replace imported children instead of duplicating them on each export.
+                element['children'] = []
                 for child in root_object.children:
                     if 'children' not in element:
                         element['children'] = []
