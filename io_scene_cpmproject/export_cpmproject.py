@@ -484,6 +484,28 @@ def load(context,
                 data = copy.deepcopy(data_template)
             if not isinstance(data.get('skinSize'), dict):
                 data['skinSize'] = {'x': 64, 'y': 64}
+
+            # Export editable project-wide settings from Scene custom properties.
+            scene = bpy.context.scene
+            data['skinType'] = str(scene.get('cpm_skin_type', data.get('skinType', 'default')))
+            data['scaling'] = float(scene.get('cpm_scaling', data.get('scaling', 0.0)) or 0.0)
+            data['removeBedOffset'] = bool(scene.get('cpm_remove_bed_offset', data.get('removeBedOffset', False)))
+            data['removeArmorOffset'] = bool(scene.get('cpm_remove_armor_offset', data.get('removeArmorOffset', True)))
+            data['enableInvisGlow'] = bool(scene.get('cpm_enable_invis_glow', data.get('enableInvisGlow', False)))
+            data['hideHeadIfSkull'] = bool(scene.get('cpm_hide_head_if_skull', data.get('hideHeadIfSkull', True)))
+            model_id = str(scene.get('cpm_model_id', data.get('modelId', '')))
+            if model_id:
+                data['modelId'] = model_id
+            for scene_key, config_key in (('cpm_scaling_ex', 'scalingEx'), ('cpm_first_person_hand', 'firstPersonHand')):
+                raw = scene.get(scene_key, '')
+                if raw:
+                    try:
+                        parsed = json.loads(raw)
+                        if isinstance(parsed, dict):
+                            data[config_key] = parsed
+                    except (TypeError, ValueError):
+                        pass
+
             textures = data.get('textures', {})
             texture_settings = textures.get('skin', {}) if isinstance(textures, dict) else {}
             custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
