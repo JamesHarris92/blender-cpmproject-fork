@@ -325,7 +325,13 @@ def vec3_sub(a, b):
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 
 def add_child(child_obj, data, depth=0):
-    child_data = copy.deepcopy(child_template)
+    source_json = child_obj.get('cpm_source_json', '')
+    try:
+        child_data = json.loads(source_json) if source_json else copy.deepcopy(child_template)
+    except (TypeError, ValueError):
+        child_data = copy.deepcopy(child_template)
+    if not isinstance(child_data, dict):
+        child_data = copy.deepcopy(child_template)
 
     print('{} {}'.format(' '*depth, child_obj.name))
 
