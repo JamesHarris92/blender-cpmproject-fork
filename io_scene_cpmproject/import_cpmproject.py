@@ -390,8 +390,25 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         mirror = child['mirror']
         mcScale = child['mcScale']
 
-        cube = add_cube(pos, offset, rot_euler, size, mcScale, child['name'])
+        cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
+        # Expose CPM element settings as editable Blender custom properties.
+        cube['cpm_show_in_editor'] = bool(child.get('show', True))
+        cube['cpm_texture'] = bool(child.get('texture', True))
+        cube['cpm_texture_size'] = int(child.get('textureSize', 1))
+        cube['cpm_rscale'] = [float(child.get('rscale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
+        cube['cpm_mesh_scale'] = [float(child.get('scale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
+        cube['cpm_color'] = str(child.get('color', '0'))
+        cube['cpm_glow'] = bool(child.get('glow', False))
+        cube['cpm_recolor'] = bool(child.get('recolor', False))
+        cube['cpm_hidden'] = bool(child.get('hidden', False))
+        cube['cpm_single_tex'] = bool(child.get('singleTex', False))
+        cube['cpm_extrude'] = bool(child.get('extrude', False))
+        cube['cpm_locked'] = bool(child.get('locked', False))
+        cube['cpm_name_color'] = int(child.get('nameColor', 0) or 0)
+        cube['cpm_face_uv'] = json.dumps(child.get('faceUV')) if 'faceUV' in child else ''
+        cube['cpm_item_renderer'] = str(child.get('itemRenderer', ''))
+        cube['cpm_copy_transform'] = json.dumps(child.get('copyTransform')) if 'copyTransform' in child else ''
 
         if import_uvs:
             process_uv(cube, uv, size, skin_size, mirror)
@@ -403,7 +420,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         parent_without_movement(cube, parent)
 
-        if 'show' in child and child['show'] == False:
+        if child.get('hidden', False):
             cube.hide_set(True)
 
         if 'children' in child:
