@@ -661,3 +661,50 @@ def export_template_metadata(editable_json_files):
         argument['parts'] = parts
     text_block.clear()
     text_block.write(json.dumps(data, separators=(',', ':')))
+
+
+SKIN_LAYERS = ('hat', 'jacket', 'left_pants_leg', 'right_pants_leg', 'left_sleeve', 'right_sleeve')
+
+
+def apply_animation_encoding(editable_json_files, scene=None):
+    scene = scene or bpy.context.scene
+    text_name = editable_json_files.get('anim_enc.json') if isinstance(editable_json_files, dict) else None
+    text_block = bpy.data.texts.get(text_name) if text_name else None
+    if text_block is None:
+        scene['cpm_anim_free_layers'] = '[]'
+        scene['cpm_anim_default_layers'] = '{}'
+        return
+    try:
+        data = json.loads(text_block.as_string())
+    except (TypeError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    free_layers = data.get('freeLayers', [])
+    default_values = data.get('defaultValues', {})
+    if not isinstance(free_layers, list):
+        free_layers = []
+    if not isinstance(default_values, dict):
+        default_values = {}
+    scene['cpm_anim_free_layers'] = json.dumps([v for v in free_layers if v in SKIN_LAYERS], separators=(',', ':'))
+    scene['cpm_anim_default_layers'] = json.dumps({k: bool(v) for k, v in default_values.items() if k in SKIN_LAYERS}, separators=(',', ':'))
+
+
+def export_animation_encoding(editable_json_files, scene=None):
+    scene = scene or bpy.context.scene
+    text_name = editable_json_files.get('anim_enc.json') if isinstance(editable_json_files, dict) else None
+    text_block = bpy.data.texts.get(text_name) if text_name else None
+    if text_block is None:
+        return
+    try:
+        data = json.loads(text_block.as_string())
+        free_layers = json.loads(scene.get('cpm_anim_free_layers', '[]'))
+        default_values = json.loads(scene.get('cpm_anim_default_layers', '{}'))
+    except (TypeError, ValueError):
+        return
+    if not isinstance(data, dict) or not isinstance(free_layers, list) or not isinstance(default_values, dict):
+        return
+    data['freeLayers'] = [v for v in free_layers if v in SKIN_LAYERS]
+    data['defaultValues'] = {k: bool(v) for k, v in default_values.items() if k in SKIN_LAYERS}
+    text_block.clear()
+    text_block.write(json.dumps(data, separators=(',', ':')))
