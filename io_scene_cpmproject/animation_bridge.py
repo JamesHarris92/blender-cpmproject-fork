@@ -156,6 +156,10 @@ def build_animation_actions(scene, editable_json_files):
         action['cpm_interpolate_value'] = bool(data.get('interpolateVal', True))
         action['cpm_must_finish'] = bool(data.get('mustFinish', False))
         action['cpm_hidden'] = bool(data.get('hidden', False))
+        frame_numbers = [1.0 + i * duration_ms * fps / 1000.0 / max(len(frames), 1) for i in range(len(frames))]
+        action['cpm_frame_numbers'] = json.dumps(frame_numbers, separators=(',', ':'))
+        slot_store_ids = {}
+        object_bases = {}
 
         layer = action.layers.new('CPM Animation')
         strip = layer.strips.new(type='KEYFRAME')
@@ -174,6 +178,20 @@ def build_animation_actions(scene, editable_json_files):
 
             slot = action.slots.new(id_type='OBJECT', name=obj.name)
             strip.channelbag(slot, ensure=True)
+            if 'cpm_root_index' in obj:
+                root_id = str(obj.get('cpm_root_id', '')).lower()
+                store_id = int(obj.get('cpm_root_store_id', ROOT_STORE_IDS.get(root_id, -1)))
+            else:
+                store_id = int(obj.get('cpm_store_id', -1))
+            slot_store_ids[slot.identifier] = store_id
+            object_bases[str(store_id)] = {
+                'location': list(obj.location),
+                'rotation': list(obj.rotation_euler),
+                'scale': list(obj.scale),
+                'root': 'cpm_root_index' in obj,
+            }
+            action['cpm_slot_store_ids'] = json.dumps(slot_store_ids, separators=(',', ':'))
+            action['cpm_object_bases'] = json.dumps(object_bases, separators=(',', ':'))
             animation_data = obj.animation_data_create()
             previous_action = animation_data.action
             previous_slot = getattr(animation_data, 'action_slot', None)
