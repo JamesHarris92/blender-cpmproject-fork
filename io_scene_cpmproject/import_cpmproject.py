@@ -648,9 +648,18 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         mirror = bool(child.get('mirror', False))
         mcScale = float(child.get('mcScale', 0.0))
 
-        cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
+        if child.get('itemRenderer'):
+            bpy.ops.object.empty_add(type='PLAIN_AXES', location=vec3_zy(pos))
+            cube = bpy.context.active_object
+            cube.name = child.get('name', 'CPM Item Renderer')
+            cube.rotation_mode = 'XYZ'
+            cube.rotation_euler = Euler(tuple(math.radians(v) for v in vec3_zy(rot_euler)), 'XYZ')
+            cube.empty_display_size = 0.25
+        else:
+            cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
         cube['cpm_source_size'] = [float(v) for v in size]
+        cube['cpm_offset'] = [float(v) for v in offset]
         # Expose CPM element settings as editable Blender custom properties.
         cube['cpm_show_in_editor'] = bool(child.get('show', False))
         cube['cpm_store_id'] = store_id
@@ -694,7 +703,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             float(mesh_scale.get('y', 1.0)) * float(render_scale.get('y', 1.0)),
         ]
 
-        if import_uvs:
+        if cube.type == 'MESH' and import_uvs:
             if child.get('extrude', False) or child.get('singleTex', False):
                 process_effect_uv(cube, uv, size, int(child.get('textureSize', 0)), skin_size,
                                   bool(child.get('singleTex', False)), bool(child.get('extrude', False)), mcScale)
@@ -702,10 +711,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 process_uv(cube, uv, size, skin_size, mirror)
                 if 'faceUV' in child:
                     process_faceuv(cube, child['faceUV'], skin_size)
-        if cube.data.uv_layers.active is not None:
+        if cube.type == 'MESH' and cube.data.uv_layers.active is not None:
             cube['cpm_uv_snapshot'] = [float(component) for loop in cube.data.uv_layers.active.data for component in loop.uv]
 
-        if material is not None:
+        if cube.type == 'MESH' and material is not None:
             child_material = material
             color_value = str(child.get('color', '0'))
             try:
