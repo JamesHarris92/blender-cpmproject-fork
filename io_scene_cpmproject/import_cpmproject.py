@@ -214,7 +214,7 @@ def load(context,
         archive_entries = []
         for member in zip_file.infolist():
             name = member.filename
-            normalized = name.replace('\\\\', '/')
+            normalized = name.replace(chr(92), '/')
             if member.is_dir() or name == 'config.json' or name.startswith('/') or '..' in normalized.split('/'):
                 continue
             payload = zip_file.read(member)
