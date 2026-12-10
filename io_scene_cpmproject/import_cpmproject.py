@@ -173,7 +173,9 @@ def process_faceuv(cube, faceUV, skin_size):
             break
 
         if order[i] not in faceUV:
+            face.hide = True
             continue
+        face.hide = False
 
         k = face.loop_start
 
@@ -714,8 +716,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 process_uv(cube, uv, size, skin_size, mirror)
                 if 'faceUV' in child:
                     process_faceuv(cube, child['faceUV'], skin_size)
-        if cube.type == 'MESH' and cube.data.uv_layers.active is not None:
-            cube['cpm_uv_snapshot'] = [float(component) for loop in cube.data.uv_layers.active.data for component in loop.uv]
+        if cube.type == 'MESH':
+            cube['cpm_face_visibility_snapshot'] = [not face.hide for face in cube.data.polygons]
+            if cube.data.uv_layers.active is not None:
+                cube['cpm_uv_snapshot'] = [float(component) for loop in cube.data.uv_layers.active.data for component in loop.uv]
 
         if cube.type == 'MESH' and material is not None:
             child_material = material
