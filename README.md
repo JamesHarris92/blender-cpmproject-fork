@@ -11,6 +11,7 @@ Implemented in the current development branch:
 - Import the skin image into a Blender material (optional).
 - Import box UVs and per-face UVs, using the project's declared UV grid dimensions.
 - Retain imported config.json in a Blender Text datablock; preserve project-level settings and unsupported root entries where they are not replaced.
+- Preserve non-config ZIP members (animations, description, tags, auxiliary textures, and unknown files) byte-for-byte in Blender Text datablocks and restore them on export.
 - Export supported core-part geometry and skin image.
 - Preserve custom UV-grid dimensions when CPM's customGridSize option is enabled, and check the required matching aspect ratio.
 - Avoid crashing when the skin image is absent; leave unsupported CPM root parts from the original config untouched.
