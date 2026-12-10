@@ -506,6 +506,10 @@ def load(context,
             animation_bridge.build_animation_actions(context.scene, editable_json_files)
         except Exception as exc:
             print('CPM animation preview could not be generated: {}'.format(exc))
+        try:
+            animation_bridge.apply_copy_transform_drivers()
+        except Exception as exc:
+            print('CPM copy-transform preview could not be generated: {}'.format(exc))
 
     return {"FINISHED"}
 
