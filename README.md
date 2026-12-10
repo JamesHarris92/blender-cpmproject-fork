@@ -18,7 +18,7 @@ Implemented in the current development branch:
 Known limitations:
 - Cape, elytra, armor, and other non-core root groups are not yet represented as editable Blender objects.
 - Extra archive assets beyond skin.png are not yet round-tripped.
-- Unknown CPM metadata attached to child elements may be lost when those children are reconstructed for export.
+- Original child-element JSON is retained on imported Blender objects, so unedited CPM-specific child fields survive export; fields currently mapped to Blender geometry/UVs are updated.
 - Animation, effects, and advanced CPM properties are not yet mapped to Blender.
 - Export still assumes child objects can be represented as CPM cube elements; arbitrary Blender meshes, modifiers, and procedural materials are not yet baked or converted.
 - Full Blender 5.3 runtime testing has not yet been completed.
