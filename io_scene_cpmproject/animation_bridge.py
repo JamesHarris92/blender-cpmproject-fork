@@ -180,6 +180,9 @@ def build_animation_actions(scene, editable_json_files):
             base_location = obj.location.copy()
             base_rotation = obj.rotation_euler.copy()
             base_scale = obj.scale.copy()
+            base_hide_viewport = obj.hide_viewport
+            base_hide_render = obj.hide_render
+            base_colors = {key: obj.get(key) for key in ('cpm_anim_color_r', 'cpm_anim_color_g', 'cpm_anim_color_b')}
             is_root = 'cpm_root_index' in obj
 
             animation_data.action = action
@@ -222,6 +225,21 @@ def build_animation_actions(scene, editable_json_files):
                     obj.keyframe_insert(data_path='["' + prop + '"]', frame=frame_number, group='CPM Animation')
 
             _set_interpolation(action, slot, data.get('interpolator', 'poly_loop'), bool(data.get('loop', False)))
+
+            # Restore the static scene state after writing keyframes.
+            obj.location = base_location
+            obj.rotation_euler = base_rotation
+            obj.scale = base_scale
+            obj.hide_viewport = base_hide_viewport
+            obj.hide_render = base_hide_render
+            for key, value in base_colors.items():
+                if value is None:
+                    try:
+                        del obj[key]
+                    except KeyError:
+                        pass
+                else:
+                    obj[key] = value
 
             # Keep the original scene action intact; put this CPM animation on a
             # muted NLA track so it can be enabled deliberately in the NLA editor.
