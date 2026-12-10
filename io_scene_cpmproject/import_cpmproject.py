@@ -212,7 +212,7 @@ def drive_material_color_socket(material, node, socket_index, obj):
 
 
 def png_dimensions(payload):
-    if len(payload) < 24 or payload[:8] != b'\\x89PNG\\r\\n\\x1a\\n':
+    if len(payload) < 24 or payload[:8] != b'\x89PNG\r\n\x1a\n':
         return None
     try:
         return struct.unpack('>II', payload[16:24])
