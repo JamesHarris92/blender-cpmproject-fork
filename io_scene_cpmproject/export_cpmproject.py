@@ -674,6 +674,7 @@ def load(context,
                 editable_json_files = json.loads(scene.get('cpm_editable_json_files', '{}'))
             except (TypeError, ValueError):
                 editable_json_files = {}
+            animation_bridge.export_template_metadata(editable_json_files)
             animation_bridge.export_animation_documents(editable_json_files)
             for archive_path, text_name in editable_json_files.items():
                 text_block = bpy.data.texts.get(text_name)
