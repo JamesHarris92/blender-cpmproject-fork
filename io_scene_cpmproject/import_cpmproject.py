@@ -5,6 +5,8 @@ import bpy
 import math
 from mathutils import Euler, Vector
 import tempfile
+import base64
+import hashlib
 
 alex_model = {
     'head': {
@@ -199,6 +201,29 @@ def load(context,
             return {"CANCELLED"}
 
         material = None
+        # Keep non-config archive members byte-for-byte in Blender Text datablocks.
+        # This preserves animations, descriptions, tags, and auxiliary textures.
+        try:
+            previous = json.loads(context.scene.get('cpmproject_archive_entries', '[]'))
+        except (TypeError, ValueError):
+            previous = []
+        for entry in previous:
+            old_text = bpy.data.texts.get(entry.get('text', '')) if isinstance(entry, dict) else None
+            if old_text:
+                bpy.data.texts.remove(old_text)
+        archive_entries = []
+        for member in zip_file.infolist():
+            name = member.filename
+            normalized = name.replace('\\\\', '/')
+            if member.is_dir() or name == 'config.json' or name.startswith('/') or '..' in normalized.split('/'):
+                continue
+            payload = zip_file.read(member)
+            text_name = 'CPM_ARCHIVE_' + hashlib.sha256(name.encode('utf-8')).hexdigest()[:16]
+            archive_text = bpy.data.texts.get(text_name) or bpy.data.texts.new(text_name)
+            archive_text.clear()
+            archive_text.write(base64.b64encode(payload).decode('ascii'))
+            archive_entries.append({'path': name, 'text': text_name})
+        context.scene['cpmproject_archive_entries'] = json.dumps(archive_entries, separators=(',', ':'))
         context.scene['cpmproject_skin_image'] = ''
 
         # textures
