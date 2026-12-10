@@ -33,9 +33,9 @@ class ImportCPMProject(Operator, ImportHelper):
         default=True,
     )
 
-    recenter_to_origin: BoolProperty(
-        name="Recenter to Origin",
-        description="Recenter model median to origin",
+    import_textures: BoolProperty(
+        name="Import Textures",
+        description="Import skin.png and create a Blender material",
         default=True,
     )
 
@@ -56,18 +56,6 @@ class ExportCPMProject(Operator, ExportHelper):
         default="*.cpmproject",
         options={"HIDDEN"},
         maxlen=255,  # Max internal buffer length, longer would be clamped.
-    )
-
-    import_uvs: BoolProperty(
-        name="Import UVs",
-        description="Import UVs",
-        default=True,
-    )
-
-    recenter_to_origin: BoolProperty(
-        name="Recenter to Origin",
-        description="Recenter model median to origin",
-        default=True,
     )
 
     def execute(self, context):
