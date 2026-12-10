@@ -440,9 +440,11 @@ def add_child(child_obj, data, depth=0, texture_size=None):
             if texel_scale == 0:
                 raise ValueError('CPM singleTex/extrude UV edits require textureSize greater than zero: ' + child_obj.name)
             first_face = mesh.polygons[0]
-            origin_uv = uv_layer[first_face.loop_start + 2].uv
-            child_data['u'] = int(round(float(origin_uv[0]) * texture_size[0] / texel_scale))
-            child_data['v'] = int(round((1.0 - float(origin_uv[1])) * texture_size[1] / texel_scale))
+            face_uvs = [uv_layer[first_face.loop_start + i].uv for i in range(4)]
+            origin_x = min(float(value[0]) for value in face_uvs)
+            origin_y = min(1.0 - float(value[1]) for value in face_uvs)
+            child_data['u'] = int(round(origin_x * texture_size[0] / texel_scale))
+            child_data['v'] = int(round(origin_y * texture_size[1] / texel_scale))
         else:
             order = ['west', 'south', 'east', 'north', 'down', 'up']
             child_data['faceUV'] = {}
