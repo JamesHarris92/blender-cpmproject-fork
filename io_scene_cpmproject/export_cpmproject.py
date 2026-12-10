@@ -432,10 +432,14 @@ def add_child(child_obj, data, depth=0, texture_size=None):
     uv_layer = mesh.uv_layers.active.data
     current_uv = [float(component) for loop in uv_layer for component in loop.uv]
     original_uv = list(child_obj.get('cpm_uv_snapshot', []))
+    current_visibility = [not face.hide for face in mesh.polygons]
+    original_visibility = list(child_obj.get('cpm_face_visibility_snapshot', current_visibility))
     uv_unchanged = (len(current_uv) == len(original_uv) and
-                    all(abs(a - b) < 0.000001 for a, b in zip(current_uv, original_uv)))
+                    all(abs(a - b) < 0.000001 for a, b in zip(current_uv, original_uv)) and
+                    current_visibility == original_visibility)
     if not uv_unchanged:
-        if child_data.get('singleTex', False) or child_data.get('extrude', False):
+        has_hidden_faces = not all(current_visibility)
+        if (child_data.get('singleTex', False) or child_data.get('extrude', False)) and not has_hidden_faces:
             texel_scale = abs(int(child_data.get('textureSize', 0)))
             if texel_scale == 0:
                 raise ValueError('CPM singleTex/extrude UV edits require textureSize greater than zero: ' + child_obj.name)
@@ -446,11 +450,13 @@ def add_child(child_obj, data, depth=0, texture_size=None):
             child_data['u'] = int(round(origin_x * texture_size[0] / texel_scale))
             child_data['v'] = int(round(origin_y * texture_size[1] / texel_scale))
         else:
+            child_data['singleTex'] = False
+            child_data['extrude'] = False
             order = ['west', 'south', 'east', 'north', 'down', 'up']
             child_data['faceUV'] = {}
             for i, face in enumerate(mesh.polygons):
-                if i >= len(order):
-                    break
+                if i >= len(order) or face.hide:
+                    continue
                 k = face.loop_start
                 uvs = uv_layer[k + 2].uv
                 uve = uv_layer[k].uv
