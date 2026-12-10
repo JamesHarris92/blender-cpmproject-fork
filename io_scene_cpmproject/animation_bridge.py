@@ -227,7 +227,7 @@ def build_animation_actions(scene, editable_json_files):
                 else:
                     rotation = Vector(tuple(math.radians(v) for v in rotation))
                 scale_data = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
-                scale_factor = Vector(scale_data)
+                scale_factor = Vector((scale_data[0], scale_data[2], scale_data[1]))
                 target_scale = Vector((base_scale.x * scale_factor.x,
                                        base_scale.y * scale_factor.y,
                                        base_scale.z * scale_factor.z))
@@ -416,10 +416,11 @@ def export_animation_documents(editable_json_files):
                 }
 
                 old_scale = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
-                scale_values = []
+                scale_values_blender = []
                 for axis in range(3):
                     value = sample('scale', axis, frame_number, base_scale[axis])
-                    scale_values.append(value / base_scale[axis] if abs(base_scale[axis]) > 0.000001 else old_scale[axis])
+                    scale_values_blender.append(value / base_scale[axis] if abs(base_scale[axis]) > 0.000001 else old_scale[axis])
+                scale_values = [scale_values_blender[0], scale_values_blender[2], scale_values_blender[1]]
                 component['scale'] = {'x': scale_values[0], 'y': scale_values[1], 'z': scale_values[2]}
 
                 old_visible = bool(component.get('show', True))
