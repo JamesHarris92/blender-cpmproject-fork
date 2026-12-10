@@ -497,6 +497,8 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_show_in_editor'] = bool(child.get('show', True))
         cube['cpm_texture'] = bool(child.get('texture', True))
         cube['cpm_texture_size'] = int(child.get('textureSize', 1))
+        cube['cpm_mirror'] = bool(child.get('mirror', False))
+        cube['cpm_mc_scale'] = float(child.get('mcScale', 0.0))
         cube['cpm_rscale'] = [float(child.get('rscale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
         cube['cpm_mesh_scale'] = [float(child.get('scale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
         cube['cpm_color'] = str(child.get('color', '0'))
