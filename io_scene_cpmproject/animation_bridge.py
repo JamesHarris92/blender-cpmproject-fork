@@ -190,6 +190,7 @@ def build_animation_actions(scene, editable_json_files):
                 'location': list(obj.location),
                 'rotation': list(obj.rotation_euler),
                 'scale': list(obj.scale),
+                'mesh_scale': [float(obj.get('cpm_mesh_scale_x', 1.0)), float(obj.get('cpm_mesh_scale_y', 1.0)), float(obj.get('cpm_mesh_scale_z', 1.0))],
                 'root': 'cpm_root_index' in obj,
                 'default_pos': list(obj.get('cpm_root_default_pos', [0.0, 0.0, 0.0])),
                 'default_rotation': list(obj.get('cpm_root_default_rotation', [0.0, 0.0, 0.0])),
@@ -202,6 +203,10 @@ def build_animation_actions(scene, editable_json_files):
             base_location = obj.location.copy()
             base_rotation = obj.rotation_euler.copy()
             base_scale = obj.scale.copy()
+            mesh_scale_cpm = Vector((float(obj.get('cpm_mesh_scale_x', 1.0)),
+                                     float(obj.get('cpm_mesh_scale_y', 1.0)),
+                                     float(obj.get('cpm_mesh_scale_z', 1.0))))
+            mesh_scale_blender = Vector((mesh_scale_cpm.x, mesh_scale_cpm.z, mesh_scale_cpm.y))
             base_hide_viewport = obj.hide_viewport
             base_hide_render = obj.hide_render
             base_colors = {key: obj.get(key) for key in ('cpm_anim_color_r', 'cpm_anim_color_g', 'cpm_anim_color_b')}
@@ -228,9 +233,9 @@ def build_animation_actions(scene, editable_json_files):
                     rotation = Vector(tuple(math.radians(v) for v in rotation))
                 scale_data = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
                 scale_factor = Vector((scale_data[0], scale_data[2], scale_data[1]))
-                target_scale = Vector((base_scale.x * scale_factor.x,
-                                       base_scale.y * scale_factor.y,
-                                       base_scale.z * scale_factor.z))
+                target_scale = Vector((mesh_scale_blender.x * scale_factor.x,
+                                       mesh_scale_blender.y * scale_factor.y,
+                                       mesh_scale_blender.z * scale_factor.z))
                 visible = bool(component.get('show', True))
                 color = _hex_color(component.get('color', 'ffffff'))
 
@@ -245,6 +250,9 @@ def build_animation_actions(scene, editable_json_files):
 
                 for path in ('location', 'rotation_euler', 'scale', 'hide_viewport', 'hide_render'):
                     obj.keyframe_insert(data_path=path, frame=frame_number, group='CPM Animation')
+                for axis, value in zip(('x', 'y', 'z'), scale_data):
+                    obj['cpm_rscale_' + axis] = float(value)
+                    obj.keyframe_insert(data_path='["cpm_rscale_' + axis + '"]', frame=frame_number, group='CPM Animation')
                 for prop in ('cpm_anim_color_r', 'cpm_anim_color_g', 'cpm_anim_color_b'):
                     obj.keyframe_insert(data_path='["' + prop + '"]', frame=frame_number, group='CPM Animation')
 
@@ -417,9 +425,11 @@ def export_animation_documents(editable_json_files):
 
                 old_scale = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
                 scale_values_blender = []
+                mesh_scale_cpm = base.get('mesh_scale', (1.0, 1.0, 1.0))
+                mesh_scale_blender = (mesh_scale_cpm[0], mesh_scale_cpm[2], mesh_scale_cpm[1])
                 for axis in range(3):
                     value = sample('scale', axis, frame_number, base_scale[axis])
-                    scale_values_blender.append(value / base_scale[axis] if abs(base_scale[axis]) > 0.000001 else old_scale[axis])
+                    scale_values_blender.append(value / mesh_scale_blender[axis] if abs(mesh_scale_blender[axis]) > 0.000001 else old_scale[axis])
                 scale_values = [scale_values_blender[0], scale_values_blender[2], scale_values_blender[1]]
                 component['scale'] = {'x': scale_values[0], 'y': scale_values[1], 'z': scale_values[2]}
 
