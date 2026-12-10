@@ -430,7 +430,7 @@ def load(context,
                 if not isinstance(entry, dict):
                     continue
                 archive_path = entry.get('path', '')
-                normalized = archive_path.replace('\\\\', '/')
+                normalized = archive_path.replace(chr(92), '/')
                 text_block = bpy.data.texts.get(entry.get('text', ''))
                 if (not archive_path or archive_path == 'config.json' or archive_path == 'skin.png'
                         or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
