@@ -523,12 +523,6 @@ def load(context,
             cube['cpm_root_name'] = str(element.get('name', ''))
             cube['cpm_root_name_color'] = int(element.get('nameColor', 0) or 0)
 
-            uv = default.get('uv')
-            if uv is None and custom_default is not None:
-                uv = custom_default['uv']
-            if uv is not None and import_uvs:
-                process_uv(cube, uv, size, texture_sizes.get(sheet_name, skin_size), bool(default.get('mirror', False)))
-
             sheet_name = 'skin'
             if element_id == 'cape':
                 sheet_name = 'cape'
@@ -538,6 +532,12 @@ def load(context,
                 sheet_name = 'armor1'
             elif element_id in ('armor_leggings_body', 'armor_left_leg', 'armor_right_leg'):
                 sheet_name = 'armor2'
+            uv = default.get('uv')
+            if uv is None and custom_default is not None:
+                uv = custom_default['uv']
+            if uv is not None and import_uvs:
+                process_uv(cube, uv, size, texture_sizes.get(sheet_name, skin_size), bool(default.get('mirror', False)))
+
             root_material = texture_materials.get(sheet_name) if sheet_name in ('cape', 'elytra', 'armor1', 'armor2') else material
             if root_material is not None:
                 cube.data.materials.append(root_material)
