@@ -1,12 +1,12 @@
 bl_info = {
     "name": "Minecraft CPMProject",
-    "author": "Ximmer",
-    "version": (1, 0, 0),
+    "author": "Ximmer; maintained by contributors",
+    "version": (1, 1, 0),
     "blender": (4, 0, 0),
-    "location": "View3D",
-    "description": "Minecraft CPMProject import/export",
+    "location": "File > Import/Export",
+    "description": "Blender CPM project import/export and authoring tools",
     "warning": "",
-    "tracker_url": "",
+    "tracker_url": "https://github.com/JamesHarris92/blender-cpmproject-fork/issues",
     "category": "Import-Export",
 }
 
