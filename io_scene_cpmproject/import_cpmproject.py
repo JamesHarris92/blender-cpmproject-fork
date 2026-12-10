@@ -188,6 +188,25 @@ def process_faceuv(cube, faceUV, skin_size):
         uv_layer[k + (2 + rot) % 4].uv[0:2] = uv_data['sx'] / skin_size[0], 1 - uv_data['sy'] / skin_size[1]
         uv_layer[k + (3 + rot) % 4].uv[0:2] = uv_data['sx'] / skin_size[0], 1 - uv_data['ey'] / skin_size[1]
 
+def drive_material_color_socket(material, node, socket_index, obj):
+    node_tree = material.node_tree
+    for channel, color_channel in enumerate(('r', 'g', 'b')):
+        data_path = 'nodes["' + node.name + '"].inputs[' + str(socket_index) + '].default_value'
+        try:
+            node_tree.driver_remove(data_path, channel)
+        except (TypeError, RuntimeError):
+            pass
+        curve = node_tree.driver_add(data_path, channel)
+        driver = curve.driver
+        driver.type = 'SCRIPTED'
+        variable = driver.variables.new()
+        variable.name = 'src'
+        variable.type = 'SINGLE_PROP'
+        variable.targets[0].id = obj
+        variable.targets[0].data_path = '["cpm_anim_color_' + color_channel + '"]'
+        driver.expression = 'src/255.0'
+
+
 def create_texture_material(image, name):
     material = bpy.data.materials.new(name=name)
     material.use_nodes = True
@@ -763,6 +782,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                     if not child.get('texture', False):
                         if base_input:
                             base_input.default_value = tint
+                            drive_material_color_socket(child_material, shader, shader.inputs.find('Base Color'), cube)
                         if alpha_input:
                             alpha_input.default_value = 1.0
                         if image_node is not None:
@@ -774,6 +794,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                         mix.blend_type = 'MULTIPLY'
                         mix.inputs['Fac'].default_value = 1.0
                         mix.inputs[2].default_value = tint
+                        drive_material_color_socket(child_material, mix, 2, cube)
                         links.new(image_node.outputs['Color'], mix.inputs[1])
                         links.new(mix.outputs['Color'], base_input)
                         color_output = mix.outputs['Color']
@@ -785,6 +806,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                                 links.new(color_output, emission_input)
                             else:
                                 emission_input.default_value = tint
+                                drive_material_color_socket(child_material, shader, shader.inputs.find(emission_input.name), cube)
                         if emission_strength is not None:
                             emission_strength.default_value = 1.0
             cube.data.materials.append(child_material)
