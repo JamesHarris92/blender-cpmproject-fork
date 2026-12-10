@@ -223,7 +223,7 @@ def process_uv(cube, uv, size, skinSize, mirror):
         uv_layer[k + (2 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + 0 + y) / skinSize[1]
         uv_layer[k + (3 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + h + y) / skinSize[1]
 
-def process_effect_uv(cube, uv, size, texture_size, sheet_size, single_tex=False, extrude=False, mc_scale=0.0):
+def process_effect_uv(cube, uv, size, texture_size, sheet_size, single_tex=False, extrude=False, mc_scale=0.0, mirror=False):
     """Map CPM single-texture and extruded-plane UV modes."""
     if texture_size == 0:
         return
@@ -247,7 +247,7 @@ def process_effect_uv(cube, uv, size, texture_size, sheet_size, single_tex=False
     y0 = float(uv[1]) * texture_scale
     x1 = x0 + width
     y1 = y0 + height
-    if texture_size < 0:
+    if bool(mirror) != (texture_size < 0):
         x0, x1 = x1, x0
     coords = (
         (x1 / sheet_size[0], 1.0 - y1 / sheet_size[1]),
@@ -709,7 +709,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         if cube.type == 'MESH' and import_uvs:
             if child.get('extrude', False) or child.get('singleTex', False):
                 process_effect_uv(cube, uv, size, int(child.get('textureSize', 0)), skin_size,
-                                  bool(child.get('singleTex', False)), bool(child.get('extrude', False)), mcScale)
+                                  bool(child.get('singleTex', False)), bool(child.get('extrude', False)), mcScale, mirror)
             else:
                 process_uv(cube, uv, size, skin_size, mirror)
                 if 'faceUV' in child:
