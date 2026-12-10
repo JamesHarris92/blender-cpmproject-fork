@@ -10308,3 +10308,35 @@ def apply_copy_transform_drivers():
                 variable.targets[0].id = source
                 variable.targets[0].data_path = path
                 driver.expression = 'src'
+
+
+
+def apply_template_metadata(editable_json_files):
+    text_name = editable_json_files.get('template_settings.json') if isinstance(editable_json_files, dict) else None
+    text_block = bpy.data.texts.get(text_name) if text_name else None
+    if text_block is None:
+        return
+    try:
+        data = json.loads(text_block.as_string())
+        display_ids = {int(value) for value in data.get('displayElems', [])}
+    except (TypeError, ValueError):
+        return
+    for store_id, obj in _object_store_map().items():
+        obj['cpm_template_element'] = store_id in display_ids
+
+
+def export_template_metadata(editable_json_files):
+    text_name = editable_json_files.get('template_settings.json') if isinstance(editable_json_files, dict) else None
+    text_block = bpy.data.texts.get(text_name) if text_name else None
+    if text_block is None:
+        return
+    try:
+        data = json.loads(text_block.as_string())
+    except (TypeError, ValueError):
+        return
+    data['displayElems'] = [
+        int(store_id) for store_id, obj in _object_store_map().items()
+        if bool(obj.get('cpm_template_element', False))
+    ]
+    text_block.clear()
+    text_block.write(json.dumps(data, separators=(',', ':')))
