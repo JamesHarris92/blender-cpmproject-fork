@@ -488,36 +488,41 @@ def load(context,
                 skin.save_render(skin_file.name, scene=None)
                 zip_file.write(skin_file.name, 'skin.png')
 
-            for element in data['elements']:
-                element_id = element['id']
-
-                # go through the core parts
-                root_object = bpy.data.objects.get(element_id)
+            for root_index, element in enumerate(data['elements']):
+                # Match by original element index, not ID: CPM allows duplicated roots.
+                root_object = next((obj for obj in bpy.data.objects
+                                    if obj.get('cpm_root_index', -1) == root_index), None)
                 if root_object is None:
-                    # Preserve imported CPM parts not represented by this add-on.
-                    if not source_config and element_id in alex_model:
-                        raise ValueError('Missing required core object: ' + element_id)
+                    root_object = bpy.data.objects.get(element.get('id', ''))
+                if root_object is None:
                     continue
 
-                if element_id in alex_model:
-                    model_pos = vec3_add(inv_zy(alex_model[element_id]['pos']), [0, 0, 24])
-                    print(model_pos)
-                    print(root_object.location)
-                    pos = vec3_sub(root_object.location, model_pos)
-                    print(pos)
-                    element['pos'] = to_vec3(zy(pos))
-
-                # Keep root-part visibility and rotation synchronized with Blender.
                 element['show'] = not root_object.hide_get()
                 root_rotation = [math.degrees(v) for v in root_object.rotation_euler]
                 element['rotation'] = to_vec3(zy(root_rotation))
 
-                # Replace imported children instead of duplicating them on each export.
+                base_location = root_object.get('cpm_root_base_location')
+                if base_location is not None and len(base_location) == 3:
+                    delta = [root_object.location[i] - float(base_location[i]) for i in range(3)]
+                    element['pos'] = to_vec3(zy(delta))
+                elif element.get('id') in alex_model:
+                    model_pos = vec3_add(inv_zy(alex_model[element['id']]['pos']), [0, 0, 24])
+                    pos = vec3_sub(root_object.location, model_pos)
+                    element['pos'] = to_vec3(zy(pos))
+
+                # Root metadata remains editable through Blender custom properties.
+                element['customPart'] = bool(root_object.get('cpm_root_custom_part', element.get('customPart', False)))
+                element['dup'] = bool(root_object.get('cpm_root_dup', element.get('dup', False)))
+                element['storeID'] = int(root_object.get('cpm_root_store_id', element.get('storeID', 0)) or 0)
+                element['showInEditor'] = bool(root_object.get('cpm_root_show_in_editor', element.get('showInEditor', True)))
+                element['locked'] = bool(root_object.get('cpm_root_locked', element.get('locked', False)))
+                element['disableVanillaAnim'] = bool(root_object.get('cpm_root_disable_vanilla_anim', element.get('disableVanillaAnim', False)))
+                element['name'] = str(root_object.get('cpm_root_name', element.get('name', '')))
+                element['nameColor'] = int(root_object.get('cpm_root_name_color', element.get('nameColor', 0)) or 0)
+
+                # Rebuild only the matched root's child tree.
                 element['children'] = []
                 for child in root_object.children:
-                    if 'children' not in element:
-                        element['children'] = []
-
                     child_data = add_child(child, data)
                     if child_data is not None:
                         element['children'].append(child_data)
