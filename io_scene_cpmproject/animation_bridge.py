@@ -156,6 +156,7 @@ def build_animation_actions(scene, editable_json_files):
         action['cpm_interpolate_value'] = bool(data.get('interpolateVal', True))
         action['cpm_must_finish'] = bool(data.get('mustFinish', False))
         action['cpm_hidden'] = bool(data.get('hidden', False))
+        duration_ms = max(int(data.get('duration', 1000) or 1000), 1)
         frame_numbers = [1.0 + i * duration_ms * fps / 1000.0 / max(len(frames), 1) for i in range(len(frames))]
         action['cpm_frame_numbers'] = json.dumps(frame_numbers, separators=(',', ':'))
         slot_store_ids = {}
@@ -163,7 +164,6 @@ def build_animation_actions(scene, editable_json_files):
 
         layer = action.layers.new('CPM Animation')
         strip = layer.strips.new(type='KEYFRAME')
-        duration_ms = max(int(data.get('duration', 1000) or 1000), 1)
         frame_step = duration_ms * fps / 1000.0 / max(len(frames), 1)
         additive = bool(data.get('additive', False))
         filename_token = filename[:32]
