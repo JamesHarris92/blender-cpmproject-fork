@@ -670,7 +670,10 @@ def load(context,
 
                 element['show'] = bool(root_object.get('cpm_root_show', element.get('show', True)))
                 root_rotation = [math.degrees(v) for v in root_object.rotation_euler]
-                element['rotation'] = to_vec3(zy(root_rotation))
+                root_rotation_cpm = zy(root_rotation)
+                root_default_rotation = list(root_object.get('cpm_root_default_rotation', [0.0, 0.0, 0.0]))
+                root_rotation_cpm = [root_rotation_cpm[i] - float(root_default_rotation[i]) for i in range(3)]
+                element['rotation'] = to_vec3(root_rotation_cpm)
 
                 base_location = root_object.get('cpm_root_base_location')
                 if base_location is not None and len(base_location) == 3:
