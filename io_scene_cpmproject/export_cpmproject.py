@@ -351,7 +351,8 @@ def add_child(child_obj, data, depth=0, texture_size=None):
 
     child_data['name'] = child_obj.name
     child_data['storeID'] = int(child_obj.get('cpm_store_id', child_data.get('storeID', 0)) or 0)
-    child_data['show'] = bool(child_obj.get('cpm_show_in_editor', child_data.get('show', True)))
+    child_data['show'] = not child_obj.hide_get()
+    child_data['hidden'] = bool(child_obj.hide_render)
     child_data['texture'] = bool(child_obj.get('cpm_texture', child_data.get('texture', True)))
     child_data['textureSize'] = int(child_obj.get('cpm_texture_size', child_data.get('textureSize', 1)))
     child_data['mirror'] = bool(child_obj.get('cpm_mirror', child_data.get('mirror', False)))
@@ -751,7 +752,8 @@ def load(context,
                 if root_object is None:
                     continue
 
-                element['show'] = bool(root_object.get('cpm_root_show', element.get('show', True)))
+                element['show'] = not bool(root_object.hide_render)
+                element['showInEditor'] = not bool(root_object.hide_get())
                 root_rotation = [math.degrees(v) for v in root_object.rotation_euler]
                 root_rotation_cpm = zy(root_rotation)
                 root_default_rotation = list(root_object.get('cpm_root_default_rotation', [0.0, 0.0, 0.0]))
