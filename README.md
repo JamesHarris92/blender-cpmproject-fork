@@ -1,19 +1,39 @@
-# Minecraft Custom Player Model Import/Export addon
+# Blender CPMProject tools
 
-## Import
+A modernization of Ximmer's Blender importer/exporter for Minecraft Customizable Player Models (CPM). The goal is a Blender-native authoring workflow that keeps Blender as the editable source of truth and exports validated CPM project files.
 
-- Importing the core parts and their children:
-  - body
-  - head
-  - left arm
-  - right arm
-  - left leg
-  - right leg
+## Current development status
 
-- Textures
+This is an early development branch. It is not yet a complete CPM editor or a guaranteed lossless round-trip tool.
 
-## Export
+Implemented in the current development branch:
+- Import the six vanilla player parts and their nested cube children.
+- Import the skin image into a Blender material (optional).
+- Import box UVs and per-face UVs, using the project's declared UV grid dimensions.
+- Retain the imported config.json in a Blender Text datablock so unimplemented CPM config fields can survive export.
+- Export supported core-part geometry and skin image.
+- Preserve custom UV-grid dimensions when CPM's customGridSize option is enabled, and check the required matching aspect ratio.
+- Avoid crashing when the skin image is absent; leave unsupported CPM root parts from the original config untouched.
 
-Geometry and texture file seem to be correctly exporting
+Known limitations:
+- Cape, elytra, armor, and other non-core root groups are not yet represented as editable Blender objects.
+- Extra archive assets beyond skin.png are not yet round-tripped.
+- Animation, effects, and advanced CPM properties are not yet mapped to Blender.
+- Export still assumes child objects can be represented as CPM cube elements; arbitrary Blender meshes, modifiers, and procedural materials are not yet baked or converted.
+- Full Blender 5.3 runtime testing has not yet been completed.
 
-Todo: Export UV data
+## Install
+
+1. Download the repository as a ZIP, or use the ZIP built from the development branch.
+2. In Blender, open Preferences > Get Extensions/Add-ons and install the ZIP using the local install option (the exact menu label depends on Blender version).
+3. Enable **Minecraft CPMProject**.
+4. Use File > Import > Minecraft (.cpmproject) or File > Export > Minecraft (.cpmproject).
+
+## Format research and roadmap
+
+- [Format research](docs/FORMAT_RESEARCH.md)
+- [Development roadmap](docs/ROADMAP.md)
+
+## Compatibility
+
+Development target: Blender 5.3, with compatibility retained for Blender 4.x where practical. CPM format behavior is being checked against the CPM runtime source and its Blockbench codec; unsupported fields should be preserved rather than silently rewritten.
