@@ -345,6 +345,7 @@ def add_child(child_obj, data, depth=0):
     print('{} {}'.format(' '*depth, child_obj.name))
 
     child_data['name'] = child_obj.name
+    child_data['storeID'] = int(child_obj.get('cpm_store_id', child_data.get('storeID', 0)) or 0)
     child_data['show'] = bool(child_obj.get('cpm_show_in_editor', child_data.get('show', True)))
     child_data['texture'] = bool(child_obj.get('cpm_texture', child_data.get('texture', True)))
     child_data['textureSize'] = int(child_obj.get('cpm_texture_size', child_data.get('textureSize', 1)))
