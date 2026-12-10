@@ -479,14 +479,17 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
     objects = []
     for child in children:
 
-        pos = child['pos']['x'], child['pos']['y'], child['pos']['z']
-        #pos = vec3_add(pos, core_pos)
-        offset = [child['offset']['x'], child['offset']['y'], child['offset']['z']]
-        rot_euler = (child['rotation']['x'], child['rotation']['y'], child['rotation']['z'])
-        size = [child['size']['x'], child['size']['y'], child['size']['z']]
-        uv = [child['u'], child['v']]
-        mirror = child['mirror']
-        mcScale = child['mcScale']
+        pos_data = child.get('pos', {})
+        offset_data = child.get('offset', {})
+        rotation_data = child.get('rotation', {})
+        size_data = child.get('size', {})
+        pos = [float(pos_data.get(k, 0.0)) for k in ('x', 'y', 'z')]
+        offset = [float(offset_data.get(k, 0.0)) for k in ('x', 'y', 'z')]
+        rot_euler = tuple(float(rotation_data.get(k, 0.0)) for k in ('x', 'y', 'z'))
+        size = [float(size_data.get(k, 1.0)) for k in ('x', 'y', 'z')]
+        uv = [int(child.get('u', 0)), int(child.get('v', 0))]
+        mirror = bool(child.get('mirror', False))
+        mcScale = float(child.get('mcScale', 0.0))
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
