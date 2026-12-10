@@ -440,6 +440,7 @@ def load(context,
             cube['cpm_root_dup'] = bool(element.get('dup', False))
             default_root_ids = {'head': 0, 'body': 1, 'left_arm': 2, 'right_arm': 3, 'left_leg': 4, 'right_leg': 5}
             cube['cpm_root_store_id'] = int(element.get('storeID', default_root_ids.get(element_id, 0)) or 0)
+            cube['cpm_root_show'] = bool(element.get('show', True))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube['cpm_root_locked'] = bool(element.get('locked', False))
             cube['cpm_root_disable_vanilla_anim'] = bool(element.get('disableVanillaAnim', False))
@@ -464,9 +465,6 @@ def load(context,
             root_material = texture_materials.get(sheet_name) if sheet_name in ('cape', 'elytra', 'armor1', 'armor2') else material
             if root_material is not None:
                 cube.data.materials.append(root_material)
-
-            if element.get('show', True) is False:
-                cube.hide_set(True)
 
             if 'children' in element:
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs)
@@ -573,9 +571,6 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             cube.data.materials.append(child_material)
 
         parent_without_movement(cube, parent)
-
-        if child.get('hidden', False):
-            cube.hide_set(True)
 
         if 'children' in child:
             child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size, import_uvs)
