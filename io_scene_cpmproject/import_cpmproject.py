@@ -570,8 +570,40 @@ def load(context,
         scene['cpm_enable_invis_glow'] = bool(data.get('enableInvisGlow', False))
         scene['cpm_hide_head_if_skull'] = bool(data.get('hideHeadIfSkull', True))
         scene['cpm_model_id'] = str(data.get('modelId', ''))
-        scene['cpm_scaling_ex'] = json.dumps(data.get('scalingEx', {}), separators=(',', ':'))
-        scene['cpm_first_person_hand'] = json.dumps(data.get('firstPersonHand', {}), separators=(',', ':'))
+        scaling_ex = data.get('scalingEx', {})
+        if not isinstance(scaling_ex, dict):
+            scaling_ex = {}
+        scene['cpm_scaling_ex'] = json.dumps(scaling_ex, separators=(',', ':'))
+        scaling_keys = (
+            'eye_height', 'hitbox_width', 'hitbox_height', 'third_person', 'view_bobbing',
+            'motion', 'step_height', 'flight_speed', 'fall_damage', 'reach', 'mining_speed',
+            'attack_speed', 'attack_knockback', 'attack_dmg', 'defense', 'health',
+            'mob_visibility', 'width', 'height', 'jump_height', 'projectile_dmg',
+            'explosion_dmg', 'knockback_resist', 'safe_fall_distance',
+        )
+        for key in scaling_keys:
+            scene['cpm_scaling_ex_' + key] = float(scaling_ex.get(key, 0.0) or 0.0)
+        for vector_name in ('render_position', 'render_rotation', 'render_scale'):
+            vector = scaling_ex.get(vector_name, {})
+            if not isinstance(vector, dict):
+                vector = {}
+            for axis in ('x', 'y', 'z'):
+                scene['cpm_scaling_ex_' + vector_name + '_' + axis] = float(vector.get(axis, 0.0) or 0.0)
+
+        first_person_hand = data.get('firstPersonHand', {})
+        if not isinstance(first_person_hand, dict):
+            first_person_hand = {}
+        scene['cpm_first_person_hand'] = json.dumps(first_person_hand, separators=(',', ':'))
+        for hand in ('left', 'right'):
+            hand_data = first_person_hand.get(hand, {})
+            if not isinstance(hand_data, dict):
+                hand_data = {}
+            for vector_name in ('position', 'rotation', 'scale'):
+                vector = hand_data.get(vector_name, {})
+                if not isinstance(vector, dict):
+                    vector = {}
+                for axis in ('x', 'y', 'z'):
+                    scene['cpm_first_person_hand_' + hand + '_' + vector_name + '_' + axis] = float(vector.get(axis, 0.0) or 0.0)
         # Retain source config for loss-minimizing export of fields not yet supported.
         source_text_name = context.scene.get('cpmproject_source_text', 'CPMProject_Source_Config')
         source_text = bpy.data.texts.get(source_text_name) or bpy.data.texts.new(source_text_name)
