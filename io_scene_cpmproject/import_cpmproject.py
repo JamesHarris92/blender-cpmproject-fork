@@ -703,7 +703,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                         emission_input = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
                         emission_strength = shader.inputs.get('Emission Strength')
                         if emission_input is not None:
-                            if image_node is not None and child.get('texture', True):
+                            if image_node is not None and child.get('texture', False):
                                 links.new(image_node.outputs['Color'], emission_input)
                             else:
                                 emission_input.default_value = tint
