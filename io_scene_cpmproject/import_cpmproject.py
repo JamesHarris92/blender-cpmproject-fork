@@ -47,6 +47,24 @@ alex_model = {
     },
 }
 
+# CPM RootModelValues from the runtime's version-1 model schema.
+# Values are in CPM model units and are converted by add_cube().
+cpm_root_model = {
+    'cape': {'pos': [0, 0, 0], 'offset': [-5, 0, -1], 'size': [10, 16, 1], 'uv': [0, 0], 'mcScale': 0, 'mirror': False},
+    'elytra_left': {'pos': [0, 0, 0], 'offset': [-10, 0, 0], 'size': [10, 20, 2], 'uv': [22, 0], 'mcScale': 1, 'mirror': False},
+    'elytra_right': {'pos': [0, 0, 0], 'offset': [0, 0, 0], 'size': [10, 20, 2], 'uv': [22, 0], 'mcScale': 1, 'mirror': True},
+    'armor_helmet': {'pos': [0, 0, 0], 'offset': [-4, -8, -4], 'size': [8, 8, 8], 'uv': [0, 0], 'mcScale': 1, 'mirror': False},
+    'armor_body': {'pos': [0, 0, 0], 'offset': [-4, 0, -2], 'size': [8, 12, 4], 'uv': [16, 16], 'mcScale': 1, 'mirror': False},
+    'armor_left_arm': {'pos': [5, 2, 0], 'offset': [-1, -2, -2], 'size': [4, 12, 4], 'uv': [40, 16], 'mcScale': 1, 'mirror': True},
+    'armor_right_arm': {'pos': [-5, 2, 0], 'offset': [-3, -2, -2], 'size': [4, 12, 4], 'uv': [40, 16], 'mcScale': 1, 'mirror': False},
+    'armor_leggings_body': {'pos': [0, 0, 0], 'offset': [-4, 0, -2], 'size': [8, 12, 4], 'uv': [16, 16], 'mcScale': 0.5, 'mirror': False},
+    'armor_left_leg': {'pos': [1.9, 12, 0], 'offset': [-2, 0, -2], 'size': [4, 12, 4], 'uv': [0, 16], 'mcScale': 0.5, 'mirror': True},
+    'armor_right_leg': {'pos': [-1.9, 12, 0], 'offset': [-2, 0, -2], 'size': [4, 12, 4], 'uv': [0, 16], 'mcScale': 0.5, 'mirror': False},
+    'armor_left_foot': {'pos': [1.9, 12, 0], 'offset': [-2, 0, -2], 'size': [4, 12, 4], 'uv': [0, 16], 'mcScale': 1, 'mirror': True},
+    'armor_right_foot': {'pos': [-1.9, 12, 0], 'offset': [-2, 0, -2], 'size': [4, 12, 4], 'uv': [0, 16], 'mcScale': 1, 'mirror': False},
+}
+
+
 def vec3_div(vec3, num):
     return [vec3[0] / num, vec3[1] / num, vec3[2] / num]
 
@@ -293,48 +311,64 @@ def load(context,
         source_text.write(json.dumps(data, separators=(',', ':')))
         context.scene['cpmproject_source_text'] = source_text.name
 
-        for element in data['elements']:
-            #print('{}'.format(element['id']))
-            cube = None
-            pos = [0,0,0]
-            pos = [0,0,0]
+        for root_index, element in enumerate(data['elements']):
+            element_id = str(element.get('id', '')).lower()
+            default = alex_model.get(element_id)
+            custom_default = cpm_root_model.get(element_id)
+            if default is None and custom_default is None:
+                continue
 
-            if element['id'] in alex_model:
-                default = alex_model[element['id']]
-                pos = default['pos']
-                pos = vec3_add(pos, [0, -24, 0])
-                if 'pos' in element:
-                    element_pos = [element['pos']['x'], element['pos']['y'], element['pos']['z']]
-                    pos = vec3_add(pos, element_pos)
-                offset = default['offset']
-                size = default['size']
-                # Root-part rotation is part of CPM's element data. Keep it on
-                # the Blender object so it remains editable and can round-trip.
-                root_rotation = element.get('rotation', {})
-                rotation = [
-                    float(root_rotation.get('x', 0.0)),
-                    float(root_rotation.get('y', 0.0)),
-                    float(root_rotation.get('z', 0.0)),
-                ]
+            if default is None:
+                default = custom_default
+            pos = vec3_add(default['pos'], [0, -24, 0])
+            element_pos = element.get('pos', {})
+            pos = vec3_add(pos, [
+                float(element_pos.get('x', 0.0)),
+                float(element_pos.get('y', 0.0)),
+                float(element_pos.get('z', 0.0)),
+            ])
+            offset = default['offset']
+            size = default['size']
+            root_rotation = element.get('rotation', {})
+            rotation = [
+                float(root_rotation.get('x', 0.0)),
+                float(root_rotation.get('y', 0.0)),
+                float(root_rotation.get('z', 0.0)),
+            ]
 
-                cube = add_cube(pos, offset, rotation, size, 0, element['id'], False)
-                cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
+            # Include duplicate vanilla parts and custom CPM root groups. A stable
+            # source index distinguishes roots even when their CPM IDs are equal.
+            object_name = element_id
+            if bpy.data.objects.get(object_name) is not None:
+                object_name = '{}_{}'.format(element_id, root_index)
+            cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
+            cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
+            cube['cpm_root_index'] = root_index
+            cube['cpm_root_id'] = element_id
+            cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
+            cube['cpm_root_dup'] = bool(element.get('dup', False))
+            cube['cpm_root_store_id'] = int(element.get('storeID', 0) or 0)
+            cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
+            cube['cpm_root_locked'] = bool(element.get('locked', False))
+            cube['cpm_root_disable_vanilla_anim'] = bool(element.get('disableVanillaAnim', False))
+            cube['cpm_root_name'] = str(element.get('name', ''))
+            cube['cpm_root_name_color'] = int(element.get('nameColor', 0) or 0)
 
-                if 'uv' in default:
-                    uv = [default['uv']['x'], default['uv']['y']]
-                    if import_uvs:
-                        process_uv(cube, uv, size, skin_size, False)
+            uv = default.get('uv')
+            if uv is None and custom_default is not None:
+                uv = custom_default['uv']
+            if uv is not None and import_uvs:
+                process_uv(cube, uv, size, skin_size, bool(default.get('mirror', False)))
 
-                if material is not None:
-                    cube.data.materials.append(material)
+            if material is not None:
+                cube.data.materials.append(material)
 
-                if 'show' in element and element['show'] == False:
-                    cube.hide_set(True)
+            if element.get('show', True) is False:
+                cube.hide_set(True)
 
-                if 'children' in element:
-                    child_objects = process_children(element['children'], cube, pos, [0,0,0], material, skin_size, import_uvs)
-
-                    objects.extend(child_objects)
+            if 'children' in element:
+                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], material, skin_size, import_uvs)
+                objects.extend(child_objects)
 
 
     return {"FINISHED"}
