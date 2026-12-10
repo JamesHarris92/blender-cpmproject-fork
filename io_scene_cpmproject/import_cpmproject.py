@@ -539,6 +539,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_mc_scale'] = float(child.get('mcScale', 0.0))
         cube['cpm_rscale'] = [float(child.get('rscale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
         cube['cpm_mesh_scale'] = [float(child.get('scale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
+        for axis, value in zip(('x', 'y', 'z'), cube['cpm_rscale']):
+            cube['cpm_rscale_' + axis] = value
+        for axis, value in zip(('x', 'y', 'z'), cube['cpm_mesh_scale']):
+            cube['cpm_mesh_scale_' + axis] = value
         cube['cpm_color'] = str(child.get('color', '0'))
         try:
             color_rgb = int(str(child.get('color', '0')).replace('#', ''), 16)
