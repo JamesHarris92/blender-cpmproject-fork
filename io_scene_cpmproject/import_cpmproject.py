@@ -244,6 +244,41 @@ def load(context,
         context.scene['cpmproject_archive_entries'] = json.dumps(archive_entries, separators=(',', ':'))
         context.scene['cpmproject_skin_image'] = ''
 
+        # Project documents are exposed as editable Blender Text datablocks rather
+        # than being locked inside the preservation archive.
+        editable_json_files = {}
+        for member_name in zip_file.namelist():
+            if (member_name == 'description.json' or member_name in ('templates.json', 'template_settings.json', 'anim_enc.json')
+                    or (member_name.startswith('tags/') and member_name.endswith('.json'))
+                    or (member_name.startswith('animations/') and member_name.endswith('.json'))):
+                try:
+                    payload_text = zip_file.read(member_name).decode('utf-8')
+                    json.loads(payload_text)  # Reject malformed JSON from the editable document map.
+                except (UnicodeDecodeError, ValueError):
+                    continue
+                text_name = 'CPM_' + hashlib.sha256(member_name.encode('utf-8')).hexdigest()[:16]
+                text_block = bpy.data.texts.get(text_name) or bpy.data.texts.new(text_name)
+                text_block.clear()
+                text_block.write(payload_text)
+                editable_json_files[member_name] = text_name
+        context.scene['cpm_editable_json_files'] = json.dumps(editable_json_files, separators=(',', ':'))
+
+        # Import the optional 256x256 model icon as an editable image.
+        context.scene['cpm_desc_icon_image'] = ''
+        if 'desc_icon.png' in zip_file.namelist():
+            icon_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+            try:
+                icon_file.write(zip_file.read('desc_icon.png'))
+                icon_file.flush()
+                icon_file.close()
+                icon_image = bpy.data.images.load(icon_file.name)
+                icon_image.pack()
+                icon_image.name = 'desc_icon.png'
+                context.scene['cpm_desc_icon_image'] = icon_image.name
+            finally:
+                if os.path.exists(icon_file.name):
+                    os.unlink(icon_file.name)
+
         # textures
         if import_textures and 'skin.png' in zip_file.namelist():
             texture_data = zip_file.read("skin.png")
