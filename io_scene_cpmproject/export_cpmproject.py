@@ -345,6 +345,34 @@ def add_child(child_obj, data, depth=0):
     print('{} {}'.format(' '*depth, child_obj.name))
 
     child_data['name'] = child_obj.name
+    child_data['show'] = bool(child_obj.get('cpm_show_in_editor', child_data.get('show', True)))
+    child_data['texture'] = bool(child_obj.get('cpm_texture', child_data.get('texture', True)))
+    child_data['textureSize'] = int(child_obj.get('cpm_texture_size', child_data.get('textureSize', 1)))
+    child_data['rscale'] = to_vec3(list(child_obj.get('cpm_rscale', [1.0, 1.0, 1.0])))
+    child_data['scale'] = to_vec3(list(child_obj.get('cpm_mesh_scale', [1.0, 1.0, 1.0])))
+    child_data['color'] = str(child_obj.get('cpm_color', child_data.get('color', '0')))
+    child_data['glow'] = bool(child_obj.get('cpm_glow', child_data.get('glow', False)))
+    child_data['recolor'] = bool(child_obj.get('cpm_recolor', child_data.get('recolor', False)))
+    child_data['hidden'] = bool(child_obj.hide_get())
+    child_data['singleTex'] = bool(child_obj.get('cpm_single_tex', child_data.get('singleTex', False)))
+    child_data['extrude'] = bool(child_obj.get('cpm_extrude', child_data.get('extrude', False)))
+    child_data['locked'] = bool(child_obj.get('cpm_locked', child_data.get('locked', False)))
+    child_data['nameColor'] = int(child_obj.get('cpm_name_color', child_data.get('nameColor', 0)) or 0)
+    face_uv_json = child_obj.get('cpm_face_uv', '')
+    if face_uv_json:
+        try:
+            child_data['faceUV'] = json.loads(face_uv_json)
+        except (TypeError, ValueError):
+            pass
+    item_renderer = child_obj.get('cpm_item_renderer', '')
+    if item_renderer:
+        child_data['itemRenderer'] = str(item_renderer)
+    copy_transform_json = child_obj.get('cpm_copy_transform', '')
+    if copy_transform_json:
+        try:
+            child_data['copyTransform'] = json.loads(copy_transform_json)
+        except (TypeError, ValueError):
+            pass
     child_data['pos'] = to_vec3(zy(child_obj.matrix_local.to_translation()))
 
     size = [max(corner[i] for corner in child_obj.bound_box) - min(corner[i] for corner in child_obj.bound_box) for i in range(3)]
