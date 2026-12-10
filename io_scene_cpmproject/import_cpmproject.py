@@ -753,6 +753,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 links = child_material.node_tree.links
                 image_node = next((n for n in nodes if n.type == 'TEX_IMAGE'), None)
                 shader = next((n for n in nodes if n.type == 'BSDF_PRINCIPLED'), None)
+                color_output = image_node.outputs['Color'] if image_node is not None else None
                 if shader is not None:
                     base_input = shader.inputs.get('Base Color')
                     alpha_input = shader.inputs.get('Alpha')
@@ -772,12 +773,13 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                         mix.inputs[2].default_value = tint
                         links.new(image_node.outputs['Color'], mix.inputs[1])
                         links.new(mix.outputs['Color'], base_input)
+                        color_output = mix.outputs['Color']
                     if child.get('glow', False):
                         emission_input = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
                         emission_strength = shader.inputs.get('Emission Strength')
                         if emission_input is not None:
                             if image_node is not None and child.get('texture', False):
-                                links.new(image_node.outputs['Color'], emission_input)
+                                links.new(color_output, emission_input)
                             else:
                                 emission_input.default_value = tint
                         if emission_strength is not None:
