@@ -621,6 +621,17 @@ def load(context,
                 try:
                     texture_settings = json.loads(raw_texture_settings)
                     if isinstance(texture_settings, dict):
+                        for sheet_name in ('skin', 'cape', 'elytra', 'armor1', 'armor2', 'list_icon'):
+                            raw_animation = scene.get('cpm_texture_animation_' + sheet_name, '')
+                            if raw_animation:
+                                try:
+                                    animation_regions = json.loads(raw_animation)
+                                except (TypeError, ValueError):
+                                    animation_regions = None
+                                if isinstance(animation_regions, list):
+                                    sheet_settings = texture_settings.setdefault(sheet_name, {})
+                                    if isinstance(sheet_settings, dict):
+                                        sheet_settings['anim'] = animation_regions
                         data['textures'] = texture_settings
                     else:
                         raise ValueError('CPM texture settings must be a JSON object')
