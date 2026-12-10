@@ -1,4 +1,4 @@
-name: Validate add-on source
+name: Validate and package add-on
 on:
   push:
     branches: [main, development]
@@ -16,3 +16,19 @@ jobs:
           python-version: '3.11'
       - name: Compile Python source
         run: python -m compileall -q __init__.py io_scene_cpmproject
+      - name: Build installable add-on ZIP
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p package/blender_cpmproject
+          cp __init__.py package/blender_cpmproject/__init__.py
+          cp -R io_scene_cpmproject package/blender_cpmproject/io_scene_cpmproject
+          cd package
+          zip -qr ../blender_cpmproject.zip blender_cpmproject
+      - name: Upload test build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-cpmproject-test-build
+          path: blender_cpmproject.zip
+          if-no-files-found: error
+          retention-days: 30
