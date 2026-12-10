@@ -428,7 +428,16 @@ def load(context,
         objects = []
         used_store_ids = set(range(6))
 
-        skin_size = [data['skinSize']['x'], data['skinSize']['y']]
+        skin_size = [int(data['skinSize']['x']), int(data['skinSize']['y'])]
+        texture_sizes = {'skin': skin_size}
+        for sheet_name, default_size in (('cape', (64, 32)), ('elytra', (64, 32)), ('armor1', (64, 32)), ('armor2', (64, 32))):
+            size_data = data.get(sheet_name + 'Size', {})
+            if not isinstance(size_data, dict):
+                size_data = {}
+            texture_sizes[sheet_name] = [
+                int(size_data.get('x', default_size[0])),
+                int(size_data.get('y', default_size[1])),
+            ]
         # CPM project-wide settings are editable on the Blender Scene custom properties.
         scene = context.scene
         scene['cpm_skin_type'] = str(data.get('skinType', 'default'))
@@ -518,7 +527,7 @@ def load(context,
             if uv is None and custom_default is not None:
                 uv = custom_default['uv']
             if uv is not None and import_uvs:
-                process_uv(cube, uv, size, skin_size, bool(default.get('mirror', False)))
+                process_uv(cube, uv, size, texture_sizes.get(sheet_name, skin_size), bool(default.get('mirror', False)))
 
             sheet_name = 'skin'
             if element_id == 'cape':
@@ -534,7 +543,7 @@ def load(context,
                 cube.data.materials.append(root_material)
 
             if 'children' in element:
-                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, used_store_ids, element_id)
+                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, texture_sizes.get(sheet_name, skin_size), import_uvs, used_store_ids, element_id)
                 objects.extend(child_objects)
 
         # Convert CPM animation files into native, muted Blender Actions. The
