@@ -214,7 +214,10 @@ def load(context,
             image.name = 'skin.png'
 
             material = bpy.data.materials.new(name="skin")
-            material.blend_method = 'CLIP'
+            try:
+                material.surface_render_method = 'DITHERED'
+            except AttributeError:
+                material.blend_method = 'CLIP'
             material.use_nodes = True
             tree = material.node_tree
             nodes = tree.nodes
@@ -272,7 +275,7 @@ def load(context,
 
                 if 'uv' in default:
                     uv = [default['uv']['x'], default['uv']['y']]
-                    process_uv(cube, uv, size, [64,64], False)
+                    process_uv(cube, uv, size, skin_size, False)
 
                 if material is not None:
                     cube.data.materials.append(material)
