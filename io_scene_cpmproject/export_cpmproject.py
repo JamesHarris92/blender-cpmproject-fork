@@ -390,37 +390,33 @@ def add_child(child_obj, data, depth=0):
 
     child_data['show'] = not child_obj.hide_get()
 
-    # faceUV
-    order = [
-        'west',
-        'south',
-        'east',
-        'north',
-        'down',
-        'up',
-    ]
-
+    # Preserve CPM's original faceUV rotation/autoUV metadata when the UV map
+    # has not changed. Rebuild a plain faceUV map only after an actual UV edit.
     mesh = child_obj.data
     if mesh.uv_layers.active is None:
         mesh.uv_layers.new(name='UVMap')
     uv_layer = mesh.uv_layers.active.data
-    rot = 0
-    child_data['faceUV'] = {}
-    for i, face in enumerate(child_obj.data.polygons):
-        k = face.loop_start
-
-        print('{} {}'.format(k, len(uv_layer)))
-
-        uvs = uv_layer[k + (2 + rot) % 4].uv
-        uve = uv_layer[k + (0 + rot) % 4].uv
-        child_data['faceUV'][order[i]] = {}
-
-        child_data['faceUV'][order[i]]['sx'] = int(uvs[0] * data['skinSize']['x'])
-        child_data['faceUV'][order[i]]['sy'] = int((1 - uvs[1]) * data['skinSize']['y'])
-        child_data['faceUV'][order[i]]['ex'] = int(uve[0] * data['skinSize']['x'])
-        child_data['faceUV'][order[i]]['ey'] = int((1 - uve[1]) * data['skinSize']['y'])
-        child_data['faceUV'][order[i]]['rot'] = str(0)
-        child_data['faceUV'][order[i]]['autoUV'] = False
+    current_uv = [float(component) for loop in uv_layer for component in loop.uv]
+    original_uv = list(child_obj.get('cpm_uv_snapshot', []))
+    uv_unchanged = (len(current_uv) == len(original_uv) and
+                    all(abs(a - b) < 0.000001 for a, b in zip(current_uv, original_uv)))
+    if not uv_unchanged:
+        order = ['west', 'south', 'east', 'north', 'down', 'up']
+        child_data['faceUV'] = {}
+        for i, face in enumerate(mesh.polygons):
+            if i >= len(order):
+                break
+            k = face.loop_start
+            uvs = uv_layer[k + 2].uv
+            uve = uv_layer[k].uv
+            child_data['faceUV'][order[i]] = {
+                'sx': int(uvs[0] * data['skinSize']['x']),
+                'sy': int((1 - uvs[1]) * data['skinSize']['y']),
+                'ex': int(uve[0] * data['skinSize']['x']),
+                'ey': int((1 - uve[1]) * data['skinSize']['y']),
+                'rot': '0',
+                'autoUV': False,
+            }
 
     # children
     for child in child_obj.children:
