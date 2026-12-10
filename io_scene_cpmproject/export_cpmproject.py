@@ -663,9 +663,17 @@ def load(context,
                     element['pos'] = to_vec3(zy(pos))
 
                 # Root metadata remains editable through Blender custom properties.
-                element['customPart'] = bool(root_object.get('cpm_root_custom_part', element.get('customPart', False)))
-                element['dup'] = bool(root_object.get('cpm_root_dup', element.get('dup', False)))
-                element['storeID'] = int(root_object.get('cpm_root_store_id', element.get('storeID', 0)) or 0)
+                is_custom_root = bool(root_object.get('cpm_root_custom_part', element.get('customPart', False)))
+                is_duplicate_root = bool(root_object.get('cpm_root_dup', element.get('dup', False)))
+                if is_custom_root:
+                    element['customPart'] = True
+                else:
+                    element.pop('customPart', None)
+                element['dup'] = is_duplicate_root
+                if is_custom_root or is_duplicate_root:
+                    element['storeID'] = int(root_object.get('cpm_root_store_id', element.get('storeID', 0)) or 0)
+                else:
+                    element.pop('storeID', None)
                 element['showInEditor'] = bool(root_object.get('cpm_root_show_in_editor', element.get('showInEditor', True)))
                 element['locked'] = bool(root_object.get('cpm_root_locked', element.get('locked', False)))
                 element['disableVanillaAnim'] = bool(root_object.get('cpm_root_disable_vanilla_anim', element.get('disableVanillaAnim', False)))
