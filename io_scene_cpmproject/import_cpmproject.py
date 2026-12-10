@@ -430,7 +430,7 @@ def load(context,
 
         skin_size = [int(data['skinSize']['x']), int(data['skinSize']['y'])]
         texture_sizes = {'skin': skin_size}
-        for sheet_name, default_size in (('cape', (64, 32)), ('elytra', (64, 32)), ('armor1', (64, 32)), ('armor2', (64, 32))):
+        for sheet_name, default_size in (('cape', (64, 32)), ('elytra', (64, 32)), ('armor1', (64, 32)), ('armor2', (64, 32)), ('list_icon', (8, 8))):
             size_data = data.get(sheet_name + 'Size', {})
             if not isinstance(size_data, dict):
                 size_data = {}
