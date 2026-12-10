@@ -356,7 +356,7 @@ def add_child(child_obj, data, depth=0):
     child_data['color'] = str(child_obj.get('cpm_color', child_data.get('color', '0')))
     child_data['glow'] = bool(child_obj.get('cpm_glow', child_data.get('glow', False)))
     child_data['recolor'] = bool(child_obj.get('cpm_recolor', child_data.get('recolor', False)))
-    child_data['hidden'] = bool(child_obj.hide_get())
+    child_data['hidden'] = bool(child_obj.get('cpm_hidden', child_data.get('hidden', False)))
     child_data['singleTex'] = bool(child_obj.get('cpm_single_tex', child_data.get('singleTex', False)))
     child_data['extrude'] = bool(child_obj.get('cpm_extrude', child_data.get('extrude', False)))
     child_data['locked'] = bool(child_obj.get('cpm_locked', child_data.get('locked', False)))
@@ -649,7 +649,7 @@ def load(context,
                 if root_object is None:
                     continue
 
-                element['show'] = not root_object.hide_get()
+                element['show'] = bool(root_object.get('cpm_root_show', element.get('show', True)))
                 root_rotation = [math.degrees(v) for v in root_object.rotation_euler]
                 element['rotation'] = to_vec3(zy(root_rotation))
 
