@@ -258,7 +258,11 @@ def load(context,
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
         # Retain source config for loss-minimizing export of fields not yet supported.
-        context.scene['cpmproject_config'] = json.dumps(data, separators=(',', ':'))
+        source_text_name = context.scene.get('cpmproject_source_text', 'CPMProject_Source_Config')
+        source_text = bpy.data.texts.get(source_text_name) or bpy.data.texts.new(source_text_name)
+        source_text.clear()
+        source_text.write(json.dumps(data, separators=(',', ':')))
+        context.scene['cpmproject_source_text'] = source_text.name
 
         for element in data['elements']:
             #print('{}'.format(element['id']))
