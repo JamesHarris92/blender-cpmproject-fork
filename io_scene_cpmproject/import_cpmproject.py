@@ -66,6 +66,16 @@ cpm_root_model = {
 }
 
 
+def stable_store_id(seed, used_ids):
+    salt = 0
+    while True:
+        token = '{}:{}'.format(seed, salt)
+        value = int(hashlib.sha256(token.encode('utf-8')).hexdigest()[:15], 16)
+        if value > 5 and value not in used_ids:
+            return value
+        salt += 1
+
+
 def vec3_div(vec3, num):
     return [vec3[0] / num, vec3[1] / num, vec3[2] / num]
 
@@ -409,6 +419,7 @@ def load(context,
         texture_settings_text.write(json.dumps(data.get('textures', {}), indent=2))
         context.scene['cpm_texture_settings_text'] = texture_settings_text.name
         objects = []
+        used_store_ids = set(range(6))
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
         # CPM project-wide settings are editable on the Blender Scene custom properties.
@@ -469,7 +480,14 @@ def load(context,
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
             default_root_ids = {'head': 0, 'body': 1, 'left_arm': 2, 'right_arm': 3, 'left_leg': 4, 'right_leg': 5}
-            cube['cpm_root_store_id'] = int(element.get('storeID', default_root_ids.get(element_id, 0)) or 0)
+            root_store_id = int(element.get('storeID', default_root_ids.get(element_id, 0)) or 0)
+            if element_id not in alex_model or element.get('dup', False):
+                if root_store_id <= 0 or root_store_id in used_store_ids:
+                    root_store_id = stable_store_id('root:{}:{}'.format(root_index, element_id), used_store_ids)
+            else:
+                root_store_id = default_root_ids.get(element_id, root_store_id)
+            used_store_ids.add(root_store_id)
+            cube['cpm_root_store_id'] = root_store_id
             cube['cpm_root_show'] = bool(element.get('show', True))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube['cpm_root_locked'] = bool(element.get('locked', False))
@@ -501,7 +519,7 @@ def load(context,
                 cube.data.materials.append(root_material)
 
             if 'children' in element:
-                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs)
+                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, used_store_ids, element_id)
                 objects.extend(child_objects)
 
         # Convert CPM animation files into native, muted Blender Actions. The
@@ -520,9 +538,16 @@ def load(context,
 def parent_without_movement(child_obj, parent_obj):
     child_obj.parent = parent_obj
 
-def process_children(children, parent, core_pos, rot, material, skin_size, import_uvs=True):
+def process_children(children, parent, core_pos, rot, material, skin_size, import_uvs=True, used_store_ids=None, path_prefix='root'):
     objects = []
-    for child in children:
+    if used_store_ids is None:
+        used_store_ids = set(range(6))
+    for child_index, child in enumerate(children):
+        child_path = '{}:{}/{}'.format(path_prefix, child_index, child.get('name', 'element'))
+        store_id = int(child.get('storeID', 0) or 0)
+        if store_id <= 0 or store_id in used_store_ids:
+            store_id = stable_store_id(child_path, used_store_ids)
+        used_store_ids.add(store_id)
 
         pos_data = child.get('pos', {})
         offset_data = child.get('offset', {})
@@ -540,7 +565,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
         # Expose CPM element settings as editable Blender custom properties.
         cube['cpm_show_in_editor'] = bool(child.get('show', True))
-        cube['cpm_store_id'] = int(child.get('storeID', 0) or 0)
+        cube['cpm_store_id'] = store_id
         cube['cpm_texture'] = bool(child.get('texture', True))
         cube['cpm_texture_size'] = int(child.get('textureSize', 1))
         cube['cpm_mirror'] = bool(child.get('mirror', False))
@@ -632,7 +657,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         parent_without_movement(cube, parent)
 
         if 'children' in child:
-            child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size, import_uvs)
+            child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size, import_uvs, used_store_ids, child_path)
 
             objects.extend(child_objects)
 
