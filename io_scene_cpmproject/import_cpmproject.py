@@ -304,6 +304,17 @@ def load(context,
         objects = []
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
+        # CPM project-wide settings are editable on the Blender Scene custom properties.
+        scene = context.scene
+        scene['cpm_skin_type'] = str(data.get('skinType', 'default'))
+        scene['cpm_scaling'] = float(data.get('scaling', 0.0) or 0.0)
+        scene['cpm_remove_bed_offset'] = bool(data.get('removeBedOffset', False))
+        scene['cpm_remove_armor_offset'] = bool(data.get('removeArmorOffset', True))
+        scene['cpm_enable_invis_glow'] = bool(data.get('enableInvisGlow', False))
+        scene['cpm_hide_head_if_skull'] = bool(data.get('hideHeadIfSkull', True))
+        scene['cpm_model_id'] = str(data.get('modelId', ''))
+        scene['cpm_scaling_ex'] = json.dumps(data.get('scalingEx', {}), separators=(',', ':'))
+        scene['cpm_first_person_hand'] = json.dumps(data.get('firstPersonHand', {}), separators=(',', ':'))
         # Retain source config for loss-minimizing export of fields not yet supported.
         source_text_name = context.scene.get('cpmproject_source_text', 'CPMProject_Source_Config')
         source_text = bpy.data.texts.get(source_text_name) or bpy.data.texts.new(source_text_name)
