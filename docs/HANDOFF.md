@@ -1,6 +1,6 @@
 # Development handoff
 
-Updated: 2026-12-10
+Updated: 2026-12-10 (latest development head: `19cbecf774a50f5cd74dbec7374c4baf9a08cf65`)
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `development`
 Protected baseline: `main` (do not develop directly on main)
@@ -40,7 +40,7 @@ Build a capable Blender-native authoring environment for Minecraft Customizable 
 Latest commits on development:
 - `12c04e18b8308bc24e0b58f82b4cca43e78ecdca`: preserve non-config archive members in Blender Text datablocks during import.
 - `3df808ead7b9a2110cd9da1c98398216b85eef18`: restore those archive members byte-for-byte on export.
-- Subsequent commits harden archive path checks and update README/roadmap.
+- Additional commits harden archive path checks and update README/roadmap. Latest commit at handoff creation: `19cbecf774a50f5cd74dbec7374c4baf9a08cf65` (handoff document). GitHub Actions Python syntax validation for this head was still running when this note was written; check the Actions tab before relying on it.
 
 This is intended to preserve `animations/*.json`, `anim_enc.json`, `description.json`, `desc_icon.png`, `tags/*.json`, extra texture assets, and unknown files without yet exposing them as editable Blender objects/actions. The importer stores each member as base64 in a Blender Text datablock and records the archive path-to-text mapping in the scene custom property `cpmproject_archive_entries`. Export restores them, excluding config.json (rebuilt from retained source config) and skin.png (written from the current Blender image when present; original is restored if no image is available).
 
