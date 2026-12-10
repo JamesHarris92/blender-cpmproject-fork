@@ -471,7 +471,7 @@ def load(context,
         scene['cpm_skin_type'] = str(data.get('skinType', 'default'))
         scene['cpm_scaling'] = float(data.get('scaling', 0.0) or 0.0)
         scene['cpm_remove_bed_offset'] = bool(data.get('removeBedOffset', False))
-        scene['cpm_remove_armor_offset'] = bool(data.get('removeArmorOffset', True))
+        scene['cpm_remove_armor_offset'] = bool(data.get('removeArmorOffset', not any(bool(root.get('dup', False)) for root in data.get('elements', []) if isinstance(root, dict))))
         scene['cpm_enable_invis_glow'] = bool(data.get('enableInvisGlow', False))
         scene['cpm_hide_head_if_skull'] = bool(data.get('hideHeadIfSkull', True))
         scene['cpm_model_id'] = str(data.get('modelId', ''))
