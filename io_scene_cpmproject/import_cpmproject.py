@@ -438,6 +438,34 @@ def load(context,
                 int(size_data.get('x', default_size[0])),
                 int(size_data.get('y', default_size[1])),
             ]
+
+        # Match CPM's default custom-grid inference: if no flag is present,
+        # differing image and grid dimensions mean the project uses a custom grid.
+        texture_settings = data.get('textures', {})
+        if not isinstance(texture_settings, dict):
+            texture_settings = {}
+        image_map = {'skin': context.scene.get('cpmproject_skin_image', '')}
+        try:
+            image_map.update(json.loads(context.scene.get('cpm_texture_images', '{}')))
+        except (TypeError, ValueError):
+            pass
+        for sheet_name, image_name in image_map.items():
+            image = bpy.data.images.get(image_name) if image_name else None
+            if image is None or sheet_name not in texture_sizes:
+                continue
+            sheet_settings = texture_settings.get(sheet_name, {})
+            if not isinstance(sheet_settings, dict):
+                sheet_settings = {}
+            if 'customGridSize' not in sheet_settings:
+                grid = texture_sizes[sheet_name]
+                sheet_settings['customGridSize'] = (int(image.size[0]), int(image.size[1])) != tuple(grid)
+            texture_settings[sheet_name] = sheet_settings
+        context.scene['cpm_texture_settings'] = json.dumps(texture_settings, separators=(',', ':'))
+        texture_settings_text = bpy.data.texts.get('CPM_Texture_Settings') or bpy.data.texts.new('CPM_Texture_Settings')
+        texture_settings_text.clear()
+        texture_settings_text.write(json.dumps(texture_settings, indent=2))
+        context.scene['cpm_texture_settings_text'] = texture_settings_text.name
+
         # CPM project-wide settings are editable on the Blender Scene custom properties.
         scene = context.scene
         scene['cpm_skin_type'] = str(data.get('skinType', 'default'))
