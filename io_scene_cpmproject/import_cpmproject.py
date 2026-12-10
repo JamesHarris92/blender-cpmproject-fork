@@ -497,6 +497,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
         # Expose CPM element settings as editable Blender custom properties.
         cube['cpm_show_in_editor'] = bool(child.get('show', True))
+        cube['cpm_store_id'] = int(child.get('storeID', 0) or 0)
         cube['cpm_texture'] = bool(child.get('texture', True))
         cube['cpm_texture_size'] = int(child.get('textureSize', 1))
         cube['cpm_mirror'] = bool(child.get('mirror', False))
