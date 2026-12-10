@@ -388,9 +388,20 @@ def add_child(child_obj, data, depth=0, texture_size=None):
             pass
     child_data['pos'] = to_vec3(zy(child_obj.matrix_local.to_translation()))
 
-    size = [max(corner[i] for corner in child_obj.bound_box) - min(corner[i] for corner in child_obj.bound_box) for i in range(3)]
-    size[2] = -size[2]
-    child_data['size'] = to_vec3(zy(size))
+    bounds = [max(corner[i] for corner in child_obj.bound_box) - min(corner[i] for corner in child_obj.bound_box) for i in range(3)]
+    size = [bounds[0], bounds[1], -bounds[2]]
+    size_cpm = zy(size)
+    mc_scale = float(child_obj.get('cpm_mc_scale', child_data.get('mcScale', 0.0)) or 0.0)
+    size_cpm = [max(0.0, float(value) - mc_scale) for value in size_cpm]
+    source_size = list(child_obj.get('cpm_source_size', []))
+    if len(source_size) == 3:
+        if abs(float(source_size[0])) < 0.000001 and bounds[0] <= 0.0011:
+            size_cpm[0] = 0.0
+        if abs(float(source_size[1])) < 0.000001 and bounds[2] <= 0.0011:
+            size_cpm[1] = 0.0
+        if abs(float(source_size[2])) < 0.000001 and bounds[1] <= 0.0011:
+            size_cpm[2] = 0.0
+    child_data['size'] = to_vec3(size_cpm)
 
     rotation = child_obj.matrix_local.to_euler()
     rotation = [math.degrees(i) for i in rotation]
