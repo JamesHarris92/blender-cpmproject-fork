@@ -15,7 +15,7 @@ The Blockbench plugin is an implementation reference. It is not a published form
 - The vanilla part definitions include head, body, both arms, both legs, cape, elytra wings, and armor-related parts.
 - The codec constructs nested element data and handles both box UVs and face UVs. The plugin warns that loose root-level cubes are unsupported.
 - CPM element data includes fields beyond position/size/UV, so treating the project as only six cubes is insufficient.
-- The codec's customGridSize flag is tied to the relationship between UV dimensions and texture dimensions in the project. Exact constraints and allowed dimensions must be confirmed against CPM runtime code before validation rules are implemented.
+- CPM runtime source (TexturesLoaderV1 and SkinSettingsPopup) confirms that skinSize is the UV grid size, not necessarily the PNG pixel dimensions. With textures.skin.customGridSize enabled, UV-grid dimensions may differ from image dimensions, but CPM's UI tooltip says the aspect ratio should match. When customGridSize is disabled, the grid follows the image dimensions. The runtime also rejects editable texture images larger than ETextures.MAX_TEX_SIZE; the numeric limit still needs to be read from source.
 
 ## Confirmed defects in the inherited Blender add-on
 - Export accesses skin.size before checking whether skin exists; a missing image causes an exception.
@@ -27,7 +27,7 @@ The Blockbench plugin is an implementation reference. It is not a published form
 
 ## Open research items
 - Current CPM runtime version compatibility and whether the project codec format has changed beyond version 1.
-- Exact legal texture dimensions, grid rules, and custom-grid semantics.
+- Numeric ETextures.MAX_TEX_SIZE limit and all image-size constraints.
 - Texture asset naming and serialization for all supported texture slots.
 - Face UV rotation/coordinate conventions and mirror behavior.
 - All element types, root groups, and CPM-specific element properties.
