@@ -667,7 +667,7 @@ def load(context,
                 root_store_id = default_root_ids.get(element_id, root_store_id)
             used_store_ids.add(root_store_id)
             cube['cpm_root_store_id'] = root_store_id
-            cube['cpm_root_show'] = bool(element.get('show', True))
+            cube['cpm_root_show'] = bool(element.get('show', False))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube.hide_render = not cube['cpm_root_show']
             cube.hide_set(not cube['cpm_root_show_in_editor'])
@@ -766,7 +766,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_source_size'] = [float(v) for v in size]
         cube['cpm_offset'] = [float(v) for v in offset]
         # Expose CPM element settings as editable Blender custom properties.
-        cube['cpm_show_in_editor'] = bool(child.get('show', True))
+        cube['cpm_show_in_editor'] = bool(child.get('show', False))
         cube.hide_set(not cube['cpm_show_in_editor'])
         cube['cpm_store_id'] = store_id
         cube['cpm_texture'] = bool(child.get('texture', False))
