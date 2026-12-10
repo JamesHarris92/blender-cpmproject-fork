@@ -412,3 +412,98 @@ def export_animation_documents(editable_json_files):
         action['cpm_source_sha256'] = hashlib.sha256(text_block.as_string().encode('utf-8')).hexdigest()
         updated += 1
     return updated
+
+
+
+def apply_copy_transform_drivers():
+    """Map CPM Copy Transform effects to Blender drivers on local transforms."""
+    objects_by_store = _object_store_map()
+    axis_map = {
+        'x': (0, 1.0, 'X'),
+        'y': (2, -1.0, 'Z'),
+        'z': (1, 1.0, 'Y'),
+    }
+
+    def add_transform_driver(target, source, data_path, target_axis, source_channel, sign, multiply, additive):
+        try:
+            target.driver_remove(data_path, target_axis)
+        except (TypeError, RuntimeError):
+            pass
+        curve = target.driver_add(data_path, target_axis)
+        driver = curve.driver
+        driver.type = 'SCRIPTED'
+        variable = driver.variables.new()
+        variable.name = 'src'
+        variable.type = 'TRANSFORMS'
+        variable_target = variable.targets[0]
+        variable_target.id = source
+        variable_target.transform_space = 'LOCAL_SPACE'
+        variable_target.transform_type = source_channel
+        base_value = float(target.location[target_axis] if data_path == 'location'
+                           else target.rotation_euler[target_axis] if data_path == 'rotation_euler'
+                           else target.scale[target_axis])
+        expression = 'src*{:.9g}*{:.1f}'.format(multiply, sign)
+        if additive:
+            expression = '{:.9g}+'.format(base_value) + expression
+        driver.expression = expression
+
+    for target in bpy.data.objects:
+        raw = target.get('cpm_copy_transform', '')
+        if not raw:
+            continue
+        try:
+            settings = json.loads(raw)
+            store_id = int(settings.get('storeID', -1))
+        except (TypeError, ValueError):
+            continue
+        source = objects_by_store.get(store_id)
+        if source is None or source == target:
+            target['cpm_copy_transform_source_missing'] = True
+            continue
+        target['cpm_copy_transform_source_missing'] = False
+        multiply = float(settings.get('multiply', 1.0) or 1.0)
+        additive = bool(settings.get('additive', False))
+
+        for cpm_axis, (target_axis, sign, blender_axis) in axis_map.items():
+            if settings.get('p' + cpm_axis, False):
+                add_transform_driver(target, source, 'location', target_axis,
+                                     'LOC_' + blender_axis, sign, multiply, additive)
+            if settings.get('r' + cpm_axis, False):
+                add_transform_driver(target, source, 'rotation_euler', target_axis,
+                                     'ROT_' + blender_axis, sign, multiply, additive)
+            if settings.get('s' + cpm_axis, False):
+                add_transform_driver(target, source, 'scale', target_axis,
+                                     'SCALE_' + blender_axis, 1.0, multiply, additive)
+
+        if settings.get('cv', False):
+            for path in ('hide_viewport', 'hide_render'):
+                try:
+                    target.driver_remove(path)
+                except (TypeError, RuntimeError):
+                    pass
+                curve = target.driver_add(path)
+                driver = curve.driver
+                driver.type = 'SCRIPTED'
+                variable = driver.variables.new()
+                variable.name = 'src'
+                variable.type = 'SINGLE_PROP'
+                variable.targets[0].id = source
+                variable.targets[0].data_path = '["cpm_hidden"]'
+                driver.expression = 'src'
+
+        if settings.get('color', settings.get('r', False)):
+            for channel in ('r', 'g', 'b'):
+                path = '["cpm_color_' + channel + '"]'
+                try:
+                    target.driver_remove(path)
+                except (TypeError, RuntimeError):
+                    pass
+                curve = target.driver_add(path)
+                driver = curve.driver
+                driver.type = 'SCRIPTED'
+                variable = driver.variables.new()
+                variable.name = 'src'
+                variable.type = 'SINGLE_PROP'
+                variable.targets[0].id = source
+                variable.targets[0].data_path = path
+                driver.expression = 'src'
