@@ -5,6 +5,7 @@ import bpy
 import math
 from mathutils import Euler, Vector
 import tempfile
+import struct
 import base64
 import hashlib
 from . import animation_bridge
@@ -210,6 +211,15 @@ def drive_material_color_socket(material, node, socket_index, obj):
             continue
 
 
+def png_dimensions(payload):
+    if len(payload) < 24 or payload[:8] != b'\\x89PNG\\r\\n\\x1a\\n':
+        return None
+    try:
+        return struct.unpack('>II', payload[16:24])
+    except struct.error:
+        return None
+
+
 def create_texture_material(image, name):
     material = bpy.data.materials.new(name=name)
     material.use_nodes = True
@@ -408,18 +418,22 @@ def load(context,
         if import_textures:
             if 'skin.png' in zip_file.namelist():
                 payload = zip_file.read('skin.png')
-                temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-                try:
-                    temp_file.write(payload)
-                    temp_file.flush()
-                    temp_file.close()
-                    image = bpy.data.images.load(temp_file.name)
-                    image.pack()
-                    image.name = 'skin.png'
-                    context.scene['cpmproject_skin_image'] = image.name
-                finally:
-                    if os.path.exists(temp_file.name):
-                        os.unlink(temp_file.name)
+                dimensions = png_dimensions(payload)
+                if dimensions is not None and dimensions[0] <= 8192 and dimensions[1] <= 8192:
+                    temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                    try:
+                        temp_file.write(payload)
+                        temp_file.flush()
+                        temp_file.close()
+                        image = bpy.data.images.load(temp_file.name)
+                        image.pack()
+                        image.name = 'skin.png'
+                        context.scene['cpmproject_skin_image'] = image.name
+                    finally:
+                        if os.path.exists(temp_file.name):
+                            os.unlink(temp_file.name)
+                else:
+                    image = load_template_image('default')
             else:
                 image = load_template_image('default')
             if image is not None:
@@ -432,18 +446,26 @@ def load(context,
                 image_path = sheet_name + '.png'
                 if image_path in zip_file.namelist():
                     payload = zip_file.read(image_path)
-                    temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-                    try:
-                        temp_file.write(payload)
-                        temp_file.flush()
-                        temp_file.close()
-                        image = bpy.data.images.load(temp_file.name)
+                    dimensions = png_dimensions(payload)
+                    if dimensions is not None and dimensions[0] <= 8192 and dimensions[1] <= 8192:
+                        temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                        try:
+                            temp_file.write(payload)
+                            temp_file.flush()
+                            temp_file.close()
+                            image = bpy.data.images.load(temp_file.name)
+                            image.pack()
+                            image.name = image_path
+                            texture_images[sheet_name] = image.name
+                        finally:
+                            if os.path.exists(temp_file.name):
+                                os.unlink(temp_file.name)
+                    elif sheet_name in ('cape', 'elytra'):
+                        image = load_template_image(sheet_name)
+                    else:
+                        image = bpy.data.images.new('CPM_Template_list_icon', width=8, height=8, alpha=True)
+                        image.pixels = [0.0] * (8 * 8 * 4)
                         image.pack()
-                        image.name = image_path
-                        texture_images[sheet_name] = image.name
-                    finally:
-                        if os.path.exists(temp_file.name):
-                            os.unlink(temp_file.name)
                 elif sheet_name in ('cape', 'elytra'):
                     image = load_template_image(sheet_name)
                 else:
