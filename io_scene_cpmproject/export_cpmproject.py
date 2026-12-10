@@ -405,7 +405,9 @@ def load(context,
             skin = bpy.data.images.get('skin.png')
 
             # Reuse the imported config so unknown CPM fields survive round trips.
-            source_config = bpy.context.scene.get('cpmproject_config', '')
+            source_text_name = bpy.context.scene.get('cpmproject_source_text', 'CPMProject_Source_Config')
+            source_text = bpy.data.texts.get(source_text_name)
+            source_config = source_text.as_string() if source_text else ''
             try:
                 data = json.loads(source_config) if source_config else copy.deepcopy(data_template)
             except (TypeError, ValueError):
