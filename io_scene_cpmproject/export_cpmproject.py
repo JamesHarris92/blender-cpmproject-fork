@@ -414,8 +414,11 @@ def load(context,
                 data = copy.deepcopy(data_template)
             if not isinstance(data.get('skinSize'), dict):
                 data['skinSize'] = {'x': 64, 'y': 64}
-            texture_settings = data.get('textures', {}).get('skin', {})
+            textures = data.get('textures', {})
+            texture_settings = textures.get('skin', {}) if isinstance(textures, dict) else {}
             custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
+            if skin is not None and (skin.size[0] > 8192 or skin.size[1] > 8192):
+                raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
             if skin is not None and not custom_grid:
                 # CPM uses the image dimensions as its UV grid unless customGridSize is enabled.
                 data['skinSize'] = {'x': int(skin.size[0]), 'y': int(skin.size[1])}
