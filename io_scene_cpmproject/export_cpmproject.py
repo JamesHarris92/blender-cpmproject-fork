@@ -534,10 +534,7 @@ def load(context,
             custom_grid = bool(texture_settings.get('customGridSize', False)) if isinstance(texture_settings, dict) else False
             if skin is not None and (skin.size[0] > 8192 or skin.size[1] > 8192):
                 raise ValueError('CPM texture images cannot exceed 8192 pixels per dimension')
-            if skin is not None and not custom_grid:
-                # CPM uses the image dimensions as its UV grid unless customGridSize is enabled.
-                data['skinSize'] = {'x': int(skin.size[0]), 'y': int(skin.size[1])}
-            elif skin is not None and custom_grid:
+            if skin is not None and custom_grid:
                 grid = data['skinSize']
                 if grid.get('x', 0) <= 0 or grid.get('y', 0) <= 0:
                     raise ValueError('CPM custom UV grid dimensions must be positive')
@@ -576,9 +573,7 @@ def load(context,
                 sheet_settings = data.get('textures', {}).get(sheet_name, {})
                 custom_sheet_grid = bool(sheet_settings.get('customGridSize', False)) if isinstance(sheet_settings, dict) else False
                 size_key = sheet_name + 'Size'
-                if not custom_sheet_grid:
-                    data[size_key] = {'x': int(image.size[0]), 'y': int(image.size[1])}
-                else:
+                if custom_sheet_grid:
                     grid = data.get(size_key, {})
                     if not isinstance(grid, dict):
                         grid = {}
