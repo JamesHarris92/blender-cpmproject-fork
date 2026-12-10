@@ -403,6 +403,8 @@ def load(context,
             element_id = str(element.get('id', '')).lower()
             default = alex_model.get(element_id)
             custom_default = cpm_root_model.get(element_id)
+            if custom_default is not None and not element.get('customPart', False):
+                custom_default = None
             if default is None and custom_default is None:
                 continue
 
