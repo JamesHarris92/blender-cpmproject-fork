@@ -480,8 +480,10 @@ def load(context,
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
             default_root_ids = {'head': 0, 'body': 1, 'left_arm': 2, 'right_arm': 3, 'left_leg': 4, 'right_leg': 5}
-            root_store_id = int(element.get('storeID', default_root_ids.get(element_id, 0)) or 0)
-            if element_id not in alex_model or element.get('dup', False):
+            is_duplicate_root = bool(element.get('dup', False))
+            is_custom_root = element_id not in alex_model
+            root_store_id = int(element.get('storeID', 0) or 0)
+            if is_custom_root or is_duplicate_root:
                 if root_store_id <= 0 or root_store_id in used_store_ids:
                     root_store_id = stable_store_id('root:{}:{}'.format(root_index, element_id), used_store_ids)
             else:
