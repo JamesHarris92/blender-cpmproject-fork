@@ -1,6 +1,6 @@
 # Development handoff
 
-Updated: 2026-12-10 (latest development head: `19cbecf774a50f5cd74dbec7374c4baf9a08cf65`)
+Updated: 2026-12-10 (root rotation/visibility implementation added)
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `development`
 Protected baseline: `main` (do not develop directly on main)
@@ -46,7 +46,7 @@ This is intended to preserve `animations/*.json`, `anim_enc.json`, `description.
 
 Important: large auxiliary images become base64 text and may use substantial memory / inflate .blend files. Test with small multi-asset projects first. This new preservation path is not yet confirmed on device. Check exact path-normalization and ZIP round-trip behavior before relying on it.
 
-## Known limitations / next priorities
+## Latest implementation after archive preservation (not yet Android-tested)\n- `b0974aa4d05456795916e8148c82702c31c62732`: importer now applies CPM root element rotation to the Blender root object instead of forcing zero rotation.\n- `409087ad9c8f6703a3a313dba187e60681ea8079`: exporter writes root object rotation back into CPM element rotation and synchronizes `show` both ways (previously un-hiding could remain false in config).\n- Coordinate conversion uses the existing inverse `vec3_zy`/`zy` mappings. Needs an Android round-trip test with non-zero root rotations and hidden/unhidden root parts.\n\n## Known limitations / next priorities
 1. **Verify new archive preservation**: import a project containing animation JSON, description, tags, cape/elytra/armor assets and unknown files; export; compare archive member names and bytes. Confirm no duplicate ZIP entries and no memory problems on Android.
 2. **Fix importer coverage**: only six vanilla roots are currently turned into editable Blender objects. CPM cape, elytra, armor, custom root groups and other part types need schema-driven representation.
 3. **Geometry/hierarchy correctness**: inspect transforms, pivots, root rotation, child local transforms, mirror, MC scale, visibility, element metadata, and stable object identity. Do not assume Blender object transforms map losslessly without fixtures.
