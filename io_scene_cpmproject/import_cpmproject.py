@@ -555,6 +555,14 @@ def load(context,
                 grid = texture_sizes[sheet_name]
                 sheet_settings['customGridSize'] = (int(image.size[0]), int(image.size[1])) != tuple(grid)
             texture_settings[sheet_name] = sheet_settings
+        for sheet_name in ('skin', 'cape', 'elytra', 'armor1', 'armor2', 'list_icon'):
+            sheet_settings = texture_settings.get(sheet_name, {})
+            if not isinstance(sheet_settings, dict):
+                sheet_settings = {}
+            animation_regions = sheet_settings.get('anim', [])
+            if not isinstance(animation_regions, list):
+                animation_regions = []
+            context.scene['cpm_texture_animation_' + sheet_name] = json.dumps(animation_regions, separators=(',', ':'))
         context.scene['cpm_texture_settings'] = json.dumps(texture_settings, separators=(',', ':'))
         texture_settings_text = bpy.data.texts.get('CPM_Texture_Settings') or bpy.data.texts.new('CPM_Texture_Settings')
         texture_settings_text.clear()
