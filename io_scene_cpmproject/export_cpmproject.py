@@ -444,6 +444,7 @@ def load(context,
     cpmproject_file.close()
 
     skin_temp_path = None
+    extra_temp_paths = []
     try:
 
         with zipfile.ZipFile(cpmproject_file.name, "w") as zip_file:
@@ -460,7 +461,12 @@ def load(context,
                 archive_path = entry.get('path', '')
                 normalized = archive_path.replace(chr(92), '/')
                 text_block = bpy.data.texts.get(entry.get('text', ''))
-                if (not archive_path or archive_path == 'config.json' or archive_path == 'skin.png'
+                known_texture_paths = ('skin.png', 'list_icon.png', 'cape.png', 'elytra.png', 'armor1.png', 'armor2.png')
+                try:
+                    imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
+                except (TypeError, ValueError):
+                    imported_texture_map = {}
+                if (not archive_path or archive_path == 'config.json' or (archive_path in known_texture_paths and archive_path[:-4].replace('_', '') in [k.replace('_', '') for k in imported_texture_map])
                         or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
                     continue
                 try:
@@ -538,6 +544,33 @@ def load(context,
                 skin.save_render(skin_file.name, scene=None)
                 zip_file.write(skin_file.name, 'skin.png')
 
+            try:
+                imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
+            except (TypeError, ValueError):
+                imported_texture_map = {}
+            for sheet_name, image_name in imported_texture_map.items():
+                if sheet_name == 'skin':
+                    continue
+                image = bpy.data.images.get(image_name)
+                if image is None:
+                    continue
+                temp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                temp_path = temp.name
+                temp.close()
+                extra_temp_paths.append(temp_path)
+                image.save_render(temp_path, scene=None)
+                zip_file.write(temp_path, sheet_name + '.png')
+
+            # Preserve texture-sheet settings, including animation definitions and custom grids.
+            raw_texture_settings = scene.get('cpm_texture_settings', '')
+            if raw_texture_settings:
+                try:
+                    texture_settings = json.loads(raw_texture_settings)
+                    if isinstance(texture_settings, dict):
+                        data['textures'] = texture_settings
+                except (TypeError, ValueError):
+                    pass
+
             for root_index, element in enumerate(data['elements']):
                 # Match by original element index, not ID: CPM allows duplicated roots.
                 root_object = next((obj for obj in bpy.data.objects
@@ -585,7 +618,7 @@ def load(context,
         shutil.move(cpmproject_file.name, filepath)
 
     finally:
-        for temp_path in (skin_temp_path, cpmproject_file.name):
+        for temp_path in ([skin_temp_path, cpmproject_file.name] + extra_temp_paths):
             if temp_path and os.path.exists(temp_path):
                 os.unlink(temp_path)
 
