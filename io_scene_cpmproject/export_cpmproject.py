@@ -5,6 +5,7 @@ import tempfile
 import shutil
 import math
 import copy
+import os
 
 alex_model = {
     'head': {
@@ -397,6 +398,7 @@ def load(context,
     cpmproject_file = tempfile.NamedTemporaryFile(suffix='.cpmproject', delete=False)
     cpmproject_file.close()
 
+    skin_temp_path = None
     try:
 
         with zipfile.ZipFile(cpmproject_file.name, "w") as zip_file:
@@ -436,6 +438,7 @@ def load(context,
 
             if skin is not None:
                 skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+                skin_temp_path = skin_file.name
                 skin_file.close()
                 skin.save_render(skin_file.name, scene=None)
                 zip_file.write(skin_file.name, 'skin.png')
@@ -479,6 +482,8 @@ def load(context,
         shutil.move(cpmproject_file.name, filepath)
 
     finally:
-        pass
+        for temp_path in (skin_temp_path, cpmproject_file.name):
+            if temp_path and os.path.exists(temp_path):
+                os.unlink(temp_path)
 
     return {'FINISHED'}
