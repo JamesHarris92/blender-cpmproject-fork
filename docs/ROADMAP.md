@@ -21,7 +21,7 @@ Target: a Blender-native CPM authoring workflow, with Blender's scene remaining 
 - Make missing textures and unsupported features explicit warnings, not crashes.
 - Export atomically and validate the resulting archive.
 
-### 2. Geometry and hierarchy
+### 2. Geometry and hierarchy\n- Root-part rotations and visibility now round-trip through Blender object transforms; validate on Android with non-zero rotations.
 - Stable coordinate/pivot mapping, parent transforms, visibility, mirror, MC scale, and cube dimensions.
 - Distinguish core player parts from custom root groups and nested children.
 - Detect unsupported mesh topology/modifiers rather than exporting misleading bounding boxes.
