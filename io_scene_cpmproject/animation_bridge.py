@@ -319,6 +319,22 @@ def export_animation_documents(editable_json_files):
         if not isinstance(frames, list) or not frames:
             continue
         additive = bool(action.get('cpm_additive', False))
+        data['name'] = str(action.get('cpm_display_name', data.get('name', 'Unnamed')))
+        data['additive'] = additive
+        data['duration'] = int(action.get('cpm_duration_ms', data.get('duration', 1000)))
+        data['loop'] = bool(action.get('cpm_loop', data.get('loop', False)))
+        data['interpolator'] = str(action.get('cpm_interpolator', data.get('interpolator', 'poly_loop'))).lower()
+        data['priority'] = int(action.get('cpm_priority', data.get('priority', 0)))
+        data['order'] = int(action.get('cpm_order', data.get('order', 0)))
+        data['group'] = str(action.get('cpm_group', data.get('group', '')))
+        data['isProperty'] = bool(action.get('cpm_is_property', data.get('isProperty', False)))
+        data['command'] = bool(action.get('cpm_command', data.get('command', False)))
+        data['layerControlled'] = bool(action.get('cpm_layer_controlled', data.get('layerControlled', True)))
+        data['layerDefault'] = float(action.get('cpm_layer_default', data.get('layerDefault', 0.0)))
+        data['maxValue'] = int(action.get('cpm_max_value', data.get('maxValue', 100)))
+        data['interpolateVal'] = bool(action.get('cpm_interpolate_value', data.get('interpolateVal', True)))
+        data['mustFinish'] = bool(action.get('cpm_must_finish', data.get('mustFinish', False)))
+        data['hidden'] = bool(action.get('cpm_hidden', data.get('hidden', False)))
         try:
             strip = action.layers[0].strips[0]
         except (AttributeError, IndexError):
