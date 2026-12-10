@@ -447,6 +447,10 @@ def load(context,
             cube['cpm_root_show'] = bool(element.get('show', True))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube['cpm_root_locked'] = bool(element.get('locked', False))
+            if cube['cpm_root_locked']:
+                cube.lock_location = (True, True, True)
+                cube.lock_rotation = (True, True, True)
+                cube.lock_scale = (True, True, True)
             cube['cpm_root_disable_vanilla_anim'] = bool(element.get('disableVanillaAnim', False))
             cube['cpm_root_name'] = str(element.get('name', ''))
             cube['cpm_root_name_color'] = int(element.get('nameColor', 0) or 0)
@@ -514,6 +518,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_single_tex'] = bool(child.get('singleTex', False))
         cube['cpm_extrude'] = bool(child.get('extrude', False))
         cube['cpm_locked'] = bool(child.get('locked', False))
+        if cube['cpm_locked']:
+            cube.lock_location = (True, True, True)
+            cube.lock_rotation = (True, True, True)
+            cube.lock_scale = (True, True, True)
         cube['cpm_name_color'] = int(child.get('nameColor', 0) or 0)
         cube['cpm_face_uv'] = json.dumps(child.get('faceUV')) if 'faceUV' in child else ''
         cube['cpm_item_renderer'] = str(child.get('itemRenderer', ''))
