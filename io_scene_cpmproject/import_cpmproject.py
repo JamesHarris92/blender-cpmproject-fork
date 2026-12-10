@@ -563,6 +563,14 @@ def load(context,
             if not isinstance(animation_regions, list):
                 animation_regions = []
             context.scene['cpm_texture_animation_' + sheet_name] = json.dumps(animation_regions, separators=(',', ':'))
+        for sheet_name, size in texture_sizes.items():
+            if sheet_name not in ('skin', 'cape', 'elytra', 'armor1', 'armor2'):
+                continue
+            context.scene['cpm_texture_size_' + sheet_name + '_x'] = int(size[0])
+            context.scene['cpm_texture_size_' + sheet_name + '_y'] = int(size[1])
+            sheet_settings = texture_settings.get(sheet_name, {})
+            if isinstance(sheet_settings, dict):
+                context.scene['cpm_texture_custom_grid_' + sheet_name] = bool(sheet_settings.get('customGridSize', False))
         context.scene['cpm_texture_settings'] = json.dumps(texture_settings, separators=(',', ':'))
         texture_settings_text = bpy.data.texts.get('CPM_Texture_Settings') or bpy.data.texts.new('CPM_Texture_Settings')
         texture_settings_text.clear()
