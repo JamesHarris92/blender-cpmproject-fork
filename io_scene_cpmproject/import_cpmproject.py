@@ -217,6 +217,9 @@ def load(context,
             try:
                 material.surface_render_method = 'DITHERED'
             except AttributeError:
+                try:
+                material.surface_render_method = 'DITHERED'
+            except AttributeError:
                 material.blend_method = 'CLIP'
             material.use_nodes = True
             tree = material.node_tree
@@ -254,6 +257,8 @@ def load(context,
         objects = []
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
+        # Retain source config for loss-minimizing export of fields not yet supported.
+        context.scene['cpmproject_config'] = json.dumps(data, separators=(',', ':'))
 
         for element in data['elements']:
             #print('{}'.format(element['id']))
