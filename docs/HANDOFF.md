@@ -1,6 +1,6 @@
 # Development handoff
 
-Updated: 2026-12-10 — stabilization and test-build checkpoint
+Updated: 2026-12-10 — test build packaged
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `development`
 Baseline: `main` remains untouched.
@@ -20,9 +20,10 @@ The user authorized broad development work on the fork, but now requested a paus
 - Main source files: `import_cpmproject.py`, `export_cpmproject.py`, `animation_bridge.py`.
 - The animation bridge previously contained a duplicated/truncated fragment following `export_animation_documents`. It was removed in commit `6eadd183702ce80e0bf9482836041e338bce93a1`.
 - The animation bridge now has one definition each for its major functions; the two `execute` methods in `io_scene_cpmproject/__init__.py` are expected (one per operator class).
-- Current branch head at checkpoint: `7255f4530335eef7c9e44133407d893dbccdbd96`.
-- Latest GitHub Actions syntax workflow for that head: completed successfully.
-- Workflow only runs Python `compileall`; it does not import Blender modules or test CPM runtime behavior.
+- Current branch head for the packaged test build: `b72f87901f6f23451b77842cde6d470786a51d1d`.
+- Latest GitHub Actions workflow for the packaged build: run `48532674446`.
+- Python `compileall` passed and the installable add-on ZIP was built and uploaded as artifact `blender-cpmproject-test-build` (100,364 bytes).
+- Workflow does not import Blender modules or test CPM runtime behavior; Android runtime validation remains pending.
 
 ## Work present in branch
 - Core player roots and nested cube import/export foundations.
@@ -45,4 +46,4 @@ The user authorized broad development work on the fork, but now requested a paus
 - Feature completeness is explicitly tracked in `docs/CPM_FEATURE_MATRIX.md`; do not check items off without implementation and round-trip evidence.
 
 ## Next step
-Finish packaging the current branch as a clean Blender add-on ZIP. Verify its contents and archive integrity, then give the user the test ZIP and concise known limitations. Pause further feature expansion until the user reports test results.
+Test artifact: https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/48532674446 (open the run and download `blender-cpmproject-test-build`). The workflow packages the repository root add-on entry point and `io_scene_cpmproject/` into a correctly named `blender_cpmproject/` folder. Pause further feature expansion until the user reports test results.
