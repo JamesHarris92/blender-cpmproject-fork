@@ -703,6 +703,9 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_color_r'] = float((color_rgb >> 16) & 255)
         cube['cpm_color_g'] = float((color_rgb >> 8) & 255)
         cube['cpm_color_b'] = float(color_rgb & 255)
+        cube['cpm_anim_color_r'] = cube['cpm_color_r']
+        cube['cpm_anim_color_g'] = cube['cpm_color_g']
+        cube['cpm_anim_color_b'] = cube['cpm_color_b']
         cube['cpm_glow'] = bool(child.get('glow', False))
         cube['cpm_recolor'] = bool(child.get('recolor', False))
         cube['cpm_hidden'] = bool(child.get('hidden', False))
