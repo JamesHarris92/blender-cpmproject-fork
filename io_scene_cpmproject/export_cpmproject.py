@@ -466,7 +466,15 @@ def load(context,
                     imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
                 except (TypeError, ValueError):
                     imported_texture_map = {}
-                if (not archive_path or archive_path == 'config.json' or (archive_path in known_texture_paths and archive_path[:-4].replace('_', '') in [k.replace('_', '') for k in imported_texture_map])
+                try:
+                    editable_json_files = json.loads(scene.get('cpm_editable_json_files', '{}'))
+                except (TypeError, ValueError):
+                    editable_json_files = {}
+                icon_image_name = scene.get('cpm_desc_icon_image', '')
+                icon_is_editable = archive_path == 'desc_icon.png' and bool(icon_image_name) and bpy.data.images.get(icon_image_name) is not None
+                if (not archive_path or archive_path == 'config.json' or archive_path in editable_json_files
+                        or icon_is_editable
+                        or (archive_path in known_texture_paths and archive_path[:-4].replace('_', '') in [k.replace('_', '') for k in imported_texture_map])
                         or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
                     continue
                 try:
@@ -560,6 +568,34 @@ def load(context,
                 extra_temp_paths.append(temp_path)
                 image.save_render(temp_path, scene=None)
                 zip_file.write(temp_path, sheet_name + '.png')
+
+            # Write editable CPM JSON documents back to their original archive paths.
+            try:
+                editable_json_files = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            except (TypeError, ValueError):
+                editable_json_files = {}
+            for archive_path, text_name in editable_json_files.items():
+                text_block = bpy.data.texts.get(text_name)
+                if text_block is None:
+                    continue
+                payload_text = text_block.as_string()
+                try:
+                    json.loads(payload_text)
+                except ValueError as exc:
+                    raise ValueError('Invalid JSON in Blender text datablock for ' + archive_path) from exc
+                zip_file.writestr(archive_path, payload_text.encode('utf-8'))
+
+            icon_image_name = scene.get('cpm_desc_icon_image', '')
+            icon_image = bpy.data.images.get(icon_image_name) if icon_image_name else None
+            if icon_image is not None:
+                if tuple(icon_image.size) != (256, 256):
+                    raise ValueError('CPM desc_icon.png must remain exactly 256x256 pixels')
+                icon_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                icon_path = icon_file.name
+                icon_file.close()
+                extra_temp_paths.append(icon_path)
+                icon_image.save_render(icon_path, scene=None)
+                zip_file.write(icon_path, 'desc_icon.png')
 
             # Preserve texture-sheet settings, including animation definitions and custom grids.
             raw_texture_settings = scene.get('cpm_texture_settings', '')
