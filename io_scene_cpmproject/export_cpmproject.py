@@ -568,15 +568,49 @@ def load(context,
             model_id = str(scene.get('cpm_model_id', data.get('modelId', '')))
             if model_id:
                 data['modelId'] = model_id
-            for scene_key, config_key in (('cpm_scaling_ex', 'scalingEx'), ('cpm_first_person_hand', 'firstPersonHand')):
-                raw = scene.get(scene_key, '')
-                if raw:
-                    try:
-                        parsed = json.loads(raw)
-                        if isinstance(parsed, dict):
-                            data[config_key] = parsed
-                    except (TypeError, ValueError):
-                        pass
+            try:
+                scaling_ex = json.loads(scene.get('cpm_scaling_ex', '{}'))
+            except (TypeError, ValueError):
+                scaling_ex = {}
+            if not isinstance(scaling_ex, dict):
+                scaling_ex = {}
+            scaling_keys = (
+                'eye_height', 'hitbox_width', 'hitbox_height', 'third_person', 'view_bobbing',
+                'motion', 'step_height', 'flight_speed', 'fall_damage', 'reach', 'mining_speed',
+                'attack_speed', 'attack_knockback', 'attack_dmg', 'defense', 'health',
+                'mob_visibility', 'width', 'height', 'jump_height', 'projectile_dmg',
+                'explosion_dmg', 'knockback_resist', 'safe_fall_distance',
+            )
+            for key in scaling_keys:
+                scaling_ex[key] = float(scene.get('cpm_scaling_ex_' + key, scaling_ex.get(key, 0.0)))
+            for vector_name in ('render_position', 'render_rotation', 'render_scale'):
+                vector = scaling_ex.get(vector_name, {})
+                if not isinstance(vector, dict):
+                    vector = {}
+                for axis in ('x', 'y', 'z'):
+                    vector[axis] = float(scene.get('cpm_scaling_ex_' + vector_name + '_' + axis, vector.get(axis, 0.0)))
+                scaling_ex[vector_name] = vector
+            data['scalingEx'] = scaling_ex
+
+            try:
+                first_person_hand = json.loads(scene.get('cpm_first_person_hand', '{}'))
+            except (TypeError, ValueError):
+                first_person_hand = {}
+            if not isinstance(first_person_hand, dict):
+                first_person_hand = {}
+            for hand in ('left', 'right'):
+                hand_data = first_person_hand.get(hand, {})
+                if not isinstance(hand_data, dict):
+                    hand_data = {}
+                for vector_name in ('position', 'rotation', 'scale'):
+                    vector = hand_data.get(vector_name, {})
+                    if not isinstance(vector, dict):
+                        vector = {}
+                    for axis in ('x', 'y', 'z'):
+                        vector[axis] = float(scene.get('cpm_first_person_hand_' + hand + '_' + vector_name + '_' + axis, vector.get(axis, 0.0)))
+                    hand_data[vector_name] = vector
+                first_person_hand[hand] = hand_data
+            data['firstPersonHand'] = first_person_hand
 
             # Apply editable texture metadata before validating each image/grid pair.
             texture_settings_text_name = scene.get('cpm_texture_settings_text', 'CPM_Texture_Settings')
