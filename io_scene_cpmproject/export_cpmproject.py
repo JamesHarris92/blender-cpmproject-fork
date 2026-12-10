@@ -411,22 +411,31 @@ def add_child(child_obj, data, depth=0, texture_size=None):
     uv_unchanged = (len(current_uv) == len(original_uv) and
                     all(abs(a - b) < 0.000001 for a, b in zip(current_uv, original_uv)))
     if not uv_unchanged:
-        order = ['west', 'south', 'east', 'north', 'down', 'up']
-        child_data['faceUV'] = {}
-        for i, face in enumerate(mesh.polygons):
-            if i >= len(order):
-                break
-            k = face.loop_start
-            uvs = uv_layer[k + 2].uv
-            uve = uv_layer[k].uv
-            child_data['faceUV'][order[i]] = {
-                'sx': int(uvs[0] * texture_size[0]),
-                'sy': int((1 - uvs[1]) * texture_size[1]),
-                'ex': int(uve[0] * texture_size[0]),
-                'ey': int((1 - uve[1]) * texture_size[1]),
-                'rot': '0',
-                'autoUV': False,
-            }
+        if child_data.get('singleTex', False) or child_data.get('extrude', False):
+            texel_scale = int(child_data.get('textureSize', 0))
+            if texel_scale <= 0:
+                raise ValueError('CPM singleTex/extrude UV edits require textureSize greater than zero: ' + child_obj.name)
+            first_face = mesh.polygons[0]
+            origin_uv = uv_layer[first_face.loop_start + 2].uv
+            child_data['u'] = int(round(float(origin_uv[0]) * texture_size[0] / texel_scale))
+            child_data['v'] = int(round((1.0 - float(origin_uv[1])) * texture_size[1] / texel_scale))
+        else:
+            order = ['west', 'south', 'east', 'north', 'down', 'up']
+            child_data['faceUV'] = {}
+            for i, face in enumerate(mesh.polygons):
+                if i >= len(order):
+                    break
+                k = face.loop_start
+                uvs = uv_layer[k + 2].uv
+                uve = uv_layer[k].uv
+                child_data['faceUV'][order[i]] = {
+                    'sx': int(uvs[0] * texture_size[0]),
+                    'sy': int((1 - uvs[1]) * texture_size[1]),
+                    'ex': int(uve[0] * texture_size[0]),
+                    'ey': int((1 - uve[1]) * texture_size[1]),
+                    'rot': '0',
+                    'autoUV': False,
+                }
 
     # children
     for child in child_obj.children:
