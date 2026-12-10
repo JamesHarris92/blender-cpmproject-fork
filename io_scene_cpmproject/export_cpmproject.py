@@ -507,9 +507,10 @@ def load(context,
                     print(pos)
                     element['pos'] = to_vec3(zy(pos))
 
-                # if object is hidden disable
-                if root_object.hide_get():
-                    element['show'] = False
+                # Keep root-part visibility and rotation synchronized with Blender.
+                element['show'] = not root_object.hide_get()
+                root_rotation = [math.degrees(v) for v in root_object.rotation_euler]
+                element['rotation'] = to_vec3(zy(root_rotation))
 
                 # Replace imported children instead of duplicating them on each export.
                 element['children'] = []
