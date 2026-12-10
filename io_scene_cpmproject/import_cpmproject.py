@@ -520,7 +520,7 @@ def load(context,
             object_name = element_id
             if bpy.data.objects.get(object_name) is not None:
                 object_name = '{}_{}'.format(element_id, root_index)
-            cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
+            cube = add_cube(pos, offset, rotation, size, float(default.get('mcScale', 0.0)), object_name, False)
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
