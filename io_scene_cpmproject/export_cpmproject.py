@@ -326,7 +326,7 @@ def vec3_add(a, b):
 def vec3_sub(a, b):
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 
-def add_child(child_obj, data, depth=0):
+def add_child(child_obj, data, depth=0, texture_size=None):
     if child_obj.type != 'MESH':
         raise ValueError('CPM export currently supports mesh cube children only: ' + child_obj.name)
     if len(child_obj.data.vertices) != 8 or len(child_obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in child_obj.data.polygons):
@@ -342,6 +342,8 @@ def add_child(child_obj, data, depth=0):
         child_data = copy.deepcopy(child_template)
     # Children are rebuilt from the current Blender hierarchy below.
     child_data.pop('children', None)
+    if texture_size is None:
+        texture_size = [int(data.get('skinSize', {}).get('x', 64)), int(data.get('skinSize', {}).get('y', 64))]
 
     print('{} {}'.format(' '*depth, child_obj.name))
 
@@ -391,7 +393,6 @@ def add_child(child_obj, data, depth=0):
     offset = child_obj.data.vertices[1].co
     child_data['offset'] = to_vec3(zy(offset))
 
-    child_data['show'] = not child_obj.hide_get()
 
     # Preserve CPM's original faceUV rotation/autoUV metadata when the UV map
     # has not changed. Rebuild a plain faceUV map only after an actual UV edit.
@@ -413,8 +414,8 @@ def add_child(child_obj, data, depth=0):
             uvs = uv_layer[k + 2].uv
             uve = uv_layer[k].uv
             child_data['faceUV'][order[i]] = {
-                'sx': int(uvs[0] * data['skinSize']['x']),
-                'sy': int((1 - uvs[1]) * data['skinSize']['y']),
+                'sx': int(uvs[0] * texture_size[0]),
+                'sy': int((1 - uvs[1]) * texture_size[1]),
                 'ex': int(uve[0] * data['skinSize']['x']),
                 'ey': int((1 - uve[1]) * data['skinSize']['y']),
                 'rot': '0',
@@ -426,7 +427,7 @@ def add_child(child_obj, data, depth=0):
         if 'children' not in child_data:
             child_data['children'] = []
 
-        child_child_data = add_child(child, data, depth+1)
+        child_child_data = add_child(child, data, depth+1, texture_size)
         if child_child_data is not None:
             child_data['children'].append(child_child_data)
 
@@ -702,10 +703,29 @@ def load(context,
                 element['name'] = str(root_object.get('cpm_root_name', element.get('name', '')))
                 element['nameColor'] = int(root_object.get('cpm_root_name_color', element.get('nameColor', 0)) or 0)
 
+                # Select the CPM texture sheet used by this root group.
+                root_id = str(element.get('id', '')).lower()
+                if root_id == 'cape':
+                    texture_sheet = 'cape'
+                elif root_id.startswith('elytra_'):
+                    texture_sheet = 'elytra'
+                elif root_id in ('armor_helmet', 'armor_body', 'armor_left_arm', 'armor_right_arm', 'armor_left_foot', 'armor_right_foot'):
+                    texture_sheet = 'armor1'
+                elif root_id in ('armor_leggings_body', 'armor_left_leg', 'armor_right_leg'):
+                    texture_sheet = 'armor2'
+                else:
+                    texture_sheet = 'skin'
+                default_texture_size = {'skin': (64, 64), 'cape': (64, 32), 'elytra': (64, 32), 'armor1': (64, 32), 'armor2': (64, 32)}
+                size_data = data.get(texture_sheet + 'Size', {}) if texture_sheet != 'skin' else data.get('skinSize', {})
+                texture_size = [
+                    int(size_data.get('x', default_texture_size[texture_sheet][0])),
+                    int(size_data.get('y', default_texture_size[texture_sheet][1])),
+                ]
+
                 # Rebuild only the matched root's child tree.
                 element['children'] = []
                 for child in root_object.children:
-                    child_data = add_child(child, data)
+                    child_data = add_child(child, data, texture_size=texture_size)
                     if child_data is not None:
                         element['children'].append(child_data)
 
