@@ -191,6 +191,8 @@ def build_animation_actions(scene, editable_json_files):
                 'rotation': list(obj.rotation_euler),
                 'scale': list(obj.scale),
                 'root': 'cpm_root_index' in obj,
+                'default_pos': list(obj.get('cpm_root_default_pos', [0.0, 0.0, 0.0])),
+                'default_rotation': list(obj.get('cpm_root_default_rotation', [0.0, 0.0, 0.0])),
             }
             action['cpm_slot_store_ids'] = json.dumps(slot_store_ids, separators=(',', ':'))
             action['cpm_object_bases'] = json.dumps(object_bases, separators=(',', ':'))
@@ -217,6 +219,8 @@ def build_animation_actions(scene, editable_json_files):
                 rotation = _cpm_to_blender(_vec3(component.get('rotation')))
                 if is_root and not additive:
                     position += _cpm_to_blender((0.0, -24.0, 0.0))
+                    position += _cpm_to_blender(obj.get('cpm_root_default_pos', [0.0, 0.0, 0.0]))
+                    rotation += _cpm_to_blender(obj.get('cpm_root_default_rotation', [0.0, 0.0, 0.0]))
                 if additive:
                     position += base_location
                     rotation = base_rotation + Vector(tuple(math.radians(v) for v in rotation))
@@ -353,6 +357,8 @@ def export_animation_documents(editable_json_files):
             base_rotation = Vector(base.get('rotation', (0.0, 0.0, 0.0)))
             base_scale = Vector(base.get('scale', (1.0, 1.0, 1.0)))
             is_root = bool(base.get('root', False))
+            default_pos = Vector(base.get('default_pos', (0.0, 0.0, 0.0)))
+            default_rotation = Vector(base.get('default_rotation', (0.0, 0.0, 0.0)))
             channelbag = strip.channelbag(slot)
             if channelbag is None:
                 continue
@@ -388,6 +394,7 @@ def export_animation_documents(editable_json_files):
                     pos_cpm = (loc.x, loc.z, -loc.y)
                     if is_root:
                         pos_cpm = (pos_cpm[0], pos_cpm[1] + 24.0, pos_cpm[2])
+                        pos_cpm = (pos_cpm[0] - default_pos.x, pos_cpm[1] - default_pos.y, pos_cpm[2] - default_pos.z)
                 component['pos'] = {'x': pos_cpm[0], 'y': pos_cpm[1], 'z': pos_cpm[2]}
 
                 old_rot = _vec3(component.get('rotation'))
@@ -399,10 +406,13 @@ def export_animation_documents(editable_json_files):
                 if additive:
                     rot -= base_rotation
                 rot_degrees = tuple(math.degrees(v) for v in rot)
+                rotation_cpm = [rot_degrees[0], -rot_degrees[2], rot_degrees[1]]
+                if is_root and not additive:
+                    rotation_cpm = [rotation_cpm[i] - float(default_rotation[i]) for i in range(3)]
                 component['rotation'] = {
-                    'x': rot_degrees[0],
-                    'y': -rot_degrees[2],
-                    'z': rot_degrees[1],
+                    'x': rotation_cpm[0],
+                    'y': rotation_cpm[1],
+                    'z': rotation_cpm[2],
                 }
 
                 old_scale = _vec3(component.get('scale'), (1.0, 1.0, 1.0))
