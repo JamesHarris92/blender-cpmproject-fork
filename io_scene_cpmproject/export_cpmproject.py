@@ -7,6 +7,7 @@ import math
 import copy
 import os
 import base64
+from . import animation_bridge
 
 alex_model = {
     'head': {
@@ -625,6 +626,7 @@ def load(context,
                 editable_json_files = json.loads(scene.get('cpm_editable_json_files', '{}'))
             except (TypeError, ValueError):
                 editable_json_files = {}
+            animation_bridge.export_animation_documents(editable_json_files)
             for archive_path, text_name in editable_json_files.items():
                 text_block = bpy.data.texts.get(text_name)
                 if text_block is None:
