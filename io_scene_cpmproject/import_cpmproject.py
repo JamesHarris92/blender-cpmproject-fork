@@ -50,6 +50,13 @@ alex_model = {
 
 # CPM RootModelValues from the runtime's version-1 model schema.
 # Values are in CPM model units and are converted by add_cube().
+cpm_root_pose_defaults = {
+    'cape': {'pos': [0.0, 0.15, 2.9], 'rotation': [0.0, 180.0, -6.0]},
+    'elytra_left': {'pos': [5.0, 0.0, 0.0], 'rotation': [15.0, 0.0, -15.0]},
+    'elytra_right': {'pos': [-5.0, 0.0, 0.0], 'rotation': [15.0, 0.0, 15.0]},
+}
+
+
 cpm_root_model = {
     'cape': {'pos': [0, 0, 0], 'offset': [-5, 0, -1], 'size': [10, 16, 1], 'uv': [0, 0], 'mcScale': 0, 'mirror': False},
     'elytra_left': {'pos': [0, 0, 0], 'offset': [-10, 0, 0], 'size': [10, 20, 2], 'uv': [22, 0], 'mcScale': 1, 'mirror': False},
@@ -451,7 +458,11 @@ def load(context,
 
             if default is None:
                 default = custom_default
+            pose_defaults = cpm_root_pose_defaults.get(element_id, {'pos': [0.0, 0.0, 0.0], 'rotation': [0.0, 0.0, 0.0]})
+            root_default_pos = [float(v) for v in pose_defaults['pos']]
+            root_default_rotation = [float(v) for v in pose_defaults['rotation']]
             pos = vec3_add(default['pos'], [0, -24, 0])
+            pos = vec3_add(pos, root_default_pos)
             element_pos = element.get('pos', {})
             pos = vec3_add(pos, [
                 float(element_pos.get('x', 0.0)),
@@ -462,9 +473,9 @@ def load(context,
             size = default['size']
             root_rotation = element.get('rotation', {})
             rotation = [
-                float(root_rotation.get('x', 0.0)),
-                float(root_rotation.get('y', 0.0)),
-                float(root_rotation.get('z', 0.0)),
+                float(root_rotation.get('x', 0.0)) + root_default_rotation[0],
+                float(root_rotation.get('y', 0.0)) + root_default_rotation[1],
+                float(root_rotation.get('z', 0.0)) + root_default_rotation[2],
             ]
 
             # Include duplicate vanilla parts and custom CPM root groups. A stable
@@ -477,6 +488,8 @@ def load(context,
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_id'] = element_id
+            cube['cpm_root_default_pos'] = root_default_pos
+            cube['cpm_root_default_rotation'] = root_default_rotation
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
             default_root_ids = {'head': 0, 'body': 1, 'left_arm': 2, 'right_arm': 3, 'left_leg': 4, 'right_leg': 5}
