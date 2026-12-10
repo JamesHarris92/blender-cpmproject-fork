@@ -651,7 +651,12 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_item_renderer'] = str(child.get('itemRenderer', ''))
         cube['cpm_copy_transform'] = json.dumps(child.get('copyTransform')) if 'copyTransform' in child else ''
         mesh_scale = child.get('scale', {})
-        cube.scale = [float(mesh_scale.get('x', 1.0)), float(mesh_scale.get('z', 1.0)), float(mesh_scale.get('y', 1.0))]
+        render_scale = child.get('rscale', {})
+        cube.scale = [
+            float(mesh_scale.get('x', 1.0)) * float(render_scale.get('x', 1.0)),
+            float(mesh_scale.get('z', 1.0)) * float(render_scale.get('z', 1.0)),
+            float(mesh_scale.get('y', 1.0)) * float(render_scale.get('y', 1.0)),
+        ]
 
         if import_uvs:
             process_uv(cube, uv, size, skin_size, mirror)
