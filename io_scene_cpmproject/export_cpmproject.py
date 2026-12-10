@@ -6,6 +6,7 @@ import shutil
 import math
 import copy
 import os
+import base64
 
 alex_model = {
     'head': {
@@ -419,6 +420,26 @@ def load(context,
 
         with zipfile.ZipFile(cpmproject_file.name, "w") as zip_file:
 
+            # Restore untouched project assets byte-for-byte before writing edited data.
+            scene = bpy.context.scene
+            try:
+                archive_entries = json.loads(scene.get('cpmproject_archive_entries', '[]'))
+            except (TypeError, ValueError):
+                archive_entries = []
+            for entry in archive_entries:
+                if not isinstance(entry, dict):
+                    continue
+                archive_path = entry.get('path', '')
+                normalized = archive_path.replace('\\\\', '/')
+                text_block = bpy.data.texts.get(entry.get('text', ''))
+                if (not archive_path or archive_path == 'config.json' or archive_path == 'skin.png'
+                        or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
+                    continue
+                try:
+                    zip_file.writestr(archive_path, base64.b64decode(text_block.as_string(), validate=True))
+                except (ValueError, TypeError):
+                    raise ValueError('Could not restore preserved CPM archive entry: ' + archive_path)
+
             # texture
             skin_name = bpy.context.scene.get('cpmproject_skin_image', None)
             skin = bpy.data.images.get(skin_name) if skin_name else (None if skin_name == '' else bpy.data.images.get('skin.png'))
@@ -451,6 +472,14 @@ def load(context,
                 grid_ratio = float(grid['x']) / float(grid['y'])
                 if abs(image_ratio - grid_ratio) > 0.0001:
                     raise ValueError('CPM custom UV grid and texture image must have matching aspect ratios')
+
+            if skin is None:
+                for entry in archive_entries:
+                    if isinstance(entry, dict) and entry.get('path') == 'skin.png':
+                        text_block = bpy.data.texts.get(entry.get('text', ''))
+                        if text_block is not None:
+                            zip_file.writestr('skin.png', base64.b64decode(text_block.as_string(), validate=True))
+                        break
 
             if skin is not None:
                 skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
