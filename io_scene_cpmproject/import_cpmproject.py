@@ -201,7 +201,7 @@ def load(context,
         material = None
 
         # textures
-        if 'skin.png' in zip_file.namelist():
+        if import_textures and 'skin.png' in zip_file.namelist():
             texture_data = zip_file.read("skin.png")
 
             temp_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
@@ -216,10 +216,7 @@ def load(context,
             material = bpy.data.materials.new(name="skin")
             try:
                 material.surface_render_method = 'DITHERED'
-            except AttributeError:
-                try:
-                material.surface_render_method = 'DITHERED'
-            except AttributeError:
+            except (AttributeError, TypeError):
                 material.blend_method = 'CLIP'
             material.use_nodes = True
             tree = material.node_tree
@@ -250,8 +247,11 @@ def load(context,
         with zip_file.open('config.json') as json_file:
             data = json.load(json_file)
 
-        if not 'elements' in data:
-            print('data missing elements')
+        if not isinstance(data, dict) or not isinstance(data.get('elements'), list):
+            print('Invalid CPM config: elements must be a list')
+            return {"CANCELLED"}
+        if not isinstance(data.get('skinSize'), dict) or 'x' not in data['skinSize'] or 'y' not in data['skinSize']:
+            print('Invalid CPM config: skinSize must contain x and y')
             return {"CANCELLED"}
 
         objects = []
@@ -284,7 +284,8 @@ def load(context,
 
                 if 'uv' in default:
                     uv = [default['uv']['x'], default['uv']['y']]
-                    process_uv(cube, uv, size, skin_size, False)
+                    if import_uvs:
+                        process_uv(cube, uv, size, skin_size, False)
 
                 if material is not None:
                     cube.data.materials.append(material)
@@ -293,7 +294,7 @@ def load(context,
                     cube.hide_set(True)
 
                 if 'children' in element:
-                    child_objects = process_children(element['children'], cube, pos, [0,0,0], material, skin_size)
+                    child_objects = process_children(element['children'], cube, pos, [0,0,0], material, skin_size, import_uvs)
 
                     objects.extend(child_objects)
 
@@ -303,7 +304,7 @@ def load(context,
 def parent_without_movement(child_obj, parent_obj):
     child_obj.parent = parent_obj
 
-def process_children(children, parent, core_pos, rot, material, skin_size):
+def process_children(children, parent, core_pos, rot, material, skin_size, import_uvs=True):
     objects = []
     for child in children:
 
@@ -318,9 +319,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size):
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child['name'])
 
-        process_uv(cube, uv, size, skin_size, mirror)
-        if 'faceUV' in child:
-            process_faceuv(cube, child['faceUV'], skin_size)
+        if import_uvs:
+            process_uv(cube, uv, size, skin_size, mirror)
+            if 'faceUV' in child:
+                process_faceuv(cube, child['faceUV'], skin_size)
 
         if material is not None:
             cube.data.materials.append(material)
@@ -331,7 +333,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size):
             cube.hide_set(True)
 
         if 'children' in child:
-            child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size)
+            child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size, import_uvs)
 
             objects.extend(child_objects)
 
