@@ -29,7 +29,7 @@ This is an experimental development build, not yet a complete CPM editor or a gu
 
 ## Install
 
-Download the development-branch ZIP and install it as a Blender add-on. The repository root contains the add-on package entry point. In Blender, use Preferences to install the ZIP, enable **Minecraft CPMProject**, then use File > Import/Export > Minecraft (.cpmproject).
+Download the **legacy add-on ZIP** from the GitHub Actions artifact. It contains one top-level `blender_cpmproject/` package with `__init__.py` and `io_scene_cpmproject/`, matching the original CPMProject add-on structure. It intentionally has no `blender_manifest.toml`; install it through Blender Preferences > Add-ons > Install from Disk (or the equivalent add-on ZIP installer in your Blender build), then enable **Minecraft CPMProject**. Use File > Import/Export > Minecraft (.cpmproject). Do not install this artifact through the Extensions installer.
 
 ## Development references
 
