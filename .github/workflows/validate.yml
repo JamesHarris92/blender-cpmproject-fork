@@ -1,4 +1,4 @@
-name: Validate and package add-on
+name: Validate and package legacy add-on
 on:
   push:
     branches: [main, development]
@@ -16,20 +16,37 @@ jobs:
           python-version: '3.11'
       - name: Compile Python source
         run: python -m compileall -q __init__.py io_scene_cpmproject
-      - name: Build installable add-on ZIP
+      - name: Build legacy add-on ZIP
         if: github.event_name != 'pull_request'
         run: |
+          # Match the original CPMProject legacy add-on layout:
+          # one importable package directory containing __init__.py.
           mkdir -p package/blender_cpmproject
           cp __init__.py package/blender_cpmproject/__init__.py
-          cp blender_manifest.toml package/blender_cpmproject/blender_manifest.toml
           cp -R io_scene_cpmproject package/blender_cpmproject/io_scene_cpmproject
-          cd package/blender_cpmproject
-          zip -qr ../../blender_cpmproject.zip .
-      - name: Upload test build
+          cd package
+          zip -qr ../blender_cpmproject-legacy.zip blender_cpmproject
+          cd ..
+          python - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("blender_cpmproject-legacy.zip") as archive:
+              names = set(archive.namelist())
+          required = {
+              "blender_cpmproject/__init__.py",
+              "blender_cpmproject/io_scene_cpmproject/__init__.py",
+              "blender_cpmproject/io_scene_cpmproject/import_cpmproject.py",
+              "blender_cpmproject/io_scene_cpmproject/export_cpmproject.py",
+          }
+          missing = required - names
+          assert not missing, f"Missing package files: {sorted(missing)}"
+          assert not any(name.endswith("blender_manifest.toml") for name in names),               "Legacy package must not contain an extension manifest"
+          print(f"Validated {len(names)} ZIP entries; legacy package layout confirmed.")
+          PY
+      - name: Upload legacy test build
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: blender-cpmproject-test-build
-          path: blender_cpmproject.zip
+          name: blender-cpmproject-legacy-test-build
+          path: blender_cpmproject-legacy.zip
           if-no-files-found: error
           retention-days: 30
