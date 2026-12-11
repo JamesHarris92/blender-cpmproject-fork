@@ -46,4 +46,10 @@ The user authorized broad development work on the fork, but now requested a paus
 - Feature completeness is explicitly tracked in `docs/CPM_FEATURE_MATRIX.md`; do not check items off without implementation and round-trip evidence.
 
 ## Next step
-The first test ZIP lacked a manifest; the second placed it one directory too deep and Blender showed the add-on as missing. Fixed ZIP layout so `blender_manifest.toml`, `__init__.py`, and `io_scene_cpmproject/` are at the archive root. New CI artifact: https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/48534953728 (download `blender-cpmproject-test-build` under Artifacts; 100,770 bytes). CI passed. User's screenshot showed the old module entry under “Missing Add-ons” and a “Region could not be drawn!” toast. Runtime install still needs confirmation. Pause feature expansion until test feedback.
+Previous test packages incorrectly targeted Blender's extension installer. The original project is a legacy add-on, so the current packaging has been reverted to that installation model:
+- No `blender_manifest.toml` is shipped.
+- CI builds a ZIP with a single top-level `blender_cpmproject/` package containing `__init__.py` and `io_scene_cpmproject/`.
+- ZIP validation asserts the package entry points exist and that no extension manifest is present.
+- README now directs users to the Add-ons / Install from Disk route, not the Extensions installer.
+- Current fix commits: workflow `429e778400f3167a18a720c616ec07d06cd66212`, manifest removal `d7920838ce3445e3a6708b595e78bb1ccc18e592`.
+- Await the new Actions artifact and the user's Android install test. Do not resume feature expansion until installation is confirmed.
