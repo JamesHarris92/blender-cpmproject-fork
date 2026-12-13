@@ -704,11 +704,14 @@ def load(context,
             element_id = str(element.get('id', '')).lower()
             default = alex_model.get(element_id)
             custom_default = cpm_root_model.get(element_id)
-            if default is None and custom_default is None:
-                continue
-
+            # Unknown CPM root IDs are still meaningful hierarchy nodes. Represent
+            # them as empties instead of silently dropping their metadata/children.
+            is_group_empty = default is None and custom_default is None
             if default is None:
-                default = custom_default
+                default = custom_default or {
+                    'pos': [0, 0, 0], 'offset': [0, 0, 0],
+                    'size': [0, 0, 0], 'uv': None,
+                }
             pos = vec3_add(default['pos'], [0, -24, 0])
             element_pos = element.get('pos', {})
             pos = vec3_add(pos, [
@@ -730,8 +733,17 @@ def load(context,
             object_name = element_id
             if bpy.data.objects.get(object_name) is not None:
                 object_name = '{}_{}'.format(element_id, root_index)
-            cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
+            if is_group_empty:
+                cube = bpy.data.objects.new(object_name, None)
+                cube.empty_display_type = 'PLAIN_AXES'
+                cube.empty_display_size = 0.5
+                cube.location = vec3_zy(vec3_add(pos, offset))
+                cube.rotation_euler = Euler(tuple(math.radians(v) for v in vec3_zy(rotation)), 'XYZ')
+                context.collection.objects.link(cube)
+            else:
+                cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
+            cube['cpm_root_is_group'] = bool(is_group_empty)
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_base_rotation'] = list(cube.rotation_euler)
@@ -754,7 +766,7 @@ def load(context,
                 uv = [uv['x'], uv['y']]
             if uv is None and custom_default is not None:
                 uv = custom_default['uv']
-            if uv is not None and import_uvs:
+            if uv is not None and import_uvs and cube.type == 'MESH':
                 process_uv(cube, uv, size, skin_size, bool(default.get('mirror', False)))
 
             sheet_name = 'skin'
@@ -767,7 +779,7 @@ def load(context,
             elif element_id in ('armor_leggings_body', 'armor_left_leg', 'armor_right_leg'):
                 sheet_name = 'armor2'
             root_material = texture_materials.get(sheet_name, material)
-            if root_material is not None:
+            if root_material is not None and cube.type == 'MESH':
                 cube.data.materials.append(root_material)
 
             if element.get('show', True) is False:
