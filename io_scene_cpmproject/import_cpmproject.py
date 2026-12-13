@@ -750,10 +750,29 @@ def _apply_copy_transform_preview(scene, import_id):
             else:
                 unsupported.append({'object': target.name, 'reason': 'copyColor source has no editable CPM RGB property'})
         if effect.get('cv', False):
-            unsupported.append({
-                'object': target.name,
-                'reason': 'visibility copy is preserved as metadata but not previewed'
-            })
+            try:
+                # CPM visibility copy is the conjunction of the target's own
+                # animated display state and the source's effective display state.
+                target['cpm_anim_visible'] = bool(target.get('cpm_anim_visible', not target.hide_get()))
+                source['cpm_anim_visible'] = bool(source.get('cpm_anim_visible', not source.hide_get()))
+                for data_path in ('hide_viewport', 'hide_render'):
+                    curve = target.driver_add(data_path)
+                    driver = curve.driver
+                    driver.type = 'SCRIPTED'
+                    own = driver.variables.new()
+                    own.name = 'own_visible'
+                    own.type = 'SINGLE_PROP'
+                    own.targets[0].id = target
+                    own.targets[0].data_path = '["cpm_anim_visible"]'
+                    source_var = driver.variables.new()
+                    source_var.name = 'source_visible'
+                    source_var.type = 'SINGLE_PROP'
+                    source_var.targets[0].id = source
+                    source_var.targets[0].data_path = '["cpm_anim_visible"]'
+                    driver.expression = '1.0 - (own_visible * source_visible)'
+                applied.append({'object': target.name, 'source': source.name, 'channel': 'visibility', 'axis': 0})
+            except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                unsupported.append({'object': target.name, 'channel': 'visibility', 'reason': str(exc)})
     try:
         bpy.context.view_layer.update()
     except (AttributeError, RuntimeError):
@@ -1277,10 +1296,11 @@ def _import_cpm_animations(scene, editable_json_files, import_id=None):
                                 curve = channelbag.fcurves.new(data_path=path, index=axis)
                             point = curve.keyframe_points.insert(frame, value, options={'FAST'})
                             point.interpolation = blender_interpolation
-                    show_curve = channelbag.fcurves.find(data_path='hide_viewport', index=0)
+                    obj['cpm_anim_visible'] = bool(component.get('show', True))
+                    show_curve = channelbag.fcurves.find(data_path='["cpm_anim_visible"]', index=0)
                     if show_curve is None:
-                        show_curve = channelbag.fcurves.new(data_path='hide_viewport', index=0)
-                    point = show_curve.keyframe_points.insert(frame, 0.0 if bool(component.get('show', True)) else 1.0, options={'FAST'})
+                        show_curve = channelbag.fcurves.new(data_path='["cpm_anim_visible"]', index=0)
+                    point = show_curve.keyframe_points.insert(frame, 1.0 if bool(component.get('show', True)) else 0.0, options={'FAST'})
                     point.interpolation = 'CONSTANT'
                     color_text = str(component.get('color', '0')).strip().lstrip('#') or '0'
                     try:
