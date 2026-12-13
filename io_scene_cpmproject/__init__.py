@@ -175,6 +175,94 @@ class CPMStopAnimationPreview(Operator):
         return {'FINISHED'}
 
 
+def _draw_cpm_idprop(layout, obj, key, label):
+    if key not in obj:
+        return
+    try:
+        layout.prop(obj, '["' + key + '"]', text=label)
+    except (TypeError, ValueError, AttributeError):
+        layout.label(text=label + ': ' + str(obj.get(key)))
+
+
+class CPMElementPropertiesPanel(Panel):
+    """Editable Blender controls for CPM root and cube element metadata."""
+    bl_label = "Element Properties"
+    bl_idname = "VIEW3D_PT_cpmproject_element_properties"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get('cpm_import_id') and
+                    ('cpm_root_index' in obj or 'cpm_source_json' in obj))
+
+    def draw(self, context):
+        layout = self.layout
+        obj = context.active_object
+        is_root = 'cpm_root_index' in obj
+        layout.label(text=obj.name, icon='OUTLINER_OB_MESH' if obj.type == 'MESH' else 'EMPTY_DATA')
+        transform = layout.box()
+        transform.label(text="Transform")
+        transform.prop(obj, "location", text="Position")
+        transform.prop(obj, "rotation_euler", text="Rotation")
+        if not is_root:
+            transform.prop(obj, "scale", text="Preview Scale")
+
+        if is_root:
+            box = layout.box()
+            box.label(text="CPM Root")
+            for key, label in (
+                ('cpm_root_name', 'CPM Name'),
+                ('cpm_root_store_id', 'Store ID'),
+                ('cpm_root_name_color', 'Name Color'),
+                ('cpm_root_show_in_editor', 'Show in Editor'),
+                ('cpm_root_locked', 'Locked'),
+                ('cpm_root_disable_vanilla_anim', 'Disable Vanilla Animation'),
+                ('cpm_root_custom_part', 'Custom Part'),
+                ('cpm_root_dup', 'Duplicated Root'),
+            ):
+                _draw_cpm_idprop(box, obj, key, label)
+            box.label(text="Viewport visibility is controlled by the eye icon in the Outliner.")
+            return
+
+        box = layout.box()
+        box.label(text="Identity")
+        for key, label in (
+            ('cpm_name', 'CPM Name'),
+            ('cpm_store_id', 'Store ID'),
+            ('cpm_show_in_editor', 'Show in Editor'),
+            ('cpm_locked', 'Locked'),
+            ('cpm_name_color', 'Name Color'),
+        ):
+            _draw_cpm_idprop(box, obj, key, label)
+
+        box = layout.box()
+        box.label(text="Geometry and Rendering")
+        for key, label in (
+            ('cpm_mesh_scale', 'Mesh Scale'),
+            ('cpm_rscale', 'Render Scale'),
+            ('cpm_texture', 'Use Texture'),
+            ('cpm_texture_size', 'Texture Size'),
+            ('cpm_color', 'Color'),
+            ('cpm_glow', 'Glow'),
+            ('cpm_recolor', 'Recolor'),
+            ('cpm_hidden', 'Hidden'),
+            ('cpm_single_tex', 'Single Texture'),
+            ('cpm_extrude', 'Extrude'),
+        ):
+            _draw_cpm_idprop(box, obj, key, label)
+
+        box = layout.box()
+        box.label(text="Advanced CPM Data")
+        _draw_cpm_idprop(box, obj, 'cpm_item_renderer', 'Item Renderer')
+        _draw_cpm_idprop(box, obj, 'cpm_face_uv', 'Per-Face UV JSON')
+        _draw_cpm_idprop(box, obj, 'cpm_copy_transform', 'Copy Transform JSON')
+        box.label(text="JSON fields are preserved and validated on export.")
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -262,6 +350,7 @@ classes = [
     CPMProjectPanel,
     CPMPreviewAnimation,
     CPMStopAnimationPreview,
+    CPMElementPropertiesPanel,
     CPMAnimationPanel,
     CPMToggleTextureAnimationPreview,
 ]
