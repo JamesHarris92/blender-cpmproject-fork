@@ -50,7 +50,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] List icon sheet (8x8) import and byte-exact round-trip verified.
 - [~] Optional armor1/armor2 sheet import and armor root-group material association verified; CPM-generated/default-sheet behavior still needs runtime comparison.
 - [ ] Per-element texture enable/disable and texture size behavior.
-- [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented. Blender 5.3 node tests verified alpha links survive base/recolor/glow variants; PNG API test verified transparent/semitransparent/opaque alpha import and edited-alpha save. Full add-on archive fixture and CPM runtime equivalence remain.
+- [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented. Blender 5.3 node tests verified alpha links survive base/recolor/glow variants using BLENDED mode; PNG API test verified transparent/semitransparent/opaque alpha import and edited-alpha save. CPM 1.21.11 uses Minecraft entityTranslucent, motivating the BLENDED setting. Full add-on archive fixture and CPM runtime equivalence remain.
 - [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
 - [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
