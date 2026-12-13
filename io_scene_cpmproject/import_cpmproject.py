@@ -132,12 +132,13 @@ def auto_arrange_nodes(node_tree):
         node.location.y = y
         x += 400
 
-def process_single_tex(cube, uv, size, skin_size):
+def process_single_tex(cube, uv, size, skin_size, texture_size=1):
     """Map the same square texture region to every cube face."""
     mesh = cube.data
     uv_layer = mesh.uv_layers.active.data
-    side = max(abs(float(v)) for v in size)
-    u0, v0 = float(uv[0]), float(uv[1])
+    texture_size = max(1, int(texture_size))
+    side = max(abs(float(v)) for v in size) * texture_size
+    u0, v0 = float(uv[0]) * texture_size, float(uv[1]) * texture_size
     coords = (
         (u0, v0 + side),
         (u0 + side, v0 + side),
@@ -544,7 +545,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         if import_uvs:
             if bool(child.get('singleTex', False)):
-                process_single_tex(cube, uv, size, skin_size)
+                process_single_tex(cube, uv, size, skin_size, cube['cpm_texture_size'])
             else:
                 process_uv(cube, uv, size, skin_size, mirror)
             if 'faceUV' in child:
