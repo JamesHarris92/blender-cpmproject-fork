@@ -807,6 +807,10 @@ def _import_cpm_animations(scene, editable_json_files):
             continue
         duration_ms = max(0.0, float(animation.get('duration', 0) or 0))
         frame_count = len(frames)
+        cpm_interpolator = str(animation.get('interpolator', 'poly_loop')).lower()
+        blender_interpolation = ('CONSTANT' if cpm_interpolator == 'no_interpolate' else
+                                 'LINEAR' if cpm_interpolator.startswith('linear_') else
+                                 'SINE' if cpm_interpolator.startswith('trig_') else 'BEZIER')
         end_frame = 1.0 + (duration_ms / 1000.0) * fps
         if frame_count > 1 and end_frame <= 1.0:
             end_frame = float(frame_count)
@@ -870,7 +874,7 @@ def _import_cpm_animations(scene, editable_json_files):
                             if curve is None:
                                 curve = channelbag.fcurves.new(data_path=path, index=axis)
                             point = curve.keyframe_points.insert(frame, value, options={'FAST'})
-                            point.interpolation = 'LINEAR'
+                            point.interpolation = blender_interpolation
                     show_curve = channelbag.fcurves.find(data_path='hide_viewport', index=0)
                     if show_curve is None:
                         show_curve = channelbag.fcurves.new(data_path='hide_viewport', index=0)
