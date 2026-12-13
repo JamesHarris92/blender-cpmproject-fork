@@ -685,6 +685,9 @@ def _import_cpm_animations(scene, editable_json_files):
                 action['cpm_animation_base_rotation'] = base_rotation
                 action['cpm_animation_base_scale'] = base_scale
                 action['cpm_animation_slot'] = slot.identifier
+                for meta_key in ('name', 'additive', 'duration', 'priority', 'loop', 'interpolator', 'layerDefault', 'order', 'isProperty', 'group', 'command', 'layerControlled', 'maxValue', 'interpolateVal', 'mustFinish', 'hidden'):
+                    if meta_key in animation and animation[meta_key] is not None:
+                        action['cpm_meta_' + meta_key] = animation[meta_key]
 
                 for frame_index, component in keyed_frames:
                     frame = 1.0 if frame_count <= 1 else 1.0 + (end_frame - 1.0) * frame_index / (frame_count - 1)
