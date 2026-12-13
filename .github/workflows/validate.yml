@@ -20,12 +20,10 @@ jobs:
         run: |
           mkdir -p dist/blender-cpmproject-addon
           cp -a __init__.py io_scene_cpmproject README.md LICENSE dist/blender-cpmproject-addon/
-          cd dist
-          zip -qr blender-cpmproject-addon.zip blender-cpmproject-addon -x '*/__pycache__/*' '*.pyc'
-      - name: Upload add-on package for integration testing
+      - name: Upload installable add-on folder
         uses: actions/upload-artifact@v4
         with:
           name: cpmproject-addon-${{ github.sha }}
-          path: dist/blender-cpmproject-addon.zip
+          path: dist/blender-cpmproject-addon/
           if-no-files-found: error
           retention-days: 7
