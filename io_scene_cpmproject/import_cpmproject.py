@@ -465,7 +465,6 @@ def apply_cpm_texture_animation_frame(scene):
         width, height = int(base.size[0]), int(base.size[1])
         source_pixels = array.array('f', [0.0]) * (width * height * 4)
         base.pixels.foreach_get(source_pixels)
-        dest_pixels = array.array('f', source_pixels)
         for anim in entry.get('animations', []):
             frame_time = anim['frameTime']
             frame_count = anim['frameCount']
@@ -480,20 +479,20 @@ def apply_cpm_texture_animation_frame(scene):
                 dest_row = height - 1 - (dy + row)
                 first_y = height - 1 - (ay + row + (frame * sy if not anim['anX'] else 0))
                 next_y = height - 1 - (ay + row + (next_frame * sy if not anim['anX'] else 0))
+                row_pixels = array.array('f')
                 for col in range(sx):
-                    dest_x = dx + col
                     first_x = ax + col + (frame * sx if anim['anX'] else 0)
                     next_x = ax + col + (next_frame * sx if anim['anX'] else 0)
-                    dst = (dest_row * width + dest_x) * 4
                     src1 = (first_y * width + first_x) * 4
                     src2 = (next_y * width + next_x) * 4
                     if blend:
                         for channel in range(3):
-                            dest_pixels[dst + channel] = source_pixels[src1 + channel] * (1.0 - blend) + source_pixels[src2 + channel] * blend
-                        dest_pixels[dst + 3] = source_pixels[src1 + 3]
+                            row_pixels.append(source_pixels[src1 + channel] * (1.0 - blend) + source_pixels[src2 + channel] * blend)
+                        row_pixels.append(source_pixels[src1 + 3])
                     else:
-                        dest_pixels[dst:dst + 4] = source_pixels[src1:src1 + 4]
-        preview.pixels.foreach_set(dest_pixels)
+                        row_pixels.extend(source_pixels[src1:src1 + 4])
+                dst = (dest_row * width + dx) * 4
+                preview.pixels[dst:dst + len(row_pixels)] = row_pixels
         preview.update()
 
 
