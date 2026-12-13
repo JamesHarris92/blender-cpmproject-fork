@@ -394,7 +394,7 @@ def add_child(child_obj, data, depth=0):
         if any(abs(v) > 1e-6 for v in delta):
             original_pos = child_data.get('pos', {})
             original = [float(original_pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
-            child_data['pos'] = to_vec3([original[i] + v for i, v in enumerate(zy(delta))])
+            child_data['pos'] = to_vec3([original[i] + v for i, v in enumerate(inv_zy(delta))])
 
     imported_rotation = child_obj.get('cpm_import_rotation')
     if imported_rotation is not None and len(imported_rotation) == 3:
@@ -402,7 +402,7 @@ def add_child(child_obj, data, depth=0):
         if any(abs(v) > 1e-5 for v in delta):
             original = child_data.get('rotation', {})
             values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
-            child_data['rotation'] = to_vec3([values[i] + v for i, v in enumerate(zy(delta))])
+            child_data['rotation'] = to_vec3([values[i] + v for i, v in enumerate(inv_zy(delta))])
 
     imported_scale = child_obj.get('cpm_import_scale')
     if imported_scale is not None and len(imported_scale) == 3:
@@ -624,7 +624,7 @@ def load(context,
                     if any(abs(v) > 1e-5 for v in delta):
                         original = element.get('rotation', {})
                         values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
-                        element['rotation'] = to_vec3([values[i] + v for i, v in enumerate(zy(delta))])
+                        element['rotation'] = to_vec3([values[i] + v for i, v in enumerate(inv_zy(delta))])
 
                 base_location = root_object.get('cpm_root_base_location')
                 if base_location is not None and len(base_location) == 3:
@@ -632,7 +632,7 @@ def load(context,
                     if any(abs(v) > 1e-6 for v in delta):
                         original = element.get('pos', {})
                         values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
-                        element['pos'] = to_vec3([values[i] + v for i, v in enumerate(zy(delta))])
+                        element['pos'] = to_vec3([values[i] + v for i, v in enumerate(inv_zy(delta))])
                 elif element.get('id') in alex_model:
                     model_pos = vec3_add(inv_zy(alex_model[element['id']]['pos']), [0, 0, 24])
                     pos = vec3_sub(root_object.location, model_pos)
