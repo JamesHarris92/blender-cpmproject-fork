@@ -643,6 +643,8 @@ def load(context,
 
         # Import the optional 256x256 model icon as an editable image.
         context.scene['cpm_desc_icon_image'] = ''
+        context.scene['cpm_desc_icon_pixel_hash'] = ''
+        context.scene['cpm_desc_icon_warning'] = ''
         if 'desc_icon.png' in zip_file.namelist():
             icon_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
             try:
@@ -650,10 +652,14 @@ def load(context,
                 icon_file.flush()
                 icon_file.close()
                 icon_image = bpy.data.images.load(icon_file.name)
-                context.scene['cpm_desc_icon_pixel_hash'] = hashlib.sha256(array.array('f', icon_image.pixels[:]).tobytes()).hexdigest()
-                icon_image.pack()
-                icon_image.name = 'desc_icon.png'
-                context.scene['cpm_desc_icon_image'] = icon_image.name
+                if tuple(icon_image.size) != (256, 256):
+                    context.scene['cpm_desc_icon_warning'] = 'CPM desc_icon.png must be 256x256; the original file will be preserved unchanged.'
+                    bpy.data.images.remove(icon_image)
+                else:
+                    context.scene['cpm_desc_icon_pixel_hash'] = hashlib.sha256(array.array('f', icon_image.pixels[:]).tobytes()).hexdigest()
+                    icon_image.pack()
+                    icon_image.name = 'desc_icon.png'
+                    context.scene['cpm_desc_icon_image'] = icon_image.name
             finally:
                 if os.path.exists(icon_file.name):
                     os.unlink(icon_file.name)
@@ -769,7 +775,8 @@ def load(context,
         scene['cpm_skin_type'] = str(data.get('skinType', 'default'))
         scene['cpm_scaling'] = float(data.get('scaling', 0.0) or 0.0)
         scene['cpm_remove_bed_offset'] = bool(data.get('removeBedOffset', False))
-        scene['cpm_remove_armor_offset'] = bool(data.get('removeArmorOffset', True))
+        default_remove_armor_offset = not any(bool(element.get('dup', False)) for element in data['elements'])
+        scene['cpm_remove_armor_offset'] = bool(data.get('removeArmorOffset', default_remove_armor_offset))
         scene['cpm_enable_invis_glow'] = bool(data.get('enableInvisGlow', False))
         scene['cpm_hide_head_if_skull'] = bool(data.get('hideHeadIfSkull', True))
         scene['cpm_model_id'] = str(data.get('modelId', ''))
