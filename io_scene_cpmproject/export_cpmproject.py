@@ -119,6 +119,28 @@ def _validate_project_setting_changes(original_config, current_config):
                 finite_vector(hand_data[key], 'CPM firstPersonHand.' + hand + '.' + key)
 
 
+def _validate_copy_transform(value, object_name):
+    if not isinstance(value, dict):
+        raise ValueError('CPM copyTransform must be a JSON object on ' + object_name)
+    if 'storeID' in value:
+        if isinstance(value['storeID'], bool):
+            raise ValueError('CPM copyTransform storeID must be an integer on ' + object_name)
+        try:
+            int(value['storeID'])
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError('CPM copyTransform storeID must be an integer on ' + object_name)
+    for key in ('px', 'py', 'pz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz', 'cv', 'color', 'additive'):
+        if key in value and not isinstance(value[key], bool):
+            raise ValueError('CPM copyTransform.' + key + ' must be a boolean on ' + object_name)
+    if 'multiply' in value:
+        try:
+            multiplier = float(value['multiply'])
+        except (TypeError, ValueError):
+            raise ValueError('CPM copyTransform.multiply must be numeric on ' + object_name)
+        if not math.isfinite(multiplier):
+            raise ValueError('CPM copyTransform.multiply must be finite on ' + object_name)
+
+
 def _validate_cpm_json_document(path, document):
     """Validate the structural contracts CPM's v1 document loaders expect."""
     def is_finite_number(value):
@@ -664,8 +686,8 @@ def add_child(child_obj, data, depth=0):
         if copy_transform_json:
             try:
                 parsed_copy_transform = json.loads(copy_transform_json)
-                if isinstance(parsed_copy_transform, (dict, list)):
-                    child_data['copyTransform'] = parsed_copy_transform
+                _validate_copy_transform(parsed_copy_transform, child_obj.name)
+                child_data['copyTransform'] = parsed_copy_transform
             except (TypeError, ValueError):
                 raise ValueError('Invalid CPM copyTransform JSON on ' + child_obj.name)
         else:
