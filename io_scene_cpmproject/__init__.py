@@ -1,6 +1,7 @@
 # ExportHelper is a helper class, defines filename and
 # invoke() function which calls the file selector.
 import bpy
+import json
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty
 from bpy.types import Operator, Panel
@@ -167,6 +168,30 @@ class CPMAnimationPanel(Panel):
         row = layout.row(align=True)
         row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
         row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
+        try:
+            texture_sheets = json.loads(context.scene.get("cpm_texture_animation_previews", "[]"))
+        except (TypeError, ValueError):
+            texture_sheets = []
+        if texture_sheets:
+            layout.separator()
+            layout.label(text="Animated texture sheets: {}".format(len(texture_sheets)))
+            layout.operator(CPMToggleTextureAnimationPreview.bl_idname,
+                            text=("Disable Texture Preview" if context.scene.cpm_texture_animation_preview else "Preview Animated Textures"),
+                            icon='IMAGE_DATA')
+
+
+
+class CPMToggleTextureAnimationPreview(Operator):
+    """Enable or disable non-destructive CPM animated texture preview"""
+    bl_idname = "minecraft.toggle_cpm_texture_animation_preview"
+    bl_label = "Toggle Texture Animation Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        enabled = not bool(context.scene.cpm_texture_animation_preview)
+        import_cpmproject.set_cpm_texture_animation_preview(context.scene, enabled)
+        self.report({'INFO'}, "Animated texture preview " + ("enabled" if enabled else "disabled"))
+        return {'FINISHED'}
 
 class ExportCPMProject(Operator, ExportHelper):
     """Export Minecraft .cpmproject file"""
@@ -203,9 +228,12 @@ classes = [
     CPMPreviewAnimation,
     CPMStopAnimationPreview,
     CPMAnimationPanel,
+    CPMToggleTextureAnimationPreview,
 ]
 
 def register():
+    bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
+        name="Preview CPM Animated Textures", default=False)
     bpy.types.Scene.cpm_animation_selected = EnumProperty(
         name="CPM Animation", description="Animation imported from the CPM project",
         items=_cpm_animation_items)
@@ -218,6 +246,8 @@ def register():
 def unregister():
     if hasattr(bpy.types.Scene, "cpm_animation_selected"):
         del bpy.types.Scene.cpm_animation_selected
+    if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
+        del bpy.types.Scene.cpm_texture_animation_preview
     bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
 
