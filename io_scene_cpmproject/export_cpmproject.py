@@ -1,4 +1,6 @@
 import zipfile
+import array
+import hashlib
 import json
 import bpy
 import tempfile
@@ -8,6 +10,10 @@ import copy
 import os
 import base64
 import zlib
+
+def _image_pixel_hash(image):
+    return hashlib.sha256(array.array('f', image.pixels[:]).tobytes()).hexdigest()
+
 
 def _decode_archive_payload(entry, text_block):
     """Decode preserved archive payloads, supporting legacy uncompressed datablocks."""
@@ -621,11 +627,28 @@ def load(context,
                         break
 
             if skin is not None:
-                skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-                skin_temp_path = skin_file.name
-                skin_file.close()
-                skin.save_render(skin_file.name, scene=None)
-                zip_file.write(skin_file.name, 'skin.png')
+                # If the image is untouched, restore the original PNG bytes exactly.
+                # For edits, use Image.save() rather than save_render(): save_render
+                # applies scene color management and changes texture pixel values.
+                original_skin = None
+                baseline_hash = scene.get('cpm_skin_pixel_hash', '')
+                if baseline_hash and _image_pixel_hash(skin) == baseline_hash:
+                    for entry in archive_entries:
+                        if isinstance(entry, dict) and entry.get('path') == 'skin.png':
+                            text_block = bpy.data.texts.get(entry.get('text', ''))
+                            if text_block is not None:
+                                original_skin = _decode_archive_payload(entry, text_block)
+                            break
+                if original_skin is not None:
+                    zip_file.writestr('skin.png', original_skin)
+                else:
+                    skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+                    skin_temp_path = skin_file.name
+                    skin_file.close()
+                    skin.filepath_raw = skin_file.name
+                    skin.file_format = 'PNG'
+                    skin.save()
+                    zip_file.write(skin_file.name, 'skin.png')
 
             try:
                 imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
