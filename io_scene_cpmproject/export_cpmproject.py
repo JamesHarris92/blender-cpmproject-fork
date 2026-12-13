@@ -533,11 +533,29 @@ def _cpm_action_signature(channelbag):
 def _export_cpm_animations(scene, editable_json_files):
     """Write edited Blender Action samples back into their CPM animation JSON documents."""
     action_map = {}
+    channelbag_map = {}
+    changed_actions = set()
+    metadata_actions = {}
     for action in bpy.data.actions:
         archive_path = action.get('cpm_animation_file')
         store_id = action.get('cpm_animation_store_id')
-        if archive_path and store_id is not None:
-            action_map[(str(archive_path), str(store_id))] = action
+        if not archive_path or store_id is None:
+            continue
+        key = (str(archive_path), str(store_id))
+        action_map[key] = action
+        metadata_actions.setdefault(str(archive_path), action)
+        if not len(action.layers) or not len(action.layers[0].strips):
+            continue
+        slot_id = str(action.get('cpm_animation_slot', ''))
+        slot = action.slots.get(slot_id) if slot_id else (action.slots[0] if len(action.slots) else None)
+        if slot is None:
+            continue
+        channelbag = action.layers[0].strips[0].channelbag(slot)
+        if channelbag is None:
+            continue
+        channelbag_map[key] = channelbag
+        if action.get('cpm_animation_curve_signature') != _cpm_action_signature(channelbag):
+            changed_actions.add(key)
 
     fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
     exported = []
@@ -560,8 +578,7 @@ def _export_cpm_animations(scene, editable_json_files):
         if frame_count > 1 and end_frame <= 1.0:
             end_frame = float(frame_count)
         changed = 0
-        metadata_action = next((item for item in action_map.values()
-                                if item.get('cpm_animation_file') == archive_path), None)
+        metadata_action = metadata_actions.get(archive_path)
         if metadata_action is not None:
             for meta_key in ('name', 'additive', 'duration', 'priority', 'loop', 'interpolator', 'layerDefault', 'order', 'isProperty', 'group', 'command', 'layerControlled', 'maxValue', 'interpolateVal', 'mustFinish', 'hidden'):
                 meta_prop = 'cpm_meta_' + meta_key
@@ -579,17 +596,12 @@ def _export_cpm_animations(scene, editable_json_files):
                     store_id = str(int(component['storeID']))
                 except (TypeError, ValueError):
                     continue
-                action = action_map.get((archive_path, store_id))
-                if action is None or not len(action.layers) or not len(action.layers[0].strips):
+                key = (archive_path, store_id)
+                if key not in changed_actions:
                     continue
-                slot_id = str(action.get('cpm_animation_slot', ''))
-                slot = action.slots.get(slot_id) if slot_id else (action.slots[0] if len(action.slots) else None)
-                if slot is None:
-                    continue
-                channelbag = action.layers[0].strips[0].channelbag(slot)
-                if channelbag is None:
-                    continue
-                if action.get('cpm_animation_curve_signature') == _cpm_action_signature(channelbag):
+                action = action_map.get(key)
+                channelbag = channelbag_map.get(key)
+                if action is None or channelbag is None:
                     continue
                 base_location = list(action.get('cpm_animation_base_location', (0.0, 0.0, 0.0)))
                 base_rotation = list(action.get('cpm_animation_base_rotation', (0.0, 0.0, 0.0)))
