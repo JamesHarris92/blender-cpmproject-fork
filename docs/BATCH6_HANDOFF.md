@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `8d983190fd507cd3c8eb8c36b4c90bb7cfb679ce`
-Latest CI run: [278 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49098086114)
-Exact CI artifact: `cpmproject-addon-8d983190fd507cd3c8eb8c36b4c90bb7cfb679ce` (artifact ID `16669338313`)
+Latest implementation commit: `6ffc158f3197e59a2bc1cf919fca123ecf895ad6`
+Latest CI run: [282 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49098274197)
+Exact CI artifact: `cpmproject-addon-6ffc158f3197e59a2bc1cf919fca123ecf895ad6` (artifact ID `16668829377`)
 
 ## Batch 6 direction and order
 
@@ -32,8 +32,8 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 - CPM config validation now rejects unsupported project versions, invalid skin dimensions, malformed child-list structures, excessive hierarchy depth, and excessive element counts before scene mutation.
 - Import operator reports failures in Blender instead of propagating an uncaught exception.
 - Export writes to a temporary file in the destination directory, re-opens and validates the completed archive/config, then uses atomic `os.replace`. A failed validation leaves the prior destination untouched.
-- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
-- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
+- All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.\n- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
+- Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
 - Invalid-size `desc_icon.png` files are not exposed as editable images; the original archive payload is retained. Editable icons must be exactly 256x256.
 - Imported mesh baselines detect unsupported Edit Mode vertex changes. Export now fails clearly rather than silently losing those changes.
 - Root object scaling is rejected because CPM root records have no root-scale field; users must scale child elements instead.
