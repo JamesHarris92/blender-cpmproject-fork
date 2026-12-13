@@ -1000,7 +1000,9 @@ def load(context,
                 if root_object is None:
                     continue
 
-                element['show'] = not root_object.hide_get()
+                root_visible = not root_object.hide_get()
+                if 'show' in element or not root_visible:
+                    element['show'] = root_visible
                 base_rotation = root_object.get('cpm_root_base_rotation')
                 if base_rotation is not None and len(base_rotation) == 3:
                     delta = [math.degrees(root_object.rotation_euler[i] - float(base_rotation[i])) for i in range(3)]
