@@ -783,7 +783,14 @@ def load(context,
 def _cpm_action_signature(channelbag):
     payload = []
     for curve in sorted(channelbag.fcurves, key=lambda item: (item.data_path, item.array_index)):
-        points = [[float(point.co.x), float(point.co.y), str(point.interpolation)] for point in curve.keyframe_points]
+        points = []
+        for point in curve.keyframe_points:
+            points.append([
+                float(point.co.x), float(point.co.y), str(point.interpolation),
+                float(point.handle_left.x), float(point.handle_left.y),
+                float(point.handle_right.x), float(point.handle_right.y),
+                str(point.handle_left_type), str(point.handle_right_type)
+            ])
         payload.append([curve.data_path, curve.array_index, points])
     return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
 
