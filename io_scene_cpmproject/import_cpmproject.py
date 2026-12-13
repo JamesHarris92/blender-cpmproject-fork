@@ -582,6 +582,67 @@ def _validate_copy_transform_references(scene, import_id):
     )
 
 
+def _apply_copy_color_material_preview(target):
+    """Drive a per-element material tint from the copied CPM RGB value."""
+    if target.type != 'MESH' or not target.data.materials:
+        return False
+    material = target.data.materials[0]
+    if not material.name.startswith('CPM_Element_') or not material.use_nodes or material.node_tree is None:
+        return False
+    tree = material.node_tree
+    shader = next((node for node in tree.nodes if node.type == 'BSDF_PRINCIPLED'), None)
+    if shader is None:
+        return False
+    texture_enabled = bool(target.get('cpm_texture', True)) and int(target.get('cpm_texture_size', 1) or 0) != 0
+    recolor = bool(target.get('cpm_recolor', False))
+    color_socket = None
+    if not texture_enabled:
+        color_socket = shader.inputs.get('Base Color')
+        if color_socket is None or color_socket.is_linked:
+            return False
+        data_path = 'nodes["' + shader.name + '"].inputs["Base Color"].default_value'
+    elif recolor:
+        multiply = tree.nodes.get('CPM_Recolor_Multiply')
+        if multiply is None:
+            return False
+        color_socket = multiply.inputs[2]
+        data_path = 'nodes["' + multiply.name + '"].inputs[2].default_value'
+    else:
+        return False
+
+    expressions = (
+        'fmod(floor(color_value / 65536.0), 256.0) / 255.0',
+        'fmod(floor(color_value / 256.0), 256.0) / 255.0',
+        'fmod(color_value, 256.0) / 255.0',
+    )
+    for channel, expression in enumerate(expressions):
+        curve = tree.driver_add(data_path, channel)
+        driver = curve.driver
+        driver.type = 'SCRIPTED'
+        variable = driver.variables.new()
+        variable.name = 'color_value'
+        variable.type = 'SINGLE_PROP'
+        variable.targets[0].id = target
+        variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
+        driver.expression = expression
+
+    if bool(target.get('cpm_glow', False)) and not texture_enabled:
+        emission = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
+        if emission is not None and not emission.is_linked:
+            emission_path = 'nodes["' + shader.name + '"].inputs["' + emission.name + '"].default_value'
+            for channel, expression in enumerate(expressions):
+                curve = tree.driver_add(emission_path, channel)
+                driver = curve.driver
+                driver.type = 'SCRIPTED'
+                variable = driver.variables.new()
+                variable.name = 'color_value'
+                variable.type = 'SINGLE_PROP'
+                variable.targets[0].id = target
+                variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
+                driver.expression = expression
+    return True
+
+
 def _apply_copy_transform_preview(scene, import_id):
     """Preview CPM transform-copy channels with Blender drivers; leave source JSON untouched."""
     objects_by_store_id = {}
@@ -664,10 +725,31 @@ def _apply_copy_transform_preview(scene, import_id):
                     unsupported.append({'object': target.name, 'channel': data_path, 'axis': axis, 'reason': str(exc)})
         if driver_axes:
             target['cpm_copy_transform_driver_axes'] = json.dumps(driver_axes, separators=(',', ':'))
-        if effect.get('cv', False) or effect.get('color', False):
+        if effect.get('color', False):
+            if 'cpm_anim_color_rgb' in source:
+                target['cpm_copy_transform_base_color_rgb'] = int(target.get('cpm_anim_color_rgb', 0))
+                try:
+                    curve = target.driver_add('["cpm_anim_color_rgb"]')
+                    driver = curve.driver
+                    driver.type = 'SCRIPTED'
+                    variable = driver.variables.new()
+                    variable.name = 'source_color'
+                    variable.type = 'SINGLE_PROP'
+                    variable.targets[0].id = source
+                    variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
+                    driver.expression = 'source_color'
+                    if _apply_copy_color_material_preview(target):
+                        applied.append({'object': target.name, 'source': source.name, 'channel': 'color', 'axis': 0})
+                    else:
+                        unsupported.append({'object': target.name, 'reason': 'copyColor property follows its source, but this material mode has no supported tint preview'})
+                except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                    unsupported.append({'object': target.name, 'channel': 'color', 'reason': str(exc)})
+            else:
+                unsupported.append({'object': target.name, 'reason': 'copyColor source has no editable CPM RGB property'})
+        if effect.get('cv', False):
             unsupported.append({
                 'object': target.name,
-                'reason': 'visibility and color copy are preserved as metadata but not previewed'
+                'reason': 'visibility copy is preserved as metadata but not previewed'
             })
     try:
         bpy.context.view_layer.update()
@@ -1282,6 +1364,11 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             for i in range(3)
         )
         cube['cpm_color'] = str(child.get('color', '0'))
+        color_text = str(child.get('color', '0')).strip().lstrip('#') or '0'
+        try:
+            cube['cpm_anim_color_rgb'] = int(color_text, 16) & 0xFFFFFF
+        except ValueError:
+            cube['cpm_anim_color_rgb'] = 0
         cube['cpm_glow'] = bool(child.get('glow', False))
         cube['cpm_recolor'] = bool(child.get('recolor', False))
         cube['cpm_hidden'] = bool(child.get('hidden', False))
