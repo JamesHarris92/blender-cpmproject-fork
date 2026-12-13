@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `bc566639da74c9a3626f5e921287443d8d446454`
-Latest CI run: [305 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099258772)
-Exact CI artifact: `cpmproject-addon-bc566639da74c9a3626f5e921287443d8d446454` (artifact ID `16670012162`)
+Latest implementation commit: `bf6a37c2285130ec49b10d1107194205652c86db`
+Latest CI run: [311 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099560838)
+Exact CI artifact: `cpmproject-addon-bf6a37c2285130ec49b10d1107194205652c86db` (artifact ID `16670262046`)
 
 ## Batch 6 direction and order
 
@@ -68,9 +68,9 @@ Synthetic fixtures passed:
 - Invalid 128x128 icon preservation and exact 256x256 icon round-trip.
 
 Real Death Claw project, exact artifact:
-- Import: 3.441 s.
-- Export: 0.990 s.
-- Peak process RSS: 357,516 KB.
+- Import: 3.215 s.
+- Export: 0.867 s.
+- Peak process RSS: 359,700 KB.
 - Scene: 170 objects, 223 Actions, 150 Text datablocks, 3 images, 3 materials.
 - All non-directory archive payload names retained.
 - `config.json` semantically identical.
