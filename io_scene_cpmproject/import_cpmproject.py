@@ -434,9 +434,9 @@ def load(context,
 
             material = bpy.data.materials.new(name="skin")
             try:
-                material.surface_render_method = 'DITHERED'
+                material.surface_render_method = 'BLENDED'
             except (AttributeError, TypeError):
-                material.blend_method = 'CLIP'
+                material.blend_method = 'BLEND'
             material.use_nodes = True
             tree = material.node_tree
             nodes = tree.nodes
@@ -484,9 +484,9 @@ def load(context,
                 tex_material = bpy.data.materials.new(name='CPM_' + sheet_name)
                 tex_material.use_nodes = True
                 try:
-                    tex_material.surface_render_method = 'DITHERED'
+                    tex_material.surface_render_method = 'BLENDED'
                 except (AttributeError, TypeError):
-                    tex_material.blend_method = 'CLIP'
+                    tex_material.blend_method = 'BLEND'
                 nodes = tex_material.node_tree.nodes
                 nodes.clear()
                 image_node = nodes.new(type='ShaderNodeTexImage')
