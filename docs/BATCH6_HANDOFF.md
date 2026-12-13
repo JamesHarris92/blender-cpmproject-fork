@@ -104,3 +104,12 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - `copyTransform` position/rotation/scale channels are previewed with Blender drivers. Visibility and color copy is now wired to per-element material drivers for supported untextured/recolor material modes; dedicated fixture coverage and broader material-mode parity are still pending. Visibility copy remains metadata-only.
 - Templates, tags, and description documents are currently retained as editable JSON Text datablocks; their schemas are validated, but templates are not loaded from external links or applied to generate geometry, and tags/description fields are not yet mapped to native Blender data.
 - No Android validation claim is made for these Batch 6 changes.
+
+
+## 2026-12-13 continuation — copyColor animation regression
+
+- Found a dependency-chain issue in the copyColor material preview: material drivers read the target's driven custom property, which did not reliably propagate subsequent source animation updates.
+- Fixed the material drivers to read the source element's `cpm_anim_color_rgb` property directly. The target's own CPM color property remains driven for authoring/export state.
+- Blender 5.3.0 headless fixture: animated source color changes across frames and updates target material RGB correctly; flat-color and recolor tint fixtures also pass.
+- Re-ran the supplied Death Claw project after the fix: import 3.506 s, export 0.901 s; 173 Blender objects, 223 Actions, 150 Text datablocks. All 76 archive entries retained, no missing/added entries, and `config.json` semantically identical.
+- Fix commit: `8950767f88e4fd091cbbc9eb7619a40e04940eb7`. Dedicated broader material-mode coverage and remaining Batch 6 implementation/regression work are still pending. Do not mark Batch 6 complete.
