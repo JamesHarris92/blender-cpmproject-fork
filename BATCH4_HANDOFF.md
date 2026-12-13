@@ -53,3 +53,8 @@
 - Scope limitation: these are targeted Blender material/PNG API tests, not yet a full latest-branch add-on project import/export fixture or CPM/Minecraft runtime comparison. The alpha/transparency item remains partially verified until those integration checks are run.
 
 - Code change: commit `a467ab674c846d12d0d9271706f26491947eeb2a` updates both skin and auxiliary-sheet material setup paths. GitHub validation workflow completed successfully (run 195).
+
+
+## Integration-test packaging
+- Updated `.github/workflows/validate.yml` to attach a ZIP containing the exact branch add-on source to each CI run. This enables local Blender 5.3 integration testing against the same source revision, rather than relying on an older uploaded repository snapshot.
+- The workflow edit itself does not trigger GitHub Actions when committed through the repository connector; a subsequent normal source/docs commit is used to trigger the workflow and produce the artifact.
