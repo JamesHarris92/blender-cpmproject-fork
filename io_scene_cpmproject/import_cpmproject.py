@@ -253,6 +253,30 @@ def make_element_material(base_material, child, object_name):
     return material
 
 
+def refresh_cpm_material_preview(obj):
+    """Refresh one imported CPM mesh's material from its editable custom properties."""
+    if obj is None or obj.type != 'MESH':
+        return False
+    base_name = obj.get('cpm_base_material', '')
+    base_material = bpy.data.materials.get(base_name) if base_name else None
+    if base_material is None:
+        return False
+    child = {
+        'recolor': bool(obj.get('cpm_recolor', False)),
+        'glow': bool(obj.get('cpm_glow', False)),
+        'color': str(obj.get('cpm_color', 'ffffff')),
+    }
+    old_material = obj.data.materials[0] if obj.data.materials else None
+    new_material = make_element_material(base_material, child, obj.name)
+    if obj.data.materials:
+        obj.data.materials[0] = new_material
+    elif new_material is not None:
+        obj.data.materials.append(new_material)
+    if old_material is not None and old_material != new_material and old_material.name.startswith('CPM_Element_') and old_material.users == 0:
+        bpy.data.materials.remove(old_material)
+    return True
+
+
 def process_uv(cube, uv, size, skinSize, mirror):
     mesh = cube.data
     uv_layer = mesh.uv_layers.active.data
@@ -631,6 +655,8 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
                 separators=(',', ':')
             )
 
+        if material is not None:
+            cube['cpm_base_material'] = material.name
         element_material = make_element_material(material, child, cube.name)
         if element_material is not None:
             cube.data.materials.append(element_material)
