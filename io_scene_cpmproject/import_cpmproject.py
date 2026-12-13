@@ -3,6 +3,7 @@ import array
 import zipfile
 import json
 import bpy
+from bpy.app.handlers import persistent
 import math
 from mathutils import Euler, Vector
 import tempfile
@@ -338,6 +339,144 @@ def process_uv(cube, uv, size, skinSize, mirror):
         uv_layer[k + (2 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + 0 + y) / skinSize[1]
         uv_layer[k + (3 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + h + y) / skinSize[1]
 
+
+def setup_cpm_texture_animation_previews(scene, texture_materials, texture_images):
+    """Create non-exported preview copies for CPM animated texture regions."""
+    try:
+        settings = json.loads(scene.get('cpm_texture_settings', '{}'))
+    except (TypeError, ValueError):
+        settings = {}
+    sheets = []
+    for sheet_name, sheet_settings in settings.items():
+        if not isinstance(sheet_settings, dict):
+            continue
+        animations = sheet_settings.get('anim', [])
+        if not isinstance(animations, list) or not animations:
+            continue
+        base_name = scene.get('cpmproject_skin_image', '') if sheet_name == 'skin' else texture_images.get(sheet_name, '')
+        base = bpy.data.images.get(base_name) if base_name else None
+        if base is None:
+            continue
+        valid = []
+        for anim in animations:
+            if not isinstance(anim, dict):
+                continue
+            try:
+                frame_time = int(anim.get('frameTime', 0))
+                frame_count = int(anim.get('frameCount', 0))
+                start = anim.get('start', {})
+                size = anim.get('size', {})
+                source = anim.get('from', {})
+                sx, sy = int(size.get('x', 0)), int(size.get('y', 0))
+                dx, dy = int(start.get('x', 0)), int(start.get('y', 0))
+                ax, ay = int(source.get('x', 0)), int(source.get('y', 0))
+                horizontal = bool(anim.get('anX', False))
+                if frame_time <= 0 or frame_count <= 0 or sx <= 0 or sy <= 0:
+                    continue
+                if dx < 0 or dy < 0 or dx + sx > base.size[0] or dy + sy > base.size[1]:
+                    continue
+                if ax < 0 or ay < 0 or ax + (sx * frame_count if horizontal else sx) > base.size[0] or ay + (sy if horizontal else sy * frame_count) > base.size[1]:
+                    continue
+                valid.append({
+                    'frameTime': frame_time, 'frameCount': frame_count,
+                    'start': [dx, dy], 'size': [sx, sy], 'from': [ax, ay],
+                    'anX': horizontal, 'interpolate': bool(anim.get('interpolate', False))
+                })
+            except (TypeError, ValueError, AttributeError):
+                continue
+        if not valid:
+            continue
+        preview_name = 'CPM_ANIM_PREVIEW_' + sheet_name
+        preview = bpy.data.images.get(preview_name)
+        if preview is None:
+            preview = base.copy()
+            preview.name = preview_name
+            preview.pack()
+        sheets.append({'sheet': sheet_name, 'base': base.name, 'preview': preview.name, 'animations': valid})
+
+    scene['cpm_texture_animation_previews'] = json.dumps(sheets, separators=(',', ':'))
+    for handler in list(bpy.app.handlers.frame_change_post):
+        if getattr(handler, '__name__', '') == 'apply_cpm_texture_animation_frame':
+            bpy.app.handlers.frame_change_post.remove(handler)
+    bpy.app.handlers.frame_change_post.append(apply_cpm_texture_animation_frame)
+    apply_cpm_texture_animation_frame(scene)
+
+
+def set_cpm_texture_animation_preview(scene, enabled):
+    try:
+        sheets = json.loads(scene.get('cpm_texture_animation_previews', '[]'))
+    except (TypeError, ValueError):
+        sheets = []
+    for entry in sheets:
+        base = bpy.data.images.get(entry.get('base', ''))
+        preview = bpy.data.images.get(entry.get('preview', ''))
+        chosen = preview if enabled else base
+        if chosen is None or base is None:
+            continue
+        for material in bpy.data.materials:
+            if material.name != 'skin' and material.name != 'CPM_' + entry.get('sheet', ''):
+                continue
+            if not material.use_nodes or not material.node_tree:
+                continue
+            for node in material.node_tree.nodes:
+                if node.type == 'TEX_IMAGE' and node.image in (base, preview):
+                    node.image = chosen
+    scene.cpm_texture_animation_preview = bool(enabled)
+    if enabled:
+        apply_cpm_texture_animation_frame(scene)
+
+
+@persistent
+def apply_cpm_texture_animation_frame(scene):
+    if not bool(getattr(scene, 'cpm_texture_animation_preview', False)):
+        return
+    try:
+        sheets = json.loads(scene.get('cpm_texture_animation_previews', '[]'))
+    except (TypeError, ValueError):
+        return
+    fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
+    elapsed_ms = max(0.0, (float(scene.frame_current) - float(scene.frame_start)) * 1000.0 / max(fps, 1e-8))
+    for entry in sheets:
+        base = bpy.data.images.get(entry.get('base', ''))
+        preview = bpy.data.images.get(entry.get('preview', ''))
+        if base is None or preview is None:
+            continue
+        width, height = int(base.size[0]), int(base.size[1])
+        source_pixels = array.array('f', [0.0]) * (width * height * 4)
+        base.pixels.foreach_get(source_pixels)
+        dest_pixels = array.array('f', source_pixels)
+        for anim in entry.get('animations', []):
+            frame_time = anim['frameTime']
+            frame_count = anim['frameCount']
+            phase = elapsed_ms / frame_time
+            frame = int(phase) % frame_count
+            blend = (phase - int(phase)) if anim['interpolate'] else 0.0
+            next_frame = (frame + 1) % frame_count if anim['interpolate'] else frame
+            dx, dy = anim['start']
+            sx, sy = anim['size']
+            ax, ay = anim['from']
+            for row in range(sy):
+                dest_row = height - 1 - (dy + row)
+                first_y = height - 1 - (ay + row + (frame * sy if not anim['anX'] else 0))
+                next_y = height - 1 - (ay + row + (next_frame * sy if not anim['anX'] else 0))
+                for col in range(sx):
+                    dest_x = dx + col
+                    first_x = ax + col + (frame * sx if anim['anX'] else 0)
+                    next_x = ax + col + (next_frame * sx if anim['anX'] else 0)
+                    dst = (dest_row * width + dest_x) * 4
+                    src1 = (first_y * width + first_x) * 4
+                    src2 = (next_y * width + next_x) * 4
+                    if blend:
+                        for channel in range(3):
+                            dest_pixels[dst + channel] = source_pixels[src1 + channel] * (1.0 - blend) + source_pixels[src2 + channel] * blend
+                        dest_pixels[dst + 3] = source_pixels[src1 + 3]
+                    else:
+                        dest_pixels[dst:dst + 4] = source_pixels[src1:src1 + 4]
+        preview.pixels.foreach_set(dest_pixels)
+        preview.update()
+
+
+
 def load(context,
          filepath,
          import_uvs = True,               # import face uvs
@@ -518,6 +657,7 @@ def load(context,
             return {"CANCELLED"}
 
         context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
+        setup_cpm_texture_animation_previews(context.scene, texture_materials, texture_images)
         objects = []
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
