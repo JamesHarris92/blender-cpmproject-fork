@@ -175,6 +175,76 @@ class CPMStopAnimationPreview(Operator):
         return {'FINISHED'}
 
 
+class CPMDuplicateElement(Operator):
+    """Duplicate one CPM cube while assigning a fresh CPM storeID."""
+    bl_idname = "minecraft.duplicate_cpm_element"
+    bl_label = "Duplicate CPM Element"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get('cpm_import_id') and
+                    'cpm_source_json' in obj and 'cpm_root_index' not in obj and
+                    obj.type == 'MESH')
+
+    def execute(self, context):
+        source = context.active_object
+        try:
+            source_data = json.loads(source.get('cpm_source_json', '{}'))
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "The selected CPM element has invalid source data")
+            return {'CANCELLED'}
+        if not isinstance(source_data, dict):
+            self.report({'ERROR'}, "The selected CPM element has invalid source data")
+            return {'CANCELLED'}
+
+        used_ids = set()
+        for obj in context.scene.objects:
+            if 'cpm_store_id' in obj:
+                try:
+                    used_ids.add(int(obj['cpm_store_id']))
+                except (TypeError, ValueError):
+                    pass
+            if 'cpm_root_store_id' in obj:
+                try:
+                    used_ids.add(int(obj['cpm_root_store_id']))
+                except (TypeError, ValueError):
+                    pass
+        new_id = max(used_ids, default=0) + 1
+
+        duplicate = source.copy()
+        if source.data is not None:
+            duplicate.data = source.data.copy()
+        duplicate.name = source.name + "_copy"
+        if duplicate.data is not None:
+            duplicate.data.name = duplicate.name + "_Mesh"
+        for collection in source.users_collection:
+            collection.objects.link(duplicate)
+        duplicate.parent = source.parent
+        duplicate.matrix_world = source.matrix_world.copy()
+
+        siblings = [obj for obj in (source.parent.children if source.parent else context.scene.objects)
+                    if obj is not source and obj is not duplicate]
+        next_index = max((int(obj.get('cpm_index', -1)) for obj in siblings), default=-1) + 1
+        duplicate['cpm_index'] = next_index
+        duplicate['cpm_store_id'] = str(new_id)
+        duplicate_name = str(source.get('cpm_name', source.name)) + " Copy"
+        duplicate['cpm_name'] = duplicate_name
+        source_data['storeID'] = new_id
+        source_data['name'] = duplicate_name
+        duplicate['cpm_source_json'] = json.dumps(source_data, separators=(',', ':'))
+        if duplicate.type == 'MESH':
+            duplicate['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(duplicate.data)
+
+        for obj in context.selected_objects:
+            obj.select_set(False)
+        duplicate.select_set(True)
+        context.view_layer.objects.active = duplicate
+        self.report({'INFO'}, "Duplicated CPM element with storeID {}".format(new_id))
+        return {'FINISHED'}
+
+
 def _draw_cpm_idprop(layout, obj, key, label):
     if key not in obj:
         return
@@ -227,6 +297,8 @@ class CPMElementPropertiesPanel(Panel):
                 _draw_cpm_idprop(box, obj, key, label)
             box.label(text="Viewport visibility is controlled by the eye icon in the Outliner.")
             return
+
+        layout.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE')
 
         box = layout.box()
         box.label(text="Identity")
@@ -350,6 +422,7 @@ classes = [
     CPMProjectPanel,
     CPMPreviewAnimation,
     CPMStopAnimationPreview,
+    CPMDuplicateElement,
     CPMElementPropertiesPanel,
     CPMAnimationPanel,
     CPMToggleTextureAnimationPreview,
