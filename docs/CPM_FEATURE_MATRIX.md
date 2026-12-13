@@ -147,3 +147,14 @@ For each feature group:
 - [x] Final CI artifact is directly installable in Blender (folder structure preserved; generated Python cache files excluded); workflow run 249 passed on `34d9e55`.
 - [x] Full minimal-project operator path: installed add-on import → animation/metadata/encoding edits → export → unknown binary payload byte-exact preservation → re-import and verify edited animation values.
 - [ ] Real Death Claw regression/profile against the latest artifact; Android usability validation.
+
+
+## Batch 5 final acceptance — Blender 5.3.0
+- [x] Latest exact artifact installs and enables in Blender 5.3.0; CI run 254 passed on commit `4382d29`.
+- [x] Real Death Claw untouched round-trip: 173 objects, 223 Actions; 76 payloads retained, 75 byte-identical, config semantically identical, skin PNG hash unchanged; zero animation ID/record validation errors.
+- [x] Real Death Claw edited Action + priority exported and re-imported. Only intended JSON paths changed after per-curve baseline preservation.
+- [x] Per-F-curve baseline signatures prevent unrelated channels in a modified Action from being rewritten.
+- [x] Synthetic edits to transforms, visibility, color, metadata, and animation encoding; duplicate/unresolved/malformed ID diagnostics; zero-duration frames; interpolation; vertical texture preview; handler lifecycle.
+- [x] Stress fixture: 223 Actions / 12,856 records; unchanged export 0.674 s; all Actions edited export 1.804 s.
+- [ ] Android device usability/performance validation.
+**Batch 5 is accepted for the Blender 5.3.0 target.** Android validation remains pending.
