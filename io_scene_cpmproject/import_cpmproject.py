@@ -204,54 +204,76 @@ def process_faceuv(cube, faceUV, skin_size):
         uv_layer[k + (3 + rot) % 4].uv[0:2] = uv_data['sx'] / skin_size[0], 1 - uv_data['ey'] / skin_size[1]
 
 def make_element_material(base_material, child, object_name):
-    """Create a per-element preview material for CPM recolor/glow flags."""
-    if base_material is None or not (child.get('recolor', False) or child.get('glow', False)):
+    """Create a per-element preview material matching CPM texture/color/glow modes."""
+    if base_material is None:
+        return None
+
+    texture_enabled = bool(child.get('texture', True)) and int(child.get('textureSize', 1) or 0) != 0
+    recolor = bool(child.get('recolor', False))
+    glow = bool(child.get('glow', False))
+    if texture_enabled and not recolor and not glow:
         return base_material
+
     material = base_material.copy()
     material.name = 'CPM_Element_' + str(object_name)
     if not material.use_nodes or material.node_tree is None:
         return material
+
     tree = material.node_tree
     nodes = tree.nodes
-    image_node = next((node for node in nodes if node.type == 'TEX_IMAGE' and node.image is not None), None)
     shader = next((node for node in nodes if node.type == 'BSDF_PRINCIPLED'), None)
-    if image_node is None or shader is None:
+    if shader is None:
         return material
 
-    preview_color = image_node.outputs['Color']
-    if child.get('recolor', False):
-        color_text = str(child.get('color', 'ffffff')).strip().lstrip('#')
-        try:
-            rgb = int(color_text or 'ffffff', 16) & 0xFFFFFF
-        except ValueError:
-            rgb = 0xFFFFFF
-        color = (((rgb >> 16) & 255) / 255.0,
-                 ((rgb >> 8) & 255) / 255.0,
-                 (rgb & 255) / 255.0, 1.0)
-        base_input = shader.inputs.get('Base Color')
+    image_node = next((node for node in nodes if node.type == 'TEX_IMAGE' and node.image is not None), None)
+    base_input = shader.inputs.get('Base Color')
+    alpha_input = shader.inputs.get('Alpha')
+    preview_color = image_node.outputs['Color'] if texture_enabled and image_node is not None else None
+
+    color_text = str(child.get('color', 'ffffff')).strip().lstrip('#')
+    try:
+        rgb = int(color_text or 'ffffff', 16) & 0xFFFFFF
+    except ValueError:
+        rgb = 0xFFFFFF
+    flat_color = (((rgb >> 16) & 255) / 255.0,
+                  ((rgb >> 8) & 255) / 255.0,
+                  (rgb & 255) / 255.0, 1.0)
+
+    if not texture_enabled:
+        # CPM's color mode renders the element using its RGB value, not the skin sheet.
         if base_input is not None:
             for link in list(base_input.links):
                 tree.links.remove(link)
-            multiply = nodes.new(type='ShaderNodeMixRGB')
-            multiply.name = 'CPM_Recolor_Multiply'
-            multiply.blend_type = 'MULTIPLY'
-            multiply.inputs[0].default_value = 1.0
-            multiply.inputs[2].default_value = color
-            tree.links.new(image_node.outputs['Color'], multiply.inputs[1])
-            tree.links.new(multiply.outputs['Color'], base_input)
-            preview_color = multiply.outputs['Color']
+            base_input.default_value = flat_color
+        if alpha_input is not None:
+            for link in list(alpha_input.links):
+                tree.links.remove(link)
+            alpha_input.default_value = 1.0
+    elif recolor and preview_color is not None and base_input is not None:
+        for link in list(base_input.links):
+            tree.links.remove(link)
+        multiply = nodes.new(type='ShaderNodeMixRGB')
+        multiply.name = 'CPM_Recolor_Multiply'
+        multiply.blend_type = 'MULTIPLY'
+        multiply.inputs[0].default_value = 1.0
+        multiply.inputs[2].default_value = flat_color
+        tree.links.new(preview_color, multiply.inputs[1])
+        tree.links.new(multiply.outputs['Color'], base_input)
+        preview_color = multiply.outputs['Color']
 
-    if child.get('glow', False):
+    if glow:
         emission_input = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
         if emission_input is not None:
             for link in list(emission_input.links):
                 tree.links.remove(link)
-            tree.links.new(preview_color, emission_input)
+            if preview_color is not None:
+                tree.links.new(preview_color, emission_input)
+            else:
+                emission_input.default_value = flat_color
         emission_strength = shader.inputs.get('Emission Strength')
         if emission_strength is not None:
             emission_strength.default_value = 1.0
     return material
-
 
 def refresh_cpm_material_preview(obj):
     """Refresh one imported CPM mesh's material from its editable custom properties."""
@@ -262,6 +284,8 @@ def refresh_cpm_material_preview(obj):
     if base_material is None:
         return False
     child = {
+        'texture': bool(obj.get('cpm_texture', True)),
+        'textureSize': int(obj.get('cpm_texture_size', 1)),
         'recolor': bool(obj.get('cpm_recolor', False)),
         'glow': bool(obj.get('cpm_glow', False)),
         'color': str(obj.get('cpm_color', 'ffffff')),
