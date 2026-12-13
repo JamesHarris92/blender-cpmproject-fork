@@ -113,3 +113,11 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Blender 5.3.0 headless fixture: animated source color changes across frames and updates target material RGB correctly; flat-color and recolor tint fixtures also pass.
 - Re-ran the supplied Death Claw project after the fix: import 3.506 s, export 0.901 s; 173 Blender objects, 223 Actions, 150 Text datablocks. All 76 archive entries retained, no missing/added entries, and `config.json` semantically identical.
 - Fix commit: `8950767f88e4fd091cbbc9eb7619a40e04940eb7`. CI run 319 passed; artifact ID `16673662332`, ZIP SHA-256 `91d905cce58443cc60345f89ee8335cb8fe0be13fac2eea039dbb8d85b7037ce`. Dedicated broader material-mode coverage and remaining Batch 6 implementation/regression work are still pending. Do not mark Batch 6 complete.
+
+
+## 2026-12-13 continuation — legacy copyTransform color key
+
+- CPM runtime source at the feature-matrix reference commit reads the color-copy flag from `r`, while the editor serializer writes `color`. The add-on now accepts both spellings for preview and validates either as a boolean, without rewriting the source JSON.
+- Blender 5.3.0 headless fixture using legacy `r: true`: source RGB propagated to the target flat-color material; preview summary recorded the color channel.
+- CI run 323 passed on commit `8a503ee583cf13d6cbd16d786bb483aef4a74631`; artifact ID `16674472270` (`cpmproject-addon-copytransform-legacy-color`).
+- This addresses the legacy color-flag spelling only. `copyTransform` visibility preview and broader color/material modes remain unfinished; Batch 6 remains in progress.
