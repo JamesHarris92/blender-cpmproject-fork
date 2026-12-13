@@ -571,6 +571,12 @@ def _validate_cpm_config(data):
                 raise ValueError('CPM project contains too many elements (maximum 100000)')
             if not isinstance(node, dict):
                 raise ValueError('CPM elements and children must be JSON objects')
+            if depth == 0:
+                root_id = str(node.get('id', '')).lower()
+                if node.get('customPart', False) and root_id not in cpm_root_model:
+                    raise ValueError('Unsupported CPM custom root type: ' + root_id)
+                if node.get('dup', False) and not node.get('customPart', False) and root_id not in alex_model:
+                    raise ValueError('Unsupported duplicated CPM root type: ' + root_id)
             children = node.get('children', [])
             if not isinstance(children, list):
                 raise ValueError('CPM element children must be a list')
@@ -763,6 +769,16 @@ def load(context,
         # accidentally pick stale roots from an earlier imported project.
         import_id = uuid.uuid4().hex
         context.scene['cpm_import_id'] = import_id
+        unsupported_roots = [
+            str(element.get('id', ''))
+            for element in data['elements']
+            if str(element.get('id', '')).lower() not in alex_model
+            and str(element.get('id', '')).lower() not in cpm_root_model
+        ]
+        context.scene['cpm_import_warnings'] = json.dumps(
+            ['Unknown CPM root ID preserved as a non-runtime placeholder: ' + root_id for root_id in unsupported_roots],
+            separators=(',', ':')
+        )
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
         # CPM's default/classic player arms are 4 units wide; slim arms are 3.
@@ -839,6 +855,7 @@ def load(context,
                 cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
             cube['cpm_root_is_group'] = bool(is_group_empty)
+            cube['cpm_unsupported_root'] = bool(is_group_empty)
             cube['cpm_import_id'] = import_id
             if cube.type == 'MESH':
                 cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
