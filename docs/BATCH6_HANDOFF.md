@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `6ffc158f3197e59a2bc1cf919fca123ecf895ad6`
-Latest CI run: [282 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49098274197)
-Exact CI artifact: `cpmproject-addon-6ffc158f3197e59a2bc1cf919fca123ecf895ad6` (artifact ID `16668829377`)
+Latest implementation commit: `f86b0b8d7b1fd6cac00063fd07691c2275426e58`
+Latest CI run: [289 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49098753692)
+Exact CI artifact: `cpmproject-addon-f86b0b8d7b1fd6cac00063fd07691c2275426e58` (artifact ID `16670295203`)
 
 ## Batch 6 direction and order
 
@@ -29,13 +29,13 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 - Emptying the editable `modelId` now removes the original value on export.
 - Export debug printing removed.
 - ZIP input validation rejects duplicate file paths, path traversal/absolute paths, encrypted entries, symlinks, excessive entry counts, and malformed archive structure before scene mutation.
-- CPM config validation now rejects unsupported project versions, invalid skin dimensions, malformed child-list structures, excessive hierarchy depth, and excessive element counts before scene mutation.
+- CPM config validation now rejects unsupported project versions, invalid skin dimensions, malformed child-list structures, excessive hierarchy depth/counts, unknown `customPart` root types, and unsupported duplicated-root types before scene mutation.
 - Import operator reports failures in Blender instead of propagating an uncaught exception.
 - Export writes to a temporary file in the destination directory, re-opens and validates the completed archive/config, then uses atomic `os.replace`. A failed validation leaves the prior destination untouched.
 - All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.\n- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
-- Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
+- Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings. Edited entity/scalingEx values are range-checked, first-person vectors are finite-checked, and empty/invalid JSON is handled explicitly.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
 - Invalid-size `desc_icon.png` files are not exposed as editable images; the original archive payload is retained. Editable icons must be exactly 256x256.
-- Imported mesh baselines detect unsupported Edit Mode vertex changes. Export now fails clearly rather than silently losing those changes.
+- Imported mesh baselines detect unsupported Edit Mode vertex changes. Export now fails clearly rather than silently losing those changes. Scaling a nested parent is also guarded to avoid hierarchy divergence.
 - Root object scaling is rejected because CPM root records have no root-scale field; users must scale child elements instead.
 
 ## Validation performed on exact CI artifact
