@@ -328,6 +328,7 @@ def vec3_sub(a, b):
 def extract_face_uv(child_obj, skin_size):
     """Convert edited Blender cube UVs into CPM per-face UV rectangles."""
     order = ('west', 'south', 'east', 'north', 'down', 'up')
+    face_rotations = (0, 0, 0, 0, 1, 3)
     uv_layer = child_obj.data.uv_layers.active
     if uv_layer is None or len(child_obj.data.polygons) != 6:
         return None
@@ -339,10 +340,15 @@ def extract_face_uv(child_obj, skin_size):
         values = [uv_layer.data[face.loop_start + corner].uv for corner in range(4)]
         us = [float(value[0]) * skin_size[0] for value in values]
         vs = [(1.0 - float(value[1])) * skin_size[1] for value in values]
+        min_u, max_u = min(us), max(us)
+        min_v, max_v = min(vs), max(vs)
+        # CPM's face rotation is relative to its fixed top/bottom face orientation.
+        target = min(range(4), key=lambda i: abs(us[i] - max_u) + abs(vs[i] - min_v))
+        rotation = ((target - face_rotations[index]) % 4) * 90
         result[order[index]] = {
-            'sx': int(round(min(us))), 'sy': int(round(min(vs))),
-            'ex': int(round(max(us))), 'ey': int(round(max(vs))),
-            'rot': '0', 'autoUV': False
+            'sx': int(round(min_u)), 'sy': int(round(min_v)),
+            'ex': int(round(max_u)), 'ey': int(round(max_v)),
+            'rot': str(rotation), 'autoUV': False
         }
     return result
 
