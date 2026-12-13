@@ -64,3 +64,23 @@
 - Export optimization commit `bf1e8473610585d8ea3e91b63efbbd2319cb6e5f`: build a per-Action F-curve lookup once and reuse it while sampling frame/component records, instead of repeatedly calling `fcurves.find()` in the inner loop. This is a structural optimization; a fresh before/after Blender timing and memory profile is still required before quantifying the gain.
 - GitHub Actions source compilation and exact-source package job passed for `bf1e847` (run 49089065783). Full Blender 5.3 regression suite and Android testing still need to be rerun against this exact commit.
 - Do not claim Batch 5 complete yet. Remaining gates: full Death Claw round-trip and edited animation regression on this exact source, metadata/interpolation edge fixtures, lifecycle/handler cleanup tests, and measured import/export/memory profile. Then optimize based on measurements and rerun all regressions.
+
+
+## Latest continuation — Blender 5.3 installation, synthetic regression, and measured export profile
+
+- Reinstalled Blender 5.3.0 from the user-provided Linux archive.
+- Retrieved the exact branch package from CI and tested Blender's actual add-on installer. The initial package layout was rejected by Blender because the add-on `__init__.py` was at the ZIP root.
+- Fixed `.github/workflows/validate.yml` to package the add-on inside a folder. A subsequent install + enable test passed in Blender 5.3.0. The package step also excludes `__pycache__` and `*.pyc` files. Workflow run 245 passed; tested branch commit `41e5f98a3d8d9ccf9f932a295a0cd43c4fa7d073`.
+- Exact packaged add-on successfully registered its import/export operators and animation UI properties after installation.
+- Synthetic animation round-trip passed: edited location, rotation, scale, visibility, color, animation priority, and `anim_enc.json` settings exported and re-imported correctly.
+- Animation diagnostics passed edge fixtures for duplicate IDs, unresolved IDs, malformed component records, zero-duration multi-frame clips, and interpolation mapping. Duplicate IDs are reported rather than silently treated as unique.
+- Texture preview passed horizontal and vertical strip fixtures, including interpolation. The original source image pixels remained unchanged; preview materials switched to the preview copy and restored the base image when disabled.
+- Lifecycle checks passed: add-on register/unregister/re-register, Preview/Stop operators, and idempotent texture-handler registration/removal.
+- Synthetic stress fixture matched the Death Claw animation scale: 173 scene objects (170 target-like objects plus fixture bookkeeping), 223 Actions, 66 animation files, 51 unique storeIDs, and 12,856 component records. Untouched export matched all source animation JSON semantically; editing all 223 Actions exported changes successfully.
+- Measured export comparison in Blender 5.3.0 against exact older CI artifact `0462bf111e0cb09ddca0560c8a6b149cb768875f`:
+  - Unchanged animation export: 14.231 s baseline → 0.655 s optimized (about 95.4% faster).
+  - Export with all 223 Actions edited / 12,856 component records sampled: 15.199 s baseline → 2.212 s optimized (about 85.4% faster).
+  - Peak process RSS: 306,484 KB baseline vs 308,296 KB optimized (about 0.6% higher).
+  - These are repeatable synthetic stress measurements, not Death Claw project measurements. The older baseline also predates some diagnostics/UI additions, so do not extrapolate the import timing.
+- Full real Death Claw project regression remains pending because the project file was not included with the Blender upload. Android validation also remains pending.
+- Do not mark Batch 5 complete until the real Death Claw round-trip/edited regression, real-project memory/time profile, and final full regression pass are complete.
