@@ -340,6 +340,17 @@ def process_uv(cube, uv, size, skinSize, mirror):
         uv_layer[k + (3 + rot) % 4].uv[0:2] = (uv[0] + 0 + x) / skinSize[0], 1 - (uv[1] + h + y) / skinSize[1]
 
 
+
+def ensure_cpm_texture_animation_handler():
+    ensure_cpm_texture_animation_handler()
+
+
+def remove_cpm_texture_animation_handler():
+    for handler in list(bpy.app.handlers.frame_change_post):
+        if getattr(handler, '__name__', '') == 'apply_cpm_texture_animation_frame':
+            bpy.app.handlers.frame_change_post.remove(handler)
+
+
 def setup_cpm_texture_animation_previews(scene, texture_materials, texture_images):
     """Create non-exported preview copies for CPM animated texture regions."""
     try:
