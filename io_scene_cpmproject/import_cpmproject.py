@@ -577,7 +577,11 @@ def load(context,
             cube['cpm_root_id'] = element_id
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
-            cube['cpm_root_store_id'] = str(int(element.get('storeID', 0) or 0))
+            # CPM assigns fixed storeIDs to the six standard vanilla roots even
+            # when those IDs are omitted from config.json.
+            vanilla_root_store_ids = {'head': 0, 'body': 1, 'left_arm': 2, 'right_arm': 3, 'left_leg': 4, 'right_leg': 5}
+            root_store_id = element.get('storeID', vanilla_root_store_ids.get(element_id, 0))
+            cube['cpm_root_store_id'] = str(int(root_store_id or 0))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube['cpm_root_locked'] = bool(element.get('locked', False))
             cube['cpm_root_disable_vanilla_anim'] = bool(element.get('disableVanillaAnim', False))
