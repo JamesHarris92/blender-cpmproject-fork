@@ -576,7 +576,10 @@ def _export_cpm_animations(scene, editable_json_files):
     changed_actions = set()
     changed_curves_by_key = {}
     metadata_actions = {}
+    active_import_id = str(scene.get('cpm_import_id', ''))
     for action in bpy.data.actions:
+        if active_import_id and action.get('cpm_import_id', '') != active_import_id:
+            continue
         archive_path = action.get('cpm_animation_file')
         store_id = action.get('cpm_animation_store_id')
         if not archive_path or store_id is None:
