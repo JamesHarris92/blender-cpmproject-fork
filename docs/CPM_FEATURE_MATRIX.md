@@ -162,7 +162,7 @@ For each feature group:
 
 ## Batch 6 continuation — implementation and regression status (2026-12-13)
 
-- [x] Unknown root IDs represented as Empty hierarchy parents; child trees and root metadata survive export.
+- [x] Unknown non-custom root IDs are flagged Empty placeholders; invalid `customPart` and duplicated-root types are rejected before scene mutation.
 - [x] Repeated imports use unique import-instance IDs; root export and animation import/export are isolated to the active project instance.
 - [x] Root and child non-default properties can be added on export without inventing absent default-valued keys; unchanged scalar types are retained.
 - [x] Empty `modelId` clears the field on export.
