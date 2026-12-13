@@ -71,6 +71,13 @@ Real Death Claw project, exact artifact:
 - Import: 3.215 s.
 - Export: 0.867 s.
 - Peak process RSS: 359,700 KB.
+
+Animation stress fixture (223 Actions / 12,856 component records / 66 animation files / 173 objects):
+- Import: 2.07 s.
+- Unchanged export: 0.67 s.
+- All-actions-changed export: 1.78 s.
+- Peak process RSS: 304,856 KB.
+- Comparable Batch 5 baseline in the same test harness: 1.98 s import, 0.68 s unchanged export, 1.81 s changed export; no material Batch 6 performance regression.
 - Scene: 170 objects, 223 Actions, 150 Text datablocks, 3 images, 3 materials.
 - All non-directory archive payload names retained.
 - `config.json` semantically identical.
