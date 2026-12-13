@@ -680,9 +680,13 @@ def add_child(child_obj, data, depth=0):
         if item_renderer:
             allowed_item_renderers = {'left_hand', 'right_hand', 'head', 'any_slot', 'tool_slot',
                                       'left_shoulder', 'right_shoulder', 'api_slot'}
-            if item_renderer.lower() not in allowed_item_renderers:
+            original_item_renderer = str(child_data.get('itemRenderer', '')).strip()
+            if original_item_renderer and item_renderer.lower() == original_item_renderer.lower():
+                child_data['itemRenderer'] = original_item_renderer
+            elif item_renderer.lower() in allowed_item_renderers:
+                child_data['itemRenderer'] = item_renderer.lower()
+            else:
                 raise ValueError('Unsupported CPM itemRenderer slot on ' + child_obj.name + ': ' + item_renderer)
-            child_data['itemRenderer'] = item_renderer.lower()
         else:
             child_data.pop('itemRenderer', None)
     copy_transform_json = child_obj.get('cpm_copy_transform', '')
