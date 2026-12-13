@@ -38,3 +38,19 @@
 - No automatic selection/activation of a specific animation; imported NLA tracks are muted by default.
 - CPM runtime interpolation, layers, commands, property animations, and skin-layer runtime behavior are not simulated.
 - Texture animation playback remains a separate deferred feature.
+
+## Blender 5.3 integration results — exact branch package
+- Exact add-on source packaged by CI from commit `0462bf111e0cb09ddca0560c8a6b149cb768875f`; GitHub validation/compile workflow passed.
+- Real Death Claw project: 74 animation JSON files total; 66 contain frame arrays. Import created 223 Actions and 223 muted NLA tracks. Import took about 2.3 seconds and export about 24.5 seconds in headless Blender 5.3.0.
+- Coverage: 12,856 animation component records across 51 unique storeIDs; all resolved to imported objects. The 170 imported objects with CPM storeIDs had zero duplicate IDs after adding implicit vanilla-root IDs.
+- Untouched real-project import → export: all 74 animation JSON files had zero semantic differences.
+- Edited real-project fixture: position, rotation, scale, visibility, color and animation priority were edited in Blender, exported, and verified in the CPM JSON. A separate import of the edited archive restored the edited Action channels and metadata.
+- Synthetic `anim_enc.json` fixture: edited `freeLayers` and `defaultValues` Scene properties exported correctly.
+- These are desktop/headless Blender 5.3.0 tests. Android performance/usability and CPM runtime equivalence have not been verified.
+
+## Current acceptance boundary
+- The tested Action/channel import-export scope and editable skin-layer encoding are working on the real-project fixture.
+- Eight Death Claw animation JSON files have metadata but no non-empty `frames` array; they remain preserved as editable JSON documents and do not generate Actions.
+- Animation transform preview currently uses linear Blender keyframe interpolation; visibility and color use constant interpolation. CPM animation-level interpolation/loop/layer/command/property behavior is preserved as metadata but not simulated.
+- No dedicated animation browser or animation-selection UI yet; imported NLA tracks are muted by default to protect the base pose.
+- Animated texture playback and Android-specific performance validation remain outstanding.
