@@ -129,3 +129,15 @@ For each feature group:
 - [~] Supported interpolation metadata maps to Blender preview keyframe modes; this is an approximation, not CPM runtime equivalence.
 - [x] Export now builds per-Action F-curve lookup maps once and reuses them during frame/component sampling, avoiding repeated collection searches in the inner loop. Exact source compile/package CI passed on commit `bf1e847`; full Blender regression and measured before/after profiling are still required.
 - [ ] Full regression suite against the optimized exact branch source, measured import/export/memory profiling, lifecycle cleanup tests, and Android usability validation.
+
+
+## Batch 5 continuation — latest Blender 5.3 validation
+- [x] Exact CI artifact installs and enables through Blender's add-on installer; package layout and cache-file exclusions fixed in workflow run 245, commit `41e5f98a3d8d9ccf9f932a295a0cd43c4fa7d073`.
+- [x] Synthetic edit/export coverage: transform, visibility, color, animation priority, and `anim_enc.json` settings.
+- [x] Synthetic edge coverage: duplicate/unresolved/malformed IDs, zero-duration multi-frame clips, and supported interpolation mapping.
+- [x] Horizontal and vertical animated-texture preview fixtures; original image pixels remain unchanged and base texture is restored when preview is disabled.
+- [x] Registration lifecycle, Preview/Stop operators, and texture handler idempotency/removal.
+- [x] Stress fixture: 223 Actions, 66 animation files, 51 storeIDs, 12,856 component records. Untouched animation JSON semantics preserved; all edited Actions exported.
+- [x] Measured synthetic export optimization against pre-optimization artifact `0462bf1`: unchanged export 14.231 s → 0.655 s (~95.4% faster); all-actions-edited export 15.199 s → 2.212 s (~85.4% faster). Peak RSS 306,484 KB → 308,296 KB (~0.6% higher). These figures are synthetic stress results, not real-project measurements.
+- [ ] Real Death Claw regression and profiling against the latest installed package; test model was not included with the Blender upload.
+- [ ] Android usability/performance validation.
