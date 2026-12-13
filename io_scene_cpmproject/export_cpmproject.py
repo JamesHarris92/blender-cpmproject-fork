@@ -4,7 +4,6 @@ import hashlib
 import json
 import bpy
 import tempfile
-import shutil
 import math
 import copy
 import os
@@ -22,6 +21,46 @@ def _cpm_mesh_signature(mesh):
 
 def _image_pixel_hash(image):
     return hashlib.sha256(array.array('f', image.pixels[:]).tobytes()).hexdigest()
+
+
+def _validate_export_archive(filepath):
+    """Re-open and validate the completed temporary ZIP before atomic replacement."""
+    with zipfile.ZipFile(filepath, 'r') as archive:
+        seen = set()
+        has_config = False
+        for member in archive.infolist():
+            if member.is_dir():
+                continue
+            name = member.filename
+            normalized = name.replace(chr(92), '/')
+            if (not name or '\\' in name or normalized.startswith('/')
+                    or '\x00' in normalized or '..' in normalized.split('/')):
+                raise ValueError('Unsafe path in exported CPM archive: ' + repr(name))
+            if normalized in seen:
+                raise ValueError('Duplicate path in exported CPM archive: ' + normalized)
+            seen.add(normalized)
+            if normalized == 'config.json':
+                has_config = True
+        if not has_config:
+            raise ValueError('Exported CPM archive is missing config.json')
+        try:
+            config = json.loads(archive.read('config.json').decode('utf-8'))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ValueError('Exported CPM config.json is not valid JSON') from exc
+        if not isinstance(config, dict) or config.get('version') != 1:
+            raise ValueError('Exported CPM config.json has an unsupported version')
+        if not isinstance(config.get('elements'), list):
+            raise ValueError('Exported CPM config.json has no valid elements list')
+        skin_size = config.get('skinSize')
+        if not isinstance(skin_size, dict):
+            raise ValueError('Exported CPM config.json has no valid skinSize')
+        for axis in ('x', 'y'):
+            try:
+                dimension = float(skin_size[axis])
+            except (KeyError, TypeError, ValueError):
+                raise ValueError('Exported CPM skinSize dimensions must be positive')
+            if not math.isfinite(dimension) or dimension <= 0:
+                raise ValueError('Exported CPM skinSize dimensions must be positive and finite')
 
 
 def _decode_archive_payload(entry, text_block):
@@ -790,7 +829,8 @@ def load(context,
          **kwargs):
     """Main export function"""
 
-    cpmproject_file = tempfile.NamedTemporaryFile(suffix='.cpmproject', delete=False)
+    destination_directory = os.path.dirname(os.path.abspath(filepath))
+    cpmproject_file = tempfile.NamedTemporaryFile(dir=destination_directory, suffix='.cpmproject', delete=False)
     cpmproject_file.close()
 
     skin_temp_path = None
@@ -1102,8 +1142,10 @@ def load(context,
             with zip_file.open('config.json', 'w') as config_json:
                 config_json.write(json.dumps(data).encode('utf-8'))
 
-        # success, copy temp file to actual file
-        shutil.move(cpmproject_file.name, filepath)
+        # Validate the completed archive before replacing the destination. The
+        # temporary file is in the destination directory, so os.replace is atomic.
+        _validate_export_archive(cpmproject_file.name)
+        os.replace(cpmproject_file.name, filepath)
 
     finally:
         for temp_path in ([skin_temp_path, cpmproject_file.name] + extra_temp_paths):
