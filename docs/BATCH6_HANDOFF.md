@@ -56,6 +56,7 @@ Synthetic fixtures passed:
 - No invented default root/child property keys on untouched export.
 - Preservation of original JSON scalar types.
 - Animation Action import/export isolation between repeated imports with colliding storeIDs.
+- CopyTransform position/rotation/scale driver preview, additive and non-additive multipliers, source-animation-driven updates, and export preservation of target base transforms.
 - Mesh vertex edit detection.
 - Slim/default/unknown skin type arm geometry (3/4/4 units).
 - Root-scale rejection.
