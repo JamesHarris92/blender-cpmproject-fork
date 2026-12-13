@@ -540,6 +540,48 @@ def _validate_cpm_archive(zip_file):
         raise ValueError('config.json not found in cpmproject')
 
 
+def _validate_copy_transform_references(scene, import_id):
+    objects_by_store_id = {}
+    for obj in bpy.data.objects:
+        if obj.get('cpm_import_id', '') != import_id:
+            continue
+        raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+        if raw_id is None:
+            continue
+        try:
+            store_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        objects_by_store_id.setdefault(store_id, []).append(obj)
+    unresolved = []
+    ambiguous = []
+    for obj in bpy.data.objects:
+        if obj.get('cpm_import_id', '') != import_id:
+            continue
+        raw = obj.get('cpm_copy_transform', '')
+        if not raw:
+            continue
+        try:
+            effect = json.loads(raw)
+            if not isinstance(effect, dict):
+                raise ValueError('copyTransform must be an object')
+            if 'storeID' not in effect:
+                continue
+            store_id = int(effect['storeID'])
+        except (TypeError, ValueError, OverflowError):
+            unresolved.append({'object': obj.name, 'reason': 'invalid copyTransform storeID'})
+            continue
+        matches = objects_by_store_id.get(store_id, [])
+        if not matches:
+            unresolved.append({'object': obj.name, 'storeID': store_id})
+        elif len(matches) > 1:
+            ambiguous.append({'object': obj.name, 'storeID': store_id, 'matches': [match.name for match in matches]})
+    scene['cpm_copy_transform_validation_summary'] = json.dumps(
+        {'unresolved': unresolved, 'ambiguous': ambiguous},
+        separators=(',', ':')
+    )
+
+
 def _validate_cpm_config(data):
     """Validate the version and hierarchy shape before changing the Blender scene."""
     if not isinstance(data, dict):
@@ -905,6 +947,7 @@ def load(context,
                 objects.extend(child_objects)
 
     _import_cpm_animations(context.scene, editable_json_files, import_id)
+    _validate_copy_transform_references(context.scene, import_id)
     return {"FINISHED"}
 
 
