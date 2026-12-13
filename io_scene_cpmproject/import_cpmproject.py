@@ -70,6 +70,15 @@ cpm_root_model = {
 }
 
 
+def _cpm_mesh_signature(mesh):
+    """Stable signature of imported cube geometry, excluding UV/material edits."""
+    payload = (
+        tuple(tuple(round(float(component), 8) for component in vertex.co) for vertex in mesh.vertices),
+        tuple(tuple(int(index) for index in polygon.vertices) for polygon in mesh.polygons),
+    )
+    return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
 def vec3_div(vec3, num):
     return [vec3[0] / num, vec3[1] / num, vec3[2] / num]
 
@@ -780,6 +789,8 @@ def load(context,
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
             cube['cpm_root_is_group'] = bool(is_group_empty)
             cube['cpm_import_id'] = import_id
+            if cube.type == 'MESH':
+                cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_base_rotation'] = list(cube.rotation_euler)
@@ -1041,6 +1052,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         mcScale = child['mcScale']
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
+        cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
         if import_id:
             cube['cpm_import_id'] = import_id
