@@ -436,7 +436,7 @@ def load(context,
             cube['cpm_root_id'] = element_id
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
-            cube['cpm_root_store_id'] = int(element.get('storeID', 0) or 0)
+            cube['cpm_root_store_id'] = str(int(element.get('storeID', 0) or 0))
             cube['cpm_root_show_in_editor'] = bool(element.get('showInEditor', True))
             cube['cpm_root_locked'] = bool(element.get('locked', False))
             cube['cpm_root_disable_vanilla_anim'] = bool(element.get('disableVanillaAnim', False))
@@ -444,6 +444,8 @@ def load(context,
             cube['cpm_root_name_color'] = int(element.get('nameColor', 0) or 0)
 
             uv = default.get('uv')
+            if isinstance(uv, dict):
+                uv = [uv['x'], uv['y']]
             if uv is None and custom_default is not None:
                 uv = custom_default['uv']
             if uv is not None and import_uvs:
