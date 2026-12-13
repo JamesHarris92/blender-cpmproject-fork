@@ -65,15 +65,16 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Recolor/glow preview refresh, all auxiliary sheet materials, template JSON preservation, alpha editing, and texture-disabled export/re-import passed Blender 5.3 fixture tests. Arbitrary shader baking and template-generated geometry/application remain deferred.
 
 ## Animation system
-- [~] Animation JSON files are editable Text datablocks; source metadata and unknown fields remain preserved.
-- [~] Animation file families (`v_`, `c_`, `g_`) are read from CPM paths and imported when their component storeIDs resolve.
-- [~] Animation metadata is exposed on Action custom properties; full native type-specific editing and validation remain.
-- [~] Per-frame position, rotation, scale, visibility and color are represented as Blender Action channels and exported to CPM frame/component records; integration round-trip tests are pending.
-- [~] Blender Actions and muted NLA tracks are generated per animation/component object. Dedicated animation selection/preview UI remains.
-- [~] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; acceptance tests remain.
+- [~] Animation JSON files are editable Text datablocks; source metadata and unknown fields remain preserved. Eight files in the Death Claw fixture have metadata but no non-empty frame arrays, so they remain document-only.
+- [~] Animation file families (`v_`, `c_`, `g_`) with frame data are imported from CPM paths; real-project fixture created Actions for 66 animations.
+- [~] Animation metadata is exposed on Action custom properties; priority editing/export was verified, while the full metadata field set still needs dedicated fixture coverage.
+- [x] Per-frame position, rotation, scale, visibility and color are represented as Blender Action channels and exported to CPM frame/component records; real-project untouched round-trip and edited export/re-import fixtures passed on Blender 5.3.0.
+- [x] Blender Actions and muted NLA tracks are generated per animation/component object; 223 Actions/tracks were created for the Death Claw fixture.
+- [x] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; synthetic edit/export fixture passed.
+- [~] StoreID resolution was verified on the Death Claw fixture: all 12,856 component records resolved, with zero duplicate IDs across 170 imported objects. Generic diagnostics for arbitrary projects remain.
 - [ ] Runtime-equivalent support for CPM interpolation modes, loop modes, layer control, command/property behavior and animation ordering.
 - [ ] Animated textures on all supported sheets.
-- [ ] Dedicated animation browser/scrubbing workflow and missing/duplicate/unresolved storeID validation.
+- [ ] Dedicated animation browser/scrubbing workflow; Android performance/usability validation remains outstanding.
 
 ## Project properties and player behavior
 - [~] Raw config fields retained.
