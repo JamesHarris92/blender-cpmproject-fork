@@ -21,7 +21,7 @@ jobs:
           mkdir -p dist/blender-cpmproject-addon
           cp -a __init__.py io_scene_cpmproject README.md LICENSE dist/blender-cpmproject-addon/
           cd dist
-          zip -qr blender-cpmproject-addon.zip blender-cpmproject-addon
+          zip -qr blender-cpmproject-addon.zip blender-cpmproject-addon -x '*/__pycache__/*' '*.pyc'
       - name: Upload add-on package for integration testing
         uses: actions/upload-artifact@v4
         with:
