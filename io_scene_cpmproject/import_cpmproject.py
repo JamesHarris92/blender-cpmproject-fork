@@ -173,7 +173,10 @@ def process_faceuv(cube, faceUV, skin_size):
             break
 
         if order[i] not in faceUV:
+            # CPM per-face UV maps use omitted directions as hidden faces.
+            face.hide = True
             continue
+        face.hide = False
 
         k = face.loop_start
 
@@ -547,6 +550,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             cube['cpm_uv_baseline'] = json.dumps(
                 [[round(float(value), 8) for value in loop.uv]
                  for loop in cube.data.uv_layers.active.data],
+                separators=(',', ':')
+            )
+            cube['cpm_face_visibility_baseline'] = json.dumps(
+                [not bool(face.hide) for face in cube.data.polygons],
                 separators=(',', ':')
             )
 
