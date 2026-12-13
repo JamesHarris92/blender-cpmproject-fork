@@ -72,9 +72,9 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Blender Actions and muted NLA tracks are generated per animation/component object; 223 Actions/tracks were created for the Death Claw fixture.
 - [x] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; synthetic edit/export fixture passed.
 - [~] StoreID resolution was verified on the Death Claw fixture: all 12,856 component records resolved, with zero duplicate IDs across 170 imported objects. Generic diagnostics for arbitrary projects remain.
-- [ ] Runtime-equivalent support for CPM interpolation modes, loop modes, layer control, command/property behavior and animation ordering.
-- [ ] Animated textures on all supported sheets.
-- [ ] Dedicated animation browser/scrubbing workflow; Android performance/usability validation remains outstanding.
+- [~] Blender preview maps supported CPM interpolation metadata to Blender keyframe modes (linear, constant, sine, Bézier approximation); exact runtime interpolation, loop modes, layer control, command/property behavior and animation ordering remain unverified.
+- [~] Non-destructive animated-texture preview implemented for configured sheets, including horizontal/vertical strips and interpolation; coverage of every sheet/runtime equivalence remains unverified.
+- [~] CPM animation selector with Preview/Stop NLA controls implemented; dedicated frame-scrubbing/browser polish and Android performance/usability validation remain outstanding.
 
 ## Project properties and player behavior
 - [~] Raw config fields retained.
@@ -121,3 +121,11 @@ For each feature group:
 - [~] CPM runtime visual comparison remains outstanding. Arbitrary Blender shader baking, template link resolution/generated geometry, and texture animation playback are deferred; opaque source metadata is preserved but those effects are not simulated.
 
 **Batch 4 status:** implemented texture/material and template-document preservation scope is accepted on Blender 5.3.0. This does not claim full CPM feature completeness or in-game render equivalence.
+
+
+## Batch 5 continuation (Blender 5.3.0)
+- [~] Animation selector and Preview/Stop controls added to the CPM sidebar; selection activates only the chosen animation's NLA tracks.
+- [~] Non-destructive animated-texture preview added for configured sheets; tests verified source image pixels and byte-exact export remain unchanged while preview is enabled.
+- [~] Supported interpolation metadata maps to Blender preview keyframe modes; this is an approximation, not CPM runtime equivalence.
+- [x] Export now builds per-Action F-curve lookup maps once and reuses them during frame/component sampling, avoiding repeated collection searches in the inner loop. Exact source compile/package CI passed on commit `bf1e847`; full Blender regression and measured before/after profiling are still required.
+- [ ] Full regression suite against the optimized exact branch source, measured import/export/memory profiling, lifecycle cleanup tests, and Android usability validation.
