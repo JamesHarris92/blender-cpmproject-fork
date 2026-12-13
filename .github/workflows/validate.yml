@@ -16,3 +16,14 @@ jobs:
           python-version: '3.11'
       - name: Compile Python source
         run: python -m compileall -q __init__.py io_scene_cpmproject
+      - name: Package exact tested branch source
+        run: |
+          mkdir -p dist
+          zip -qr dist/blender-cpmproject-addon.zip __init__.py io_scene_cpmproject README.md LICENSE
+      - name: Upload add-on package for integration testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpmproject-addon-${{ github.sha }}
+          path: dist/blender-cpmproject-addon.zip
+          if-no-files-found: error
+          retention-days: 7
