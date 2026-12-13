@@ -63,6 +63,79 @@ def _validate_export_archive(filepath):
                 raise ValueError('Exported CPM skinSize dimensions must be positive and finite')
 
 
+def _validate_cpm_json_document(path, document):
+    """Validate the structural contracts CPM's v1 document loaders expect."""
+    if not isinstance(document, dict):
+        raise ValueError('CPM document must contain a JSON object: ' + path)
+    if path == 'description.json':
+        camera = document.get('cam')
+        if not isinstance(camera, dict):
+            raise ValueError('description.json requires a cam object')
+        for key in ('name', 'desc'):
+            if key in document and not isinstance(document[key], str):
+                raise ValueError('description.json ' + key + ' must be a string')
+        for key in ('zoom',):
+            if key in camera:
+                try:
+                    if not math.isfinite(float(camera[key])):
+                        raise ValueError()
+                except (TypeError, ValueError):
+                    raise ValueError('description.json cam.' + key + ' must be finite')
+        for key in ('look', 'pos'):
+            if key in camera:
+                vector = camera[key]
+                if not isinstance(vector, dict) or any(
+                    axis not in vector or not math.isfinite(float(vector[axis]))
+                    for axis in ('x', 'y', 'z')
+                ):
+                    raise ValueError('description.json cam.' + key + ' must be a finite x/y/z vector')
+    elif path.startswith('tags/') and path.endswith('.json'):
+        tags = document.get('tags')
+        if not isinstance(tags, list):
+            raise ValueError(path + ' requires a tags list')
+        for tag in tags:
+            if not isinstance(tag, dict):
+                raise ValueError(path + ' tag entries must be objects')
+            if 'id' in tag and not isinstance(tag['id'], str):
+                raise ValueError(path + ' tag id must be a string')
+            if not isinstance(tag.get('elements'), list):
+                raise ValueError(path + ' tag elements must be a list')
+    elif path == 'templates.json':
+        templates = document.get('templates')
+        if not isinstance(templates, list):
+            raise ValueError('templates.json requires a templates list')
+        for template in templates:
+            if not isinstance(template, dict) or not isinstance(template.get('link'), str) or not isinstance(template.get('data'), dict):
+                raise ValueError('templates.json entries require string link and object data fields')
+    elif path == 'template_settings.json':
+        args = document.get('args')
+        display_elements = document.get('displayElems')
+        if not isinstance(args, list) or not isinstance(display_elements, list):
+            raise ValueError('template_settings.json requires args and displayElems lists')
+        for arg in args:
+            if (not isinstance(arg, dict) or not isinstance(arg.get('name'), str)
+                    or not isinstance(arg.get('desc'), str) or not isinstance(arg.get('type'), str)
+                    or not isinstance(arg.get('data'), dict)):
+                raise ValueError('template_settings.json argument entries are malformed')
+            if 'parts' in arg and not isinstance(arg['parts'], list):
+                raise ValueError('template_settings.json argument parts must be a list')
+    elif path == 'anim_enc.json':
+        if 'freeLayers' in document and not isinstance(document['freeLayers'], list):
+            raise ValueError('anim_enc.json freeLayers must be a list')
+        if 'defaultValues' in document and not isinstance(document['defaultValues'], dict):
+            raise ValueError('anim_enc.json defaultValues must be an object')
+    elif path.startswith('animations/') and path.endswith('.json'):
+        if 'frames' in document and not isinstance(document['frames'], list):
+            raise ValueError(path + ' frames must be a list')
+        if 'duration' in document:
+            try:
+                duration = float(document['duration'])
+            except (TypeError, ValueError):
+                raise ValueError(path + ' duration must be numeric')
+            if not math.isfinite(duration) or duration < 0:
+                raise ValueError(path + ' duration must be finite and non-negative')
+
+
 def _decode_archive_payload(entry, text_block):
     """Decode preserved archive payloads, supporting legacy uncompressed datablocks."""
     encoded = base64.b64decode(text_block.as_string(), validate=True)
@@ -1029,9 +1102,10 @@ def load(context,
                     continue
                 payload_text = text_block.as_string()
                 try:
-                    json.loads(payload_text)
+                    parsed_document = json.loads(payload_text)
                 except ValueError as exc:
                     raise ValueError('Invalid JSON in Blender text datablock for ' + archive_path) from exc
+                _validate_cpm_json_document(archive_path, parsed_document)
                 zip_file.writestr(archive_path, payload_text.encode('utf-8'))
 
             icon_image_name = scene.get('cpm_desc_icon_image', '')
