@@ -3,7 +3,7 @@
 import bpy
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty
-from bpy.types import Operator
+from bpy.types import Operator, Panel
 
 from . import import_cpmproject
 from . import export_cpmproject
@@ -43,6 +43,34 @@ class ImportCPMProject(Operator, ImportHelper):
         args = self.as_keywords()
         return import_cpmproject.load(context, **args)
 
+class RefreshCPMMaterialPreview(Operator):
+    """Refresh selected CPM material previews after editing CPM custom properties"""
+    bl_idname = "minecraft.refresh_cpm_material_preview"
+    bl_label = "Refresh CPM Material Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        refreshed = 0
+        for obj in context.selected_objects:
+            if import_cpmproject.refresh_cpm_material_preview(obj):
+                refreshed += 1
+        self.report({'INFO'}, "Refreshed {} CPM material preview(s)".format(refreshed))
+        return {'FINISHED'}
+
+
+class CPMProjectPanel(Panel):
+    bl_label = "CPM Project"
+    bl_idname = "VIEW3D_PT_cpmproject_tools"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text="Material preview")
+        layout.operator(RefreshCPMMaterialPreview.bl_idname, icon='MATERIAL')
+
+
 class ExportCPMProject(Operator, ExportHelper):
     """Export Minecraft .cpmproject file"""
     bl_idname = "minecraft.export_cpmproject"
@@ -73,6 +101,8 @@ def menu_func_export(self, context):
 classes = [
     ImportCPMProject,
     ExportCPMProject,
+    RefreshCPMMaterialPreview,
+    CPMProjectPanel,
 ]
 
 def register():
