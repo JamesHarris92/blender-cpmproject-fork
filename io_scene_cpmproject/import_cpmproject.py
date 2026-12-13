@@ -859,6 +859,44 @@ def _apply_copy_transform_preview(scene, import_id):
     )
 
 
+def _apply_cpm_template_membership(scene, import_id, editable_json_files):
+    """Map CPM template display/part storeIDs onto editable Blender objects."""
+    text_name = editable_json_files.get('template_settings.json')
+    text_block = bpy.data.texts.get(text_name) if text_name else None
+    if text_block is None:
+        return
+    try:
+        settings = json.loads(text_block.as_string())
+    except (TypeError, ValueError):
+        return
+    if not isinstance(settings, dict):
+        return
+    try:
+        display_ids = {int(value) for value in settings.get('displayElems', [])}
+    except (TypeError, ValueError, OverflowError):
+        display_ids = set()
+    args = settings.get('args', [])
+    if not isinstance(args, list):
+        args = []
+    part_ids = []
+    for index, arg in enumerate(args):
+        try:
+            values = {int(value) for value in arg.get('parts', [])} if isinstance(arg, dict) else set()
+        except (TypeError, ValueError, OverflowError):
+            values = set()
+        part_ids.append((index, values))
+    for obj in bpy.data.objects:
+        if obj.get('cpm_import_id', '') != import_id:
+            continue
+        raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+        try:
+            store_id = int(raw_id)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        obj['cpm_template_element'] = store_id in display_ids
+        obj['cpm_template_arg_parts'] = [index for index, values in part_ids if store_id in values]
+
+
 def _validate_cpm_config(data):
     """Validate the version and hierarchy shape before changing the Blender scene."""
     if not isinstance(data, dict):
@@ -1258,6 +1296,7 @@ def load(context,
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, import_id)
                 objects.extend(child_objects)
 
+    _apply_cpm_template_membership(context.scene, import_id, editable_json_files)
     _import_cpm_animations(context.scene, editable_json_files, import_id)
     _validate_copy_transform_references(context.scene, import_id)
     _apply_copy_transform_preview(context.scene, import_id)
