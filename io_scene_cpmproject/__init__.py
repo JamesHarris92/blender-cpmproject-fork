@@ -232,6 +232,7 @@ classes = [
 ]
 
 def register():
+    import_cpmproject.ensure_cpm_texture_animation_handler()
     bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
         name="Preview CPM Animated Textures", default=False)
     bpy.types.Scene.cpm_animation_selected = EnumProperty(
@@ -244,6 +245,11 @@ def register():
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    try:
+        import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    import_cpmproject.remove_cpm_texture_animation_handler()
     if hasattr(bpy.types.Scene, "cpm_animation_selected"):
         del bpy.types.Scene.cpm_animation_selected
     if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
