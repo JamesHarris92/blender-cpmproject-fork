@@ -183,3 +183,5 @@ For each feature group:
 
 - [x] All 12 CPM-defined custom root types passed Blender 5.3 import, root material/sheet association, and untouched export fixtures.
 - [x] Omitted project-wide defaults (skin type, offset/glow toggles, scalingEx, firstPersonHand, and texture settings) are no longer invented on untouched export; original default-valued keys remain when present.
+
+- [x] Animation stress regression: 223 Actions, 12,856 component records, 66 animation files, 173 objects; ~2.07 s import, ~0.67 s unchanged export, ~1.78 s export after all Actions were edited, ~305 MB peak RSS.
