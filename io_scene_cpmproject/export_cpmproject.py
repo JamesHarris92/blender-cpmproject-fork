@@ -803,14 +803,13 @@ def load(context,
                     image.save()
                     zip_file.write(temp_path, sheet_name + '.png')
 
-            # Convert edited Blender Actions back into CPM animation frames.
-            _export_cpm_animations(scene, editable_json_files)
-
             # Write editable CPM JSON documents back to their original archive paths.
             try:
                 editable_json_files = json.loads(scene.get('cpm_editable_json_files', '{}'))
             except (TypeError, ValueError):
                 editable_json_files = {}
+            # Convert edited Blender Actions back into CPM animation frames.
+            _export_cpm_animations(scene, editable_json_files)
             for archive_path, text_name in editable_json_files.items():
                 text_block = bpy.data.texts.get(text_name)
                 if text_block is None:
