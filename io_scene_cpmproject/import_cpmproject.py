@@ -800,6 +800,10 @@ def _import_cpm_animations(scene, editable_json_files):
         except (TypeError, ValueError):
             continue
         objects_by_store_id.setdefault(store_id, []).append(obj)
+    duplicate_store_ids = sorted(sid for sid, targets in objects_by_store_id.items() if len(targets) > 1)
+    unresolved_store_ids = set()
+    unresolved_component_records = 0
+    malformed_component_records = 0
 
     fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
     imported = []
@@ -832,13 +836,18 @@ def _import_cpm_animations(scene, editable_json_files):
                 continue
             for component in frame_data['components']:
                 if not isinstance(component, dict) or 'storeID' not in component:
+                    malformed_component_records += 1
                     continue
                 try:
                     sid = str(int(component['storeID']))
                 except (TypeError, ValueError):
+                    malformed_component_records += 1
                     continue
                 if sid in objects_by_store_id:
                     components_by_id.setdefault(sid, []).append((frame_index, component))
+                else:
+                    unresolved_component_records += 1
+                    unresolved_store_ids.add(sid)
 
         imported_components = 0
         for store_id, keyed_frames in components_by_id.items():
@@ -919,6 +928,12 @@ def _import_cpm_animations(scene, editable_json_files):
                          'duration': duration_ms, 'name': str(animation.get('name', archive_path))})
 
     scene['cpm_animation_import_summary'] = json.dumps(imported, separators=(',', ':'))
+    scene['cpm_animation_validation_summary'] = json.dumps({
+        'unresolved_component_records': unresolved_component_records,
+        'unresolved_store_ids': sorted(unresolved_store_ids),
+        'duplicate_store_ids': duplicate_store_ids,
+        'malformed_component_records': malformed_component_records,
+    }, separators=(',', ':'))
     encoding_name = editable_json_files.get('anim_enc.json')
     if encoding_name:
         try:
