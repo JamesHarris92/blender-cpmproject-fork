@@ -14,8 +14,8 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] ZIP container and `config.json` version 1 import/export foundation.
 - [~] Unknown config fields retained through source-config preservation.
 - [~] Unknown archive members retained byte-for-byte through archive-entry preservation (large base64 Text datablocks need mobile memory validation).
-- [ ] Atomic, validated export and duplicate-entry/path collision tests.
-- [ ] Unsupported-version detection and clear compatibility report.
+- [x] Atomic, validated export and duplicate-entry/path collision tests (Blender 5.3 Batch 6 fixtures).
+- [x] Unsupported-version detection and clear compatibility report (version 1 only; errors reported by the import operator).
 - [ ] Full preservation tests for every known project file.
 
 ## Geometry, roots, hierarchy, transforms
@@ -24,12 +24,12 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Duplicated vanilla roots and custom root IDs with stable unique `storeID` mapping.
 - [ ] Arbitrary nested cube hierarchy.
 - [ ] Root and child position, rotation, pivot/offset, size, mesh scale, runtime scale and MC scale.
-- [ ] Mirror behavior and slim/default skin geometry.
+- [x] Mirror behavior and slim/default skin geometry (classic/default arms are 4 units; slim arms are 3; unknown skin types follow CPM default behavior).
 - [ ] Root/child visibility and editor visibility as separate properties.
 - [ ] Locking, naming, name color, generated/template state.
 - [ ] Exact cube face topology, face winding and per-face UV rotation.
 - [ ] Root groups and texture-sheet association.
-- [ ] Non-cube geometry / unsupported mesh reporting (CPM's serialized element model is cube-oriented).
+- [x] Non-cube geometry / unsupported mesh reporting (topology, modifiers, Edit Mode vertex edits, and unsupported root scaling fail clearly rather than being silently lost).
 - [ ] Correct transforms when parent objects are moved, rotated, or scaled in Blender.
 
 ## CPM element properties
@@ -37,7 +37,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [~] Child base fields: `texture`, `offset`, `pos`, `rotation`, `size`, `u`, `v`, `color`, `mirror`, `mcScale` (coverage remains incomplete).
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
-- [ ] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude`.
+- [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
 - [~] Child behavior: `itemRenderer` slot strings and `copyTransform` source `storeID`/flags are editable metadata and round-trip correctly; their CPM runtime effects are not simulated in Blender.
 - [ ] Child identity/organization: `storeID`, `locked`, `nameColor`, nested `children`.
 - [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.
@@ -78,7 +78,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## Project properties and player behavior
 - [~] Raw config fields retained.
-- [ ] Skin type (default/slim) and custom-skin-type behavior.
+- [x] Skin type (default/slim) and custom-skin-type behavior (unknown values follow CPM's classic/default fallback).
 - [ ] Entity scaling and all `scalingEx` options.
 - [ ] Render position, rotation and scale.
 - [ ] First-person left/right hand position, rotation and scale.
@@ -89,7 +89,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 ## Descriptions, tags, templates
 - [~] Archive members retained; description/tags/templates JSON are editable Blender Text datablocks. Template links and generated geometry are not yet applied.
 - [ ] `description.json`: name, description, camera zoom/look/position and copy-protection mode.
-- [ ] `desc_icon.png`: exact 256x256 icon handling.
+- [x] `desc_icon.png`: exact 256x256 icon handling; invalid-size source icons remain preserved but are not exposed as editable icons.
 - [ ] `tags/items.json`, `blocks.json`, `entities.json`, `biomes.json`.
 - [ ] `templates.json`: template definitions, generated elements, parameters and part references.
 - [ ] `template_settings.json`: texture setting, argument types/data and display element IDs.
@@ -158,3 +158,19 @@ For each feature group:
 - [x] Stress fixture: 223 Actions / 12,856 records; unchanged export 0.674 s; all Actions edited export 1.804 s.
 - [ ] Android device usability/performance validation.
 **Batch 5 is accepted for the Blender 5.3.0 target.** Android validation remains pending.
+
+
+## Batch 6 continuation — implementation and regression status (2026-12-13)
+
+- [x] Unknown root IDs represented as Empty hierarchy parents; child trees and root metadata survive export.
+- [x] Repeated imports use unique import-instance IDs; root export and animation import/export are isolated to the active project instance.
+- [x] Root and child non-default properties can be added on export without inventing absent default-valued keys; unchanged scalar types are retained.
+- [x] Empty `modelId` clears the field on export.
+- [x] CPM ZIP preflight rejects duplicate paths, traversal/absolute paths, encrypted entries, symlinks, and excessive entry counts before scene mutation.
+- [x] CPM config preflight checks version 1, positive finite skin dimensions, hierarchy node types, depth and element-count limits.
+- [x] Export is written in the destination directory, reopened and validated, then atomically replaces the destination; failed validation leaves the previous destination intact.
+- [x] CPM default `removeArmorOffset` behavior follows whether duplicated roots exist.
+- [x] Real Death Claw regression on exact Batch 6 CI artifact: 170 objects, 223 Actions, 150 Text datablocks, 3 images, 3 materials; all non-directory archive payloads retained; config and editable JSON semantically identical; all other payloads byte-identical.
+- [x] Synthetic fixtures cover custom roots, duplicate IDs, repeated-import isolation, new properties, default-property preservation, scalar types, animation isolation, mesh edit guard, root scale guard, skin type, archive safety, config validation, atomic export, and icon sizing.
+- [~] Full CPM template generation/application, native tag/description editing, all project/player setting fields, copyTransform runtime behavior, and complete parent-transform semantics remain outstanding.
+- [ ] Android Blender 5.3 performance/usability validation for Batch 6.
