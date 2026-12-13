@@ -346,7 +346,8 @@ def add_child(child_obj, data, depth=0):
 
     # Blender may suffix duplicate object names (for example, head.001).
     # Keep the original CPM name; Blender object names are not CPM identity.
-    child_data['name'] = str(child_obj.get('cpm_name', child_data.get('name', child_obj.name)))
+    if 'cpm_name' in child_obj:
+        child_data['name'] = str(child_obj['cpm_name'])
     if 'cpm_store_id' in child_obj:
         child_data['storeID'] = int(child_obj['cpm_store_id'])
     child_data['show'] = bool(child_obj.get('cpm_show_in_editor', child_data.get('show', True)))
