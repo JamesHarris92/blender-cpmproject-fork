@@ -176,6 +176,8 @@ For each feature group:
 - [x] Description, tag, template, animation-encoding, and animation document schemas are validated on export; malformed documents are rejected before replacing the destination.
 - [x] Edited entity/scalingEx values are range-checked, first-person hand vectors are finite-checked, and empty settings JSON clears optional config objects.
 - [x] `copyTransform` metadata is schema-validated and unresolved/ambiguous storeID references are reported; `itemRenderer` values are checked against CPM slot names while unknown existing values are preserved.
+- [x] `copyTransform` position, rotation, and scale channels preview through Blender drivers, including source animation updates; export preserves the target's underlying base transforms.
+- [~] `copyTransform` visibility/color preview and actual itemRenderer visual rendering remain outstanding.
 - [~] Template definitions/settings are structurally validated but external template loading and generated geometry remain outstanding; tags and description JSON are structurally validated but not yet mapped to native Blender data; copyTransform remains metadata-only; full parent-scale semantics remain outstanding.
 - [ ] Android Blender 5.3 performance/usability validation for Batch 6.
 
