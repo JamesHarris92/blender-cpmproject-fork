@@ -342,7 +342,8 @@ def process_uv(cube, uv, size, skinSize, mirror):
 
 
 def ensure_cpm_texture_animation_handler():
-    ensure_cpm_texture_animation_handler()
+    remove_cpm_texture_animation_handler()
+    bpy.app.handlers.frame_change_post.append(apply_cpm_texture_animation_frame)
 
 
 def remove_cpm_texture_animation_handler():
