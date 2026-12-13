@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `86131e4f603206fa8a61541d0c3e73a1f5d0a699`
-Latest CI run: [317 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099861714)
-Exact CI artifact: `cpmproject-addon-86131e4f603206fa8a61541d0c3e73a1f5d0a699` (artifact ID `16670066949`)
+Latest implementation commit: `c9f32fd78f1ddfad75c6d38a13cadc004c8c2697`
+Latest CI run: [339 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49114683158)
+Exact CI artifact: `cpmproject-addon-c9f32fd78f1ddfad75c6d38a13cadc004c8c2697` (artifact ID `16675984375`; SHA-256 `ab063dafae22e875c726848125881281cbe1c5923d57c9067c8b9c4b05be9bab`)
 
 ## Batch 6 direction and order
 
@@ -86,23 +86,21 @@ Animation stress fixture (223 Actions / 12,856 component records / 66 animation 
 
 These are desktop/headless Blender 5.3.0 results. Android runtime/performance validation has not been performed for Batch 6.
 
-## Remaining Batch 6 work
+## Explicitly deferred limitations and next-stage work
 
-- Complete geometry edge-case coverage: duplicate/storeID diagnostics, remaining parent-scale semantics, and additional real-project coverage. Mirror/face topology regression coverage from Batch 4 remains in place.
-- Finish any remaining project/player setting parity work. Current settings JSON is editable and validated, but the later sidebar pass still needs native per-field controls.
-- Map description fields to native Blender data while preserving unknown description JSON; current description JSON is editable as a Text datablock and schema-validated.
-- Map validated tag JSON into native Blender data if needed; current tag JSON is editable as Text datablocks and schema-validated.
-- Implement or explicitly scope template definitions/settings and generated-template geometry; raw JSON preservation alone is not feature completion.
-- Finish CPM `copyTransform` preview parity for visibility and unsupported color/material modes; position/rotation/scale and initial supported color material paths are implemented. Add dedicated fixtures before marking color parity complete.
-- Continue optimizing only against measured Blender 5.3 profiles, then rerun all exact-artifact regressions.
-- Do not start the full sidebar GUI redesign until the user-requested Batch 6 pass is complete.
+- Root scaling remains rejected because CPM root records have no root-scale field; nested parent scaling is guarded because applying it to descendants has not been represented safely. Edit Mode vertex changes are detected and rejected rather than silently lost.
+- Template definitions, texture setting, arguments, display elements, and per-argument part references are editable and round-trip. Existing generated elements are imported and linked by storeID. Resolving external template URLs and executing remote/custom template generators to create new geometry is not implemented.
+- `itemRenderer` values are validated and preserved, but Blender does not emulate the in-game item-renderer behavior.
+- The full sidebar GUI redesign remains deferred until the next stage, as requested. Scene/object custom properties provide the underlying editable data in this batch.
+- Android-specific Blender 5.3 installation, memory, rendering, and UI testing remains outstanding; desktop/headless success is not an Android compatibility claim.
+- The overall CPM feature matrix remains broader than Batch 6 and is not being marked base-CPM complete.
 
 ## Important limitations
 
 - Mesh vertex edits in Edit Mode are detected and rejected; they are not yet converted back into CPM cube geometry.
 - Root scale is detected and rejected; CPM root records do not expose a root-scale field.
-- `copyTransform` position/rotation/scale channels are previewed with Blender drivers. Visibility and color copy is now wired to per-element material drivers for supported untextured/recolor material modes; dedicated fixture coverage and broader material-mode parity are still pending. Visibility copy remains metadata-only.
-- Templates, tags, and description documents are currently retained as editable JSON Text datablocks; their schemas are validated, but templates are not loaded from external links or applied to generate geometry, and tags/description fields are not yet mapped to native Blender data.
+- `copyTransform` position/rotation/scale channels preview with Blender drivers; visibility is sampled from active Action/NLA curves by a frame-change handler; color preview supports flat, recolor, textured, and glow material paths. CPM in-game visual equivalence is not claimed.
+- Description, tag, and template fields are mirrored into editable Scene custom properties while original JSON Text datablocks preserve unknown fields. Existing template elements and parts are mapped by storeID; external template link resolution/generator execution is not implemented.
 - No Android validation claim is made for these Batch 6 changes.
 
 
@@ -121,3 +119,16 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Blender 5.3.0 headless fixture using legacy `r: true`: source RGB propagated to the target flat-color material; preview summary recorded the color channel.
 - CI run 323 passed on commit `8a503ee583cf13d6cbd16d786bb483aef4a74631`; artifact ID `16674472270` (`cpmproject-addon-copytransform-legacy-color`).
 - This addresses the legacy color-flag spelling only. `copyTransform` visibility preview and broader color/material modes remain unfinished; Batch 6 remains in progress.
+
+
+## 2026-12-13 continuation — Batch 6 completion and exact-artifact validation
+
+- CPM `copyTransform` color-copy accepts both legacy runtime key `r` and editor serializer key `color`. Preview now tints per-element materials for flat-color, recolor, textured non-recolor, and glow modes. Shared texture materials are copied before adding element-specific drivers so siblings are unaffected.
+- CPM `copyVis` is previewed using a dedicated frame-change handler. Animation visibility uses `cpm_anim_visible` action channels, while the handler samples active Action/NLA curves directly. This avoids a hidden source object freezing its own visibility animation. Target visibility is the conjunction of its own animated/static hidden state and the source's effective state, including parent visibility.
+- Description fields (name, description, copy protection, camera zoom/look/position), tag lists, template definitions, and template settings are mirrored into Scene custom properties while the source JSON Text datablocks retain unknown fields. Template `displayElems` and per-argument `parts` storeID references are mapped onto object custom properties and exported back from those object memberships.
+- Add-on unregister now removes the visibility handler as well as the texture-animation handler.
+- Exact CI artifact from run 339 was downloaded and ZIP-integrity checked. Blender 5.3.0 headless fixtures passed: copyVis static/animated state, direct Action and NLA visibility sampling (including hide → show), flat/recolor/textured/textured+glow copyColor, shared-material isolation, description/tag/template edits with unknown-field preservation, invalid document validation, and handler registration/unregistration.
+- Supplied Death Claw project on the exact artifact: 173 objects, 223 Actions, 150 Text datablocks; 223 animation visibility curves imported. Import 3.711 s, export 0.964 s. All 76 archive entries retained, no missing/added members; `config.json` semantically identical (only JSON serialization bytes differ); every other archive payload byte-identical.
+- CI run 339 passed; artifact ID `16675984375`. Desktop/headless Blender 5.3.0 tests passed. Android runtime/UI/performance has not been tested.
+
+**Batch 6 implementation status:** the planned import/export, project-document editing, copyTransform preview, archive-safety and validation scope is implemented and passed the exact-artifact regression checks above. This does not claim complete base-CPM feature parity. Known explicit limits are listed below.
