@@ -132,6 +132,24 @@ def auto_arrange_nodes(node_tree):
         node.location.y = y
         x += 400
 
+def process_single_tex(cube, uv, size, skin_size):
+    """Map the same square texture region to every cube face."""
+    mesh = cube.data
+    uv_layer = mesh.uv_layers.active.data
+    side = max(abs(float(v)) for v in size)
+    u0, v0 = float(uv[0]), float(uv[1])
+    coords = (
+        (u0, v0 + side),
+        (u0 + side, v0 + side),
+        (u0 + side, v0),
+        (u0, v0),
+    )
+    normalized = [(x / skin_size[0], 1.0 - y / skin_size[1]) for x, y in coords]
+    for face in mesh.polygons:
+        for corner, coord in enumerate(normalized):
+            uv_layer[face.loop_start + corner].uv = coord
+
+
 def process_faceuv(cube, faceUV, skin_size):
     mesh = cube.data
     uv_layer = mesh.uv_layers.active.data
@@ -516,9 +534,18 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_copy_transform'] = json.dumps(child.get('copyTransform')) if 'copyTransform' in child else ''
 
         if import_uvs:
-            process_uv(cube, uv, size, skin_size, mirror)
+            if bool(child.get('singleTex', False)):
+                process_single_tex(cube, uv, size, skin_size)
+            else:
+                process_uv(cube, uv, size, skin_size, mirror)
             if 'faceUV' in child:
                 process_faceuv(cube, child['faceUV'], skin_size)
+            # Baseline lets export distinguish an untouched UV layout from an edit.
+            cube['cpm_uv_baseline'] = json.dumps(
+                [[round(float(value), 8) for value in loop.uv]
+                 for loop in cube.data.uv_layers.active.data],
+                separators=(',', ':')
+            )
 
         if material is not None:
             cube.data.materials.append(material)
