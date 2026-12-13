@@ -524,9 +524,12 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
         cube['cpm_texture_size'] = int(child.get('textureSize', 1))
         cube['cpm_rscale'] = [float(child.get('rscale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
         cube['cpm_mesh_scale'] = [float(child.get('scale', {}).get(k, 1.0)) for k in ('x', 'y', 'z')]
-        # CPM's scale multiplier is visible as the Blender object scale. Keep
-        # its original value in cpm_mesh_scale for loss-minimizing export.
-        cube.scale = tuple(cube['cpm_mesh_scale'])
+        # CPM mesh scale and render scale both affect the visible result.
+        # Keep their source values separately; object scale is the preview product.
+        cube.scale = tuple(
+            cube['cpm_mesh_scale'][i] * cube['cpm_rscale'][i]
+            for i in range(3)
+        )
         cube['cpm_color'] = str(child.get('color', '0'))
         cube['cpm_glow'] = bool(child.get('glow', False))
         cube['cpm_recolor'] = bool(child.get('recolor', False))
