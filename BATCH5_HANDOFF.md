@@ -54,3 +54,13 @@
 - Animation transform preview currently uses linear Blender keyframe interpolation; visibility and color use constant interpolation. CPM animation-level interpolation/loop/layer/command/property behavior is preserved as metadata but not simulated.
 - No dedicated animation browser or animation-selection UI yet; imported NLA tracks are muted by default to protect the base pose.
 - Animated texture playback and Android-specific performance validation remain outstanding.
+
+
+## Continuation — animation UI, texture preview, and export optimization
+- Added a CPM animation selector and Preview/Stop controls in the CPM sidebar. Preview unmutes only the selected animation's NLA tracks; Stop mutes CPM tracks again.
+- Added non-destructive animated-texture preview for supported configured sheets, including horizontal/vertical frame strips and interpolated frame sampling. Preview uses separate image data and does not modify the original imported skin image.
+- Blender keyframe interpolation is mapped from CPM metadata for supported modes (linear, constant, sine, and Bézier approximation). This is a Blender preview approximation, not a claim of exact CPM runtime interpolation.
+- Targeted Blender 5.3 tests passed for texture preview preserving original image pixels and export preserving the original PNG byte-for-byte while preview is active. Targeted interpolation tests passed.
+- Export optimization commit `bf1e8473610585d8ea3e91b63efbbd2319cb6e5f`: build a per-Action F-curve lookup once and reuse it while sampling frame/component records, instead of repeatedly calling `fcurves.find()` in the inner loop. This is a structural optimization; a fresh before/after Blender timing and memory profile is still required before quantifying the gain.
+- GitHub Actions source compilation and exact-source package job passed for `bf1e847` (run 49089065783). Full Blender 5.3 regression suite and Android testing still need to be rerun against this exact commit.
+- Do not claim Batch 5 complete yet. Remaining gates: full Death Claw round-trip and edited animation regression on this exact source, metadata/interpolation edge fixtures, lifecycle/handler cleanup tests, and measured import/export/memory profile. Then optimize based on measurements and rerun all regressions.
