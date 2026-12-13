@@ -541,6 +541,7 @@ def _export_cpm_animations(scene, editable_json_files):
     """Write edited Blender Action samples back into their CPM animation JSON documents."""
     action_map = {}
     channelbag_map = {}
+    curve_maps = {}
     changed_actions = set()
     metadata_actions = {}
     for action in bpy.data.actions:
@@ -561,6 +562,13 @@ def _export_cpm_animations(scene, editable_json_files):
         if channelbag is None:
             continue
         channelbag_map[key] = channelbag
+        # Index each F-curve once. The frame/component loop below samples the
+        # same small set of channels many times; repeated collection.find()
+        # calls are avoidable overhead on large CPM projects.
+        curve_maps[key] = {
+            (curve.data_path, curve.array_index): curve
+            for curve in channelbag.fcurves
+        }
         if action.get('cpm_animation_curve_signature') != _cpm_action_signature(channelbag):
             changed_actions.add(key)
 
@@ -629,8 +637,9 @@ def _export_cpm_animations(scene, editable_json_files):
                 base_rotation = list(action.get('cpm_animation_base_rotation', (0.0, 0.0, 0.0)))
                 base_scale = list(action.get('cpm_animation_base_scale', (1.0, 1.0, 1.0)))
 
+                action_curves = curve_maps.get(key, {})
                 def sample(path, axis, fallback):
-                    curve = channelbag.fcurves.find(data_path=path, index=axis)
+                    curve = action_curves.get((path, axis))
                     return float(curve.evaluate(sample_frame)) if curve is not None else float(fallback)
 
                 old_pos = component.get('pos', {}) if isinstance(component.get('pos'), dict) else {}
@@ -652,10 +661,10 @@ def _export_cpm_animations(scene, editable_json_files):
                 component['rotation'] = {'x': cpm_rot[0], 'y': cpm_rot[1], 'z': cpm_rot[2]}
                 component['scale'] = {'x': cpm_scale[0], 'y': cpm_scale[1], 'z': cpm_scale[2]}
 
-                show_curve = channelbag.fcurves.find(data_path='hide_viewport', index=0)
+                show_curve = action_curves.get(('hide_viewport', 0))
                 if show_curve is not None:
                     component['show'] = bool(show_curve.evaluate(sample_frame) < 0.5)
-                color_curve = channelbag.fcurves.find(data_path='["cpm_anim_color_rgb"]', index=0)
+                color_curve = action_curves.get(('["cpm_anim_color_rgb"]', 0))
                 if color_curve is not None:
                     rgb = int(round(color_curve.evaluate(sample_frame))) & 0xFFFFFF
                     component['color'] = format(rgb, 'x')
