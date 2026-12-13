@@ -433,6 +433,7 @@ def load(context,
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
+            cube['cpm_root_base_rotation'] = list(cube.rotation_euler)
             cube['cpm_root_id'] = element_id
             cube['cpm_root_custom_part'] = bool(element.get('customPart', False))
             cube['cpm_root_dup'] = bool(element.get('dup', False))
@@ -523,6 +524,10 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             cube.data.materials.append(material)
 
         parent_without_movement(cube, parent)
+        cube['cpm_index'] = len(parent.children) - 1
+        cube['cpm_import_location'] = list(cube.location)
+        cube['cpm_import_rotation'] = list(cube.rotation_euler)
+        cube['cpm_import_scale'] = list(cube.scale)
 
         if child.get('hidden', False):
             cube.hide_set(True)
