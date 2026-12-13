@@ -1,0 +1,36 @@
+# CPMProject Blender Add-on — Batch 4 Handoff
+
+## Baseline
+- Branch: `rebuild/six-batch`
+- Batch 3 file-interchange validation is complete on Blender 5.3.0.
+- Batch 4 is in progress; do not call it complete until texture/material and template acceptance tests are finished.
+
+## Current implementation
+- Imports the optional `list_icon.png`, `cape.png`, `elytra.png`, `armor1.png`, and `armor2.png` sheets into packed Blender images and creates image materials.
+- Associates cape, elytra, and armor root groups with their corresponding sheet materials.
+- Stores pixel baselines for auxiliary sheets and `desc_icon.png`.
+- Restores original PNG bytes when an image is unchanged. Edited images are written with Blender `Image.save()`, not `save_render()`, avoiding scene color-management changes.
+- Builds per-element material previews for CPM `recolor` and `glow`: recolor multiplies the image texture by the CPM hex RGB value; glow links the resulting color to Principled emission.
+- `templates.json` and `template_settings.json` remain editable Blender Text datablocks and are written back to their original archive paths.
+
+## Blender 5.3.0 tests completed
+- Synthetic project included all five auxiliary texture sheets at CPM dimensions, a 256x256 `desc_icon.png`, and template JSON documents.
+- Unedited round-trip preserved exact bytes for `skin.png`, `list_icon.png`, `cape.png`, `elytra.png`, `armor1.png`, `armor2.png`, `desc_icon.png`, `templates.json`, and `template_settings.json`.
+- Editing one opaque pixel in `cape.png` and one in `desc_icon.png` changed only the corresponding pixel in each exported image.
+- Root material mapping verified: cape → `CPM_cape`, elytra_left → `CPM_elytra`, armor_helmet → `CPM_armor1`, armor_leggings_body → `CPM_armor2`.
+- Synthetic recolor/glow fixtures verified per-element material copies, multiply node, emission connection, and export of the original CPM flags/color values.
+- Python `compileall` and Blender 5.3 headless import/export tests passed.
+
+## Known limitations / remaining Batch 4 work
+- Material previews are approximations of CPM runtime effects. Glow uses Principled emission; CPM's exact runtime lighting behavior still needs in-game comparison.
+- Material variants are created at import. Editing the custom properties afterward does not yet live-update the material graph; add a refresh/update workflow or drivers.
+- Arbitrary Blender shader graphs are not yet baked non-destructively into CPM-supported PNG assets.
+- Alpha/transparency, texture-disabled behavior, and all per-sheet custom-grid/animation settings need dedicated fixtures and validation.
+- Templates are preserved and editable as JSON documents, but external template links are not resolved and CPM template-generated geometry/argument application is not implemented.
+- A CPM/Minecraft runtime load test remains necessary for end-to-end acceptance.
+
+## Next steps
+1. Verify texture-disabled and alpha/transparency semantics against CPM source.
+2. Add a safe, non-destructive material bake/export path with exact resolution validation.
+3. Improve editable template settings/argument representation without pretending external templates are applied.
+4. Add targeted fixtures for color, alpha, glow, recolor, texture slots, and template documents.
