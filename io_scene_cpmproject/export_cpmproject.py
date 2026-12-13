@@ -179,6 +179,8 @@ def _validate_cpm_json_document(path, document):
                 raise ValueError('description.json ' + key + ' must be a string')
         if 'zoom' in camera and not is_finite_number(camera['zoom']):
             raise ValueError('description.json cam.zoom must be finite')
+        if 'copyProt' in camera and not isinstance(camera['copyProt'], str):
+            raise ValueError('description.json cam.copyProt must be a string')
         for key in ('look', 'pos'):
             if key in camera:
                 vector = camera[key]
@@ -210,13 +212,22 @@ def _validate_cpm_json_document(path, document):
         display_elements = document.get('displayElems')
         if not isinstance(args, list) or not isinstance(display_elements, list):
             raise ValueError('template_settings.json requires args and displayElems lists')
+        if 'texture' in document and not isinstance(document['texture'], bool):
+            raise ValueError('template_settings.json texture must be a boolean')
+        for store_id in display_elements:
+            if isinstance(store_id, bool) or not isinstance(store_id, (int, float)) or not is_finite_number(store_id):
+                raise ValueError('template_settings.json displayElems entries must be numeric storeIDs')
         for arg in args:
             if (not isinstance(arg, dict) or not isinstance(arg.get('name'), str)
                     or not isinstance(arg.get('desc'), str) or not isinstance(arg.get('type'), str)
                     or not isinstance(arg.get('data'), dict)):
                 raise ValueError('template_settings.json argument entries are malformed')
-            if 'parts' in arg and not isinstance(arg['parts'], list):
-                raise ValueError('template_settings.json argument parts must be a list')
+            if 'parts' in arg:
+                if not isinstance(arg['parts'], list):
+                    raise ValueError('template_settings.json argument parts must be a list')
+                for store_id in arg['parts']:
+                    if isinstance(store_id, bool) or not isinstance(store_id, (int, float)) or not is_finite_number(store_id):
+                        raise ValueError('template_settings.json argument parts must contain numeric storeIDs')
     elif path == 'anim_enc.json':
         if 'freeLayers' in document and not isinstance(document['freeLayers'], list):
             raise ValueError('anim_enc.json freeLayers must be a list')
