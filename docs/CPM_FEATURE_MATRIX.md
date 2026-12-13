@@ -44,18 +44,18 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## Texture sheets and UV
 - [x] Skin image import, packed image/material, UV-grid handling, and byte-exact untouched texture round-trip; edited PNG export avoids scene color management.
-- [ ] Skin sheet: dimensions, custom grid, animation regions, frame time/count, direction and interpolation.
-- [ ] Cape sheet and cape texture.
+- [~] Skin custom-grid metadata is preserved and exported; Blender 5.3 fixture verified the grid survives re-import and mismatched image/grid aspect ratios are rejected. Native animation-region playback/editing remains unimplemented.
+- [x] Cape sheet import/material, byte-exact untouched round-trip, and edited alpha-channel export/re-import verified in Blender 5.3.
 - [x] Elytra sheet import/material association and byte-exact round-trip verified.
 - [x] List icon sheet (8x8) import and byte-exact round-trip verified.
 - [~] Optional armor1/armor2 sheet import and armor root-group material association verified; CPM-generated/default-sheet behavior still needs runtime comparison.
-- [ ] Per-element texture enable/disable and texture size behavior.
-- [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented. Blender 5.3 node tests verified alpha links survive base/recolor/glow variants using BLENDED mode; PNG API test verified transparent/semitransparent/opaque alpha import and edited-alpha save. CPM 1.21.11 uses Minecraft entityTranslucent, motivating the BLENDED setting. Full add-on archive fixture and CPM runtime equivalence remain.
+- [x] Per-element texture disable and `textureSize=0` flat-color preview/export/re-import verified; flat CPM RGB, recolor and glow flags survive.
+- [x] Alpha links, smooth BLENDED transparency, recolor multiply preview, and glow emission preview passed Blender 5.3 full add-on fixture tests, including transparent/semitransparent/opaque samples and edited-alpha export/re-import. CPM 1.21.11 uses Minecraft entityTranslucent. In-game visual equivalence remains untested.
 - [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
 - [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
 
-## Batch 4 progress (Blender 5.3.0)\n- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.\n- [x] Edited cape/icon PNG export tested without color-management shifts.\n- [x] Cape, elytra, and armor root-to-material assignments tested.\n- [~] Recolor/glow node previews and template JSON preservation are implemented; targeted alpha shader/PNG tests pass, but full add-on alpha archive fixture, runtime fidelity, live property updates, baking, and template generation remain.\n\n## Animation system
+## Batch 4 progress (Blender 5.3.0)\n- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.\n- [x] Edited cape/icon PNG export tested without color-management shifts.\n- [x] Cape, elytra, and armor root-to-material assignments tested.\n- [x] Recolor/glow preview refresh, all auxiliary sheet materials, template JSON preservation, alpha editing, and texture-disabled export/re-import passed Blender 5.3 fixture tests. Arbitrary shader baking and template-generated geometry/application remain deferred.\n\n## Animation system
 - [~] Original animation JSON files are retained in archive pass-through only.
 - [ ] Animation file families: vanilla poses (`v_`), custom poses (`c_`), gestures and special groups (`g_`).
 - [ ] Animation metadata: name/type, additive, duration, priority, loop, interpolator, layer default, order, property/group/command flags, layer control, max value, value interpolation, must-finish and hidden.
@@ -98,3 +98,11 @@ For each feature group:
 7. Test Blender 5.3 Android memory and UI behavior before calling it mobile-ready.
 
 **Current conclusion:** the bridge is an import/export foundation with opaque preservation for several unimplemented project files. It is not yet base-CPM feature complete. No user testing is requested until the matrix has been worked through and the release gates are met.
+
+
+## Batch 4 acceptance result (Blender 5.3.0)
+- [x] Exact branch add-on package from CI artifact passed real Death Claw import → export → re-import (170 meshes; no missing file payloads; unchanged skin PNG byte-identical).
+- [x] Synthetic full Batch 4 project passed untouched-asset preservation, all six sheet material alpha modes, cape/elytra/armor root mapping, alpha edit round-trip, texture=false/textureSize=0 with recolor+glow, editable template JSON, and custom-grid preservation/aspect-ratio guard.
+- [~] CPM runtime visual comparison remains outstanding. Arbitrary Blender shader baking, template link resolution/generated geometry, and texture animation playback are deferred; opaque source metadata is preserved but those effects are not simulated.
+
+**Batch 4 status:** implemented texture/material and template-document preservation scope is accepted on Blender 5.3.0. This does not claim full CPM feature completeness or in-game render equivalence.
