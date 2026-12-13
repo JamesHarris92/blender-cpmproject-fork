@@ -11,6 +11,7 @@ import base64
 import hashlib
 import zlib
 import uuid
+import stat
 
 alex_model = {
     'head': {
@@ -499,6 +500,37 @@ def apply_cpm_texture_animation_frame(scene):
 
 
 
+def _validate_cpm_archive(zip_file):
+    """Reject ambiguous or unsafe ZIP paths before mutating the Blender scene."""
+    infos = zip_file.infolist()
+    if len(infos) > 10000:
+        raise ValueError('CPM project contains too many archive entries (maximum 10000)')
+    seen = set()
+    has_config = False
+    for member in infos:
+        if member.is_dir():
+            continue
+        name = member.filename
+        normalized = name.replace(chr(92), '/')
+        parts = normalized.split('/')
+        if (not name or '\\' in name or normalized.startswith('/')
+                or '\x00' in normalized or '..' in parts
+                or (parts and ':' in parts[0])):
+            raise ValueError('Unsafe CPM archive path: ' + repr(name))
+        if normalized in seen:
+            raise ValueError('Duplicate CPM archive path: ' + normalized)
+        seen.add(normalized)
+        if member.flag_bits & 0x1:
+            raise ValueError('Encrypted CPM archive entries are not supported: ' + normalized)
+        unix_mode = member.external_attr >> 16
+        if stat.S_ISLNK(unix_mode):
+            raise ValueError('Symbolic links are not supported in CPM projects: ' + normalized)
+        if normalized == 'config.json':
+            has_config = True
+    if not has_config:
+        raise ValueError('config.json not found in cpmproject')
+
+
 def load(context,
          filepath,
          import_uvs = True,               # import face uvs
@@ -508,9 +540,7 @@ def load(context,
     """Main import function"""
 
     with zipfile.ZipFile(filepath) as zip_file:
-        if 'config.json' not in zip_file.namelist():
-            print('config.json not found in cpmproject')
-            return {"CANCELLED"}
+        _validate_cpm_archive(zip_file)
 
         material = None
         # Keep non-config archive members byte-for-byte in Blender Text datablocks.
@@ -527,7 +557,7 @@ def load(context,
         for member in zip_file.infolist():
             name = member.filename
             normalized = name.replace(chr(92), '/')
-            if member.is_dir() or name == 'config.json' or name.startswith('/') or '..' in normalized.split('/'):
+            if member.is_dir() or name == 'config.json':
                 continue
             payload = zip_file.read(member)
             text_name = 'CPM_ARCHIVE_' + hashlib.sha256(name.encode('utf-8')).hexdigest()[:16]
