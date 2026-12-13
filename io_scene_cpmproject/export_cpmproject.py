@@ -10,6 +10,22 @@ import os
 import base64
 import zlib
 
+def _cpm_transform_for_export(obj, data_path):
+    """Read original CPM transforms on channels currently overridden by preview drivers."""
+    values = [float(value) for value in getattr(obj, data_path)]
+    try:
+        mask = json.loads(obj.get('cpm_copy_transform_driver_axes', '{}'))
+        base = obj.get('cpm_copy_transform_base_' + data_path, [])
+    except (TypeError, ValueError):
+        return values
+    axes = mask.get(data_path, []) if isinstance(mask, dict) else []
+    if isinstance(base, (list, tuple)) and len(base) == 3:
+        for axis in range(3):
+            if axis < len(axes) and axes[axis]:
+                values[axis] = float(base[axis])
+    return values
+
+
 def _cpm_mesh_signature(mesh):
     """Stable signature of imported cube geometry, excluding UV/material edits."""
     payload = (
@@ -701,17 +717,19 @@ def add_child(child_obj, data, depth=0):
         else:
             child_data.pop('copyTransform', None)
     # Export object-level transform edits while retaining untouched CPM values.
+    export_location = _cpm_transform_for_export(child_obj, 'location')
     imported_location = child_obj.get('cpm_import_location')
     if imported_location is not None and len(imported_location) == 3:
-        delta = [child_obj.location[i] - float(imported_location[i]) for i in range(3)]
+        delta = [export_location[i] - float(imported_location[i]) for i in range(3)]
         if any(abs(v) > 1e-6 for v in delta):
             original_pos = child_data.get('pos', {})
             original = [float(original_pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
             child_data['pos'] = to_vec3([original[i] + v for i, v in enumerate(inv_zy(delta))])
 
+    export_rotation = _cpm_transform_for_export(child_obj, 'rotation_euler')
     imported_rotation = child_obj.get('cpm_import_rotation')
     if imported_rotation is not None and len(imported_rotation) == 3:
-        delta = [math.degrees(child_obj.rotation_euler[i] - float(imported_rotation[i])) for i in range(3)]
+        delta = [math.degrees(export_rotation[i] - float(imported_rotation[i])) for i in range(3)]
         if any(abs(v) > 1e-5 for v in delta):
             original = child_data.get('rotation', {})
             values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
@@ -719,7 +737,8 @@ def add_child(child_obj, data, depth=0):
 
     imported_scale = child_obj.get('cpm_import_scale')
     if imported_scale is not None and len(imported_scale) == 3:
-        ratios = [child_obj.scale[i] / float(imported_scale[i]) if abs(float(imported_scale[i])) > 1e-8 else 1.0 for i in range(3)]
+        export_scale = _cpm_transform_for_export(child_obj, 'scale')
+        ratios = [export_scale[i] / float(imported_scale[i]) if abs(float(imported_scale[i])) > 1e-8 else 1.0 for i in range(3)]
         if any(abs(v - 1.0) > 1e-6 for v in ratios) and len(child_obj.children):
             raise ValueError('Scaling a CPM parent element with nested children is not yet supported; edit its explicit CPM scale properties instead: ' + child_obj.name)
         if any(abs(v - 1.0) > 1e-6 for v in ratios):
