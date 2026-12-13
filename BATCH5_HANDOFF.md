@@ -91,3 +91,32 @@
 - Workflow run 249 passed for commit `34d9e551d35f771134a9d17638be02486a72ff88`. The exact downloaded artifact `cpmproject-addon-final.zip` was installed and enabled in Blender 5.3.0.
 - Full operator-path synthetic project test passed using the installed artifact: import operator → edit animation transform/priority and `anim_enc.json` → export operator → verify preserved unknown binary payload byte-for-byte → re-import exported project → verify edited Action values and metadata.
 - This closes the package-install and minimal end-to-end operator-path gates. It does not replace the real Death Claw full-project regression, which still requires the original test model.
+
+
+## Batch 5 completion — real Death Claw regression and channel-preserving export
+
+- User supplied the real `death_claw.cpmproject`; the exact latest CI artifact from commit `4382d292750e0eb1f0b0b096ed40d78eef89d0f5` was installed and enabled in Blender 5.3.0.
+- Untouched real-project import/export/re-import checks:
+  - Import: 3.188 s; export: 0.828 s.
+  - Peak process RSS: 357,692 KB.
+  - Imported 173 objects (171 meshes), 223 animation Actions, 150 Text datablocks, 3 images, and 3 materials.
+  - 223 Actions across the real project; validation reported zero duplicate IDs, zero unresolved component records, and zero malformed records.
+  - All 76 non-directory archive payloads retained; 75 payloads byte-identical and `config.json` semantically identical. No missing or added payloads.
+  - Skin PNG SHA-256 unchanged.
+- Edited real-project regression:
+  - Edited only the final X location key of the Running animation Action and changed animation priority to 7.
+  - Exported in 0.849 s, re-imported, and verified the edited position and metadata.
+  - After the per-curve preservation fix, the only JSON differences were the intended `/frames/6/components/0/pos/x` and `/priority`; all untouched rotation/scale/visibility/color values remained exactly unchanged.
+  - Peak process RSS: 362,292 KB.
+- Per-curve fidelity fix:
+  - Import now records a baseline signature for each Action F-curve.
+  - Export compares curves individually and rewrites only changed CPM channels. Unedited values in a changed Action remain exactly as stored in the source JSON.
+  - Backward compatibility remains for older Actions that only contain the original whole-Action signature.
+- Final latest-artifact Blender 5.3 regression:
+  - [x] Real Death Claw untouched archive round-trip.
+  - [x] Real Death Claw edited animation/metadata export and re-import.
+  - [x] Full synthetic transform/rotation/scale/visibility/color/priority/encoding edit test.
+  - [x] Duplicate/unresolved/malformed ID, zero-duration, interpolation, vertical texture preview, and handler lifecycle edge tests.
+  - [x] Stress test: 223 Actions, 66 animation files, 51 storeIDs, 12,856 component records. Untouched export 0.674 s; all-Actions-edited export 1.804 s.
+  - [x] Exact-source CI compile/package workflow passed, run 254.
+- **Batch 5 status:** accepted for Blender 5.3.0 after real-project and synthetic regression. Android device usability/performance validation remains an external follow-up, not a claim of completed testing.
