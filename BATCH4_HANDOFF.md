@@ -11,6 +11,7 @@
 - Stores pixel baselines for auxiliary sheets and `desc_icon.png`.
 - Restores original PNG bytes when an image is unchanged. Edited images are written with Blender `Image.save()`, not `save_render()`, avoiding scene color-management changes.
 - Builds per-element material previews for CPM `recolor` and `glow`: recolor multiplies the image texture by the CPM hex RGB value; glow links the resulting color to Principled emission.
+- Stores each element's base material and provides a compact 3D View `CPM` panel button to refresh selected material previews after editing `cpm_color`, `cpm_recolor`, or `cpm_glow` custom properties.
 - `templates.json` and `template_settings.json` remain editable Blender Text datablocks and are written back to their original archive paths.
 
 ## Blender 5.3.0 tests completed
@@ -19,11 +20,12 @@
 - Editing one opaque pixel in `cape.png` and one in `desc_icon.png` changed only the corresponding pixel in each exported image.
 - Root material mapping verified: cape → `CPM_cape`, elytra_left → `CPM_elytra`, armor_helmet → `CPM_armor1`, armor_leggings_body → `CPM_armor2`.
 - Synthetic recolor/glow fixtures verified per-element material copies, multiply node, emission connection, and export of the original CPM flags/color values.
+- Refresh control test changed `belly_lower` from `ff8800` to `00ff00`, removed glow emission, and exported the edited color/flags correctly.
 - Python `compileall` and Blender 5.3 headless import/export tests passed.
 
 ## Known limitations / remaining Batch 4 work
 - Material previews are approximations of CPM runtime effects. Glow uses Principled emission; CPM's exact runtime lighting behavior still needs in-game comparison.
-- Material variants are created at import. Editing the custom properties afterward does not yet live-update the material graph; add a refresh/update workflow or drivers.
+- Material variants are created at import. Editing the custom properties does not live-update automatically; select the affected meshes and press the CPM sidebar's refresh button.
 - Arbitrary Blender shader graphs are not yet baked non-destructively into CPM-supported PNG assets.
 - Alpha/transparency, texture-disabled behavior, and all per-sheet custom-grid/animation settings need dedicated fixtures and validation.
 - Templates are preserved and editable as JSON documents, but external template links are not resolved and CPM template-generated geometry/argument application is not implemented.
