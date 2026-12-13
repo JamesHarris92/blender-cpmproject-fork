@@ -704,7 +704,8 @@ def apply_cpm_visibility_copy_frame(scene):
     def chain_visible(obj):
         current = obj
         while current is not None:
-            if not bool(current.get('cpm_anim_visible', True)):
+            if (not bool(current.get('cpm_anim_visible', True))
+                    or bool(current.get('cpm_hidden', False))):
                 return False
             current = current.parent
         return True
