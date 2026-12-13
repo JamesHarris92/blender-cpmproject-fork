@@ -401,7 +401,8 @@ def setup_cpm_texture_animation_previews(scene, texture_materials, texture_image
             preview.update()
         sheets.append({'sheet': sheet_name, 'base': base.name, 'preview': preview.name, 'animations': valid})
 
-    scene.cpm_texture_animation_preview = False if hasattr(scene, 'cpm_texture_animation_preview') else False
+    if hasattr(scene, 'cpm_texture_animation_preview'):
+        scene.cpm_texture_animation_preview = False
     scene['cpm_texture_animation_previews'] = json.dumps(sheets, separators=(',', ':'))
     for handler in list(bpy.app.handlers.frame_change_post):
         if getattr(handler, '__name__', '') == 'apply_cpm_texture_animation_frame':
