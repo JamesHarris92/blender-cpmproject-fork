@@ -383,6 +383,7 @@ def add_child(child_obj, data, depth=0):
     if not isinstance(child_data, dict):
         child_data = copy.deepcopy(child_template)
     # Children are rebuilt from the current Blender hierarchy below.
+    had_children = 'children' in child_data
     child_data.pop('children', None)
 
     print('{} {}'.format(' '*depth, child_obj.name))
@@ -412,9 +413,17 @@ def add_child(child_obj, data, depth=0):
         if json_key in child_data and prop_key in child_obj:
             child_data[json_key] = convert(child_obj[prop_key])
     if 'rscale' in child_data:
-        child_data['rscale'] = to_vec3(list(child_obj.get('cpm_rscale', [1.0, 1.0, 1.0])))
+        original = child_data['rscale']
+        original_values = [float(original.get(k, 1.0)) for k in ('x', 'y', 'z')]
+        current_values = list(child_obj.get('cpm_rscale', original_values))
+        if any(abs(float(current_values[i]) - original_values[i]) > 1e-7 for i in range(3)):
+            child_data['rscale'] = to_vec3(current_values)
     if 'scale' in child_data:
-        child_data['scale'] = to_vec3(list(child_obj.get('cpm_mesh_scale', [1.0, 1.0, 1.0])))
+        original = child_data['scale']
+        original_values = [float(original.get(k, 1.0)) for k in ('x', 'y', 'z')]
+        current_values = list(child_obj.get('cpm_mesh_scale', original_values))
+        if any(abs(float(current_values[i]) - original_values[i]) > 1e-7 for i in range(3)):
+            child_data['scale'] = to_vec3(current_values)
     face_uv_json = child_obj.get('cpm_face_uv', '')
     if face_uv_json:
         try:
@@ -502,10 +511,9 @@ def add_child(child_obj, data, depth=0):
         child_obj.children,
         key=lambda obj: (0, int(obj.get('cpm_index', 0))) if 'cpm_index' in obj else (1, obj.name)
     )
+    if ordered_children or had_children:
+        child_data['children'] = []
     for child in ordered_children:
-        if 'children' not in child_data:
-            child_data['children'] = []
-
         child_child_data = add_child(child, data, depth+1)
         if child_child_data is not None:
             child_data['children'].append(child_child_data)
@@ -750,12 +758,14 @@ def load(context,
                     if json_key in element and prop_key in root_object:
                         element[json_key] = convert(root_object[prop_key])
 
-                # Rebuild only the matched root's child tree.
-                element['children'] = []
+                # Rebuild the root's child tree without inventing an empty key.
+                had_children = 'children' in element
                 ordered_children = sorted(
                     root_object.children,
                     key=lambda obj: (0, int(obj.get('cpm_index', 0))) if 'cpm_index' in obj else (1, obj.name)
                 )
+                if ordered_children or had_children:
+                    element['children'] = []
                 for child in ordered_children:
                     child_data = add_child(child, data)
                     if child_data is not None:
