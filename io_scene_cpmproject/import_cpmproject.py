@@ -825,7 +825,7 @@ def load(context,
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, import_id)
                 objects.extend(child_objects)
 
-    _import_cpm_animations(context.scene, editable_json_files)
+    _import_cpm_animations(context.scene, editable_json_files, import_id)
     return {"FINISHED"}
 
 
@@ -861,10 +861,12 @@ def _cpm_curve_signatures(channelbag):
     return signatures
 
 
-def _import_cpm_animations(scene, editable_json_files):
+def _import_cpm_animations(scene, editable_json_files, import_id=None):
     """Create one editable Blender Action per CPM animation component."""
     objects_by_store_id = {}
     for obj in bpy.data.objects:
+        if import_id and obj.get('cpm_import_id', '') != import_id:
+            continue
         raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
         if raw_id is None:
             continue
@@ -935,6 +937,8 @@ def _import_cpm_animations(scene, editable_json_files):
                 base_rotation = list(obj.rotation_euler)
                 base_scale = list(obj.scale)
                 action['cpm_animation_file'] = archive_path
+                if import_id:
+                    action['cpm_import_id'] = import_id
                 action['cpm_animation_store_id'] = store_id
                 action['cpm_animation_frame_count'] = frame_count
                 action['cpm_animation_duration_ms'] = duration_ms
