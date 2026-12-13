@@ -42,7 +42,11 @@ class ImportCPMProject(Operator, ImportHelper):
 
     def execute(self, context):
         args = self.as_keywords()
-        return import_cpmproject.load(context, **args)
+        try:
+            return import_cpmproject.load(context, **args)
+        except Exception as exc:
+            self.report({'ERROR'}, "CPM import failed: {}".format(exc))
+            return {'CANCELLED'}
 
 class RefreshCPMMaterialPreview(Operator):
     """Refresh selected CPM material previews after editing CPM custom properties"""
