@@ -407,9 +407,18 @@ def add_child(child_obj, data, depth=0):
         ('locked', 'cpm_locked', bool),
         ('nameColor', 'cpm_name_color', int),
     )
+    child_defaults = {
+        'show': True, 'texture': True, 'textureSize': 1, 'color': '0',
+        'glow': False, 'recolor': False, 'hidden': False, 'singleTex': False,
+        'extrude': False, 'locked': False, 'nameColor': 0,
+    }
     for json_key, prop_key, convert in child_fields:
-        if json_key in child_data and prop_key in child_obj:
-            child_data[json_key] = convert(child_obj[prop_key])
+        if prop_key in child_obj:
+            value = convert(child_obj[prop_key])
+            # Preserve explicitly-present defaults, but also allow a user to add
+            # a previously absent CPM property by changing it from its default.
+            if json_key in child_data or value != child_defaults[json_key]:
+                child_data[json_key] = value
     if 'rscale' in child_data:
         original = child_data['rscale']
         original_values = [float(original.get(k, 1.0)) for k in ('x', 'y', 'z')]
@@ -1021,9 +1030,17 @@ def load(context,
                     ('name', 'cpm_root_name', str),
                     ('nameColor', 'cpm_root_name_color', int),
                 )
+                root_defaults = {
+                    'customPart': False, 'dup': False,
+                    'storeID': {'head': 0, 'body': 1, 'left_arm': 2, 'right_arm': 3, 'left_leg': 4, 'right_leg': 5}.get(str(element.get('id', '')).lower(), 0),
+                    'showInEditor': True, 'locked': False, 'disableVanillaAnim': False,
+                    'name': '', 'nameColor': 0,
+                }
                 for json_key, prop_key, convert in root_fields:
-                    if json_key in element and prop_key in root_object:
-                        element[json_key] = convert(root_object[prop_key])
+                    if prop_key in root_object:
+                        value = convert(root_object[prop_key])
+                        if json_key in element or value != root_defaults[json_key]:
+                            element[json_key] = value
 
                 # Rebuild the root's child tree without inventing an empty key.
                 had_children = 'children' in element
