@@ -675,10 +675,14 @@ def add_child(child_obj, data, depth=0):
         edited_face_uv = extract_face_uv(child_obj, (width, height))
         if edited_face_uv is not None:
             child_data['faceUV'] = edited_face_uv
-    item_renderer = child_obj.get('cpm_item_renderer', '')
+    item_renderer = str(child_obj.get('cpm_item_renderer', '')).strip()
     if 'itemRenderer' in child_data or item_renderer:
         if item_renderer:
-            child_data['itemRenderer'] = str(item_renderer)
+            allowed_item_renderers = {'left_hand', 'right_hand', 'head', 'any_slot', 'tool_slot',
+                                      'left_shoulder', 'right_shoulder', 'api_slot'}
+            if item_renderer.lower() not in allowed_item_renderers:
+                raise ValueError('Unsupported CPM itemRenderer slot on ' + child_obj.name + ': ' + item_renderer)
+            child_data['itemRenderer'] = item_renderer.lower()
         else:
             child_data.pop('itemRenderer', None)
     copy_transform_json = child_obj.get('cpm_copy_transform', '')
