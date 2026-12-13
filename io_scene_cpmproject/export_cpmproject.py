@@ -387,12 +387,42 @@ def add_child(child_obj, data, depth=0):
             child_data['copyTransform'] = json.loads(copy_transform_json)
         except (TypeError, ValueError):
             pass
-    # Preserve original CPM transform, dimensions, offsets, UV origin and faceUV.
+    # Export object-level transform edits while retaining untouched CPM values.
+    imported_location = child_obj.get('cpm_import_location')
+    if imported_location is not None and len(imported_location) == 3:
+        delta = [child_obj.location[i] - float(imported_location[i]) for i in range(3)]
+        if any(abs(v) > 1e-6 for v in delta):
+            original_pos = child_data.get('pos', {})
+            original = [float(original_pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
+            child_data['pos'] = to_vec3([original[i] + v for i, v in enumerate(zy(delta))])
+
+    imported_rotation = child_obj.get('cpm_import_rotation')
+    if imported_rotation is not None and len(imported_rotation) == 3:
+        delta = [math.degrees(child_obj.rotation_euler[i] - float(imported_rotation[i])) for i in range(3)]
+        if any(abs(v) > 1e-5 for v in delta):
+            original = child_data.get('rotation', {})
+            values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
+            child_data['rotation'] = to_vec3([values[i] + v for i, v in enumerate(zy(delta))])
+
+    imported_scale = child_obj.get('cpm_import_scale')
+    if imported_scale is not None and len(imported_scale) == 3:
+        ratios = [child_obj.scale[i] / float(imported_scale[i]) if abs(float(imported_scale[i])) > 1e-8 else 1.0 for i in range(3)]
+        if any(abs(v - 1.0) > 1e-6 for v in ratios):
+            original = child_data.get('size', {})
+            values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
+            child_data['size'] = to_vec3([values[i] * ratios[j] for i, j in enumerate((0, 2, 1))])
+
+    child_data['hidden'] = bool(child_obj.hide_get())
+
     # These are not yet safely editable through the Blender mesh representation;
     # regenerating them on every export caused lossy round-trips.
 
     # children
-    for child in child_obj.children:
+    ordered_children = sorted(
+        child_obj.children,
+        key=lambda obj: (0, int(obj.get('cpm_index', 0))) if 'cpm_index' in obj else (1, obj.name)
+    )
+    for child in ordered_children:
         if 'children' not in child_data:
             child_data['children'] = []
 
@@ -588,13 +618,21 @@ def load(context,
                     continue
 
                 element['show'] = not root_object.hide_get()
-                root_rotation = [math.degrees(v) for v in root_object.rotation_euler]
-                element['rotation'] = to_vec3(zy(root_rotation))
+                base_rotation = root_object.get('cpm_root_base_rotation')
+                if base_rotation is not None and len(base_rotation) == 3:
+                    delta = [math.degrees(root_object.rotation_euler[i] - float(base_rotation[i])) for i in range(3)]
+                    if any(abs(v) > 1e-5 for v in delta):
+                        original = element.get('rotation', {})
+                        values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
+                        element['rotation'] = to_vec3([values[i] + v for i, v in enumerate(zy(delta))])
 
                 base_location = root_object.get('cpm_root_base_location')
                 if base_location is not None and len(base_location) == 3:
                     delta = [root_object.location[i] - float(base_location[i]) for i in range(3)]
-                    element['pos'] = to_vec3(zy(delta))
+                    if any(abs(v) > 1e-6 for v in delta):
+                        original = element.get('pos', {})
+                        values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
+                        element['pos'] = to_vec3([values[i] + v for i, v in enumerate(zy(delta))])
                 elif element.get('id') in alex_model:
                     model_pos = vec3_add(inv_zy(alex_model[element['id']]['pos']), [0, 0, 24])
                     pos = vec3_sub(root_object.location, model_pos)
@@ -617,7 +655,11 @@ def load(context,
 
                 # Rebuild only the matched root's child tree.
                 element['children'] = []
-                for child in root_object.children:
+                ordered_children = sorted(
+                    root_object.children,
+                    key=lambda obj: (0, int(obj.get('cpm_index', 0))) if 'cpm_index' in obj else (1, obj.name)
+                )
+                for child in ordered_children:
                     child_data = add_child(child, data)
                     if child_data is not None:
                         element['children'].append(child_data)
