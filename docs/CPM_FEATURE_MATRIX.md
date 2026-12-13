@@ -200,3 +200,11 @@ For each feature group:
 - [~] Android runtime, memory, rendering, and UI behavior have not been validated. The full sidebar GUI redesign remains the next stage.
 
 **Batch 6 scope result:** import/export, editable project documents, copyTransform preview, validation, archive safety, and measured real-project round-trip are accepted on desktop/headless Blender 5.3.0. This does not mark the entire CPM feature matrix complete.
+
+## Batch 7 progress — first UI and hierarchy milestone (2026-12-13)
+- [x] Editable CPM Element Properties sidebar for imported roots and cube children.
+- [x] Root and child identity, metadata, rendering flags, scale properties and advanced JSON fields surfaced in Blender UI.
+- [x] Safe subtree duplication with fresh unique storeIDs and independent mesh copies.
+- [x] Exact installable ZIP tested through Blender Preferences; Death Claw import/export and 147-element subtree duplication round-trip passed on Blender 5.3.0.
+- [ ] Create-element workflow, rename/reparent/lock/visibility operations, full property inventory, root/nested scale parity, and geometry fixtures remain outstanding.
+- [ ] Android installation/UI/performance validation remains outstanding.
