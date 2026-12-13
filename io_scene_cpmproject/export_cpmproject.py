@@ -564,6 +564,8 @@ def add_child(child_obj, data, depth=0):
     imported_scale = child_obj.get('cpm_import_scale')
     if imported_scale is not None and len(imported_scale) == 3:
         ratios = [child_obj.scale[i] / float(imported_scale[i]) if abs(float(imported_scale[i])) > 1e-8 else 1.0 for i in range(3)]
+        if any(abs(v - 1.0) > 1e-6 for v in ratios) and len(child_obj.children):
+            raise ValueError('Scaling a CPM parent element with nested children is not yet supported; edit its explicit CPM scale properties instead: ' + child_obj.name)
         if any(abs(v - 1.0) > 1e-6 for v in ratios):
             original = child_data.get('size', {})
             values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
