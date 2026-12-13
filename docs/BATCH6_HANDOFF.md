@@ -59,8 +59,8 @@ Synthetic fixtures passed:
 - Slim/default/unknown skin type arm geometry (3/4/4 units).
 - Root-scale rejection.
 - Config/version/hierarchy validation before scene mutation.
-- Description/tag/template/animation document schema checks and project setting range/finite-vector validation.
-- Atomic export failure preserving an existing destination.
+- Description/tag/template/animation document schema checks and project setting range/finite-vector validation, including a real export test that rejects invalid settings and preserves the previous destination.
+- Atomic export failure preserving an existing destination, including invalid document/settings JSON.
 - Duplicate-root-dependent `removeArmorOffset` defaults.
 - Invalid 128x128 icon preservation and exact 256x256 icon round-trip.
 
@@ -78,7 +78,7 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 
 ## Remaining Batch 6 work
 
-- Complete geometry edge-case coverage: duplicate/storeID diagnostics, remaining parent-scale semantics, mirror/face topology regressions, and additional real-project coverage.
+- Complete geometry edge-case coverage: duplicate/storeID diagnostics, remaining parent-scale semantics, and additional real-project coverage. Mirror/face topology regression coverage from Batch 4 remains in place.
 - Finish any remaining project/player setting parity work. Current settings JSON is editable and validated, but the later sidebar pass still needs native per-field controls.
 - Map description fields to native Blender data while preserving unknown description JSON; current description JSON is editable as a Text datablock and schema-validated.
 - Map validated tag JSON into native Blender data if needed; current tag JSON is editable as Text datablocks and schema-validated.
