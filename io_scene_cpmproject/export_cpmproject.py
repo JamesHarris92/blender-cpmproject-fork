@@ -610,8 +610,9 @@ def _export_cpm_animations(scene, editable_json_files):
                 scale = [sample('scale', i, base_scale[i]) for i in range(3)]
                 delta_loc = [loc[i] - base_location[i] for i in range(3)]
                 delta_rot = [math.degrees(rot[i] - base_rotation[i]) for i in range(3)]
-                cpm_pos = [delta_loc[0], delta_loc[2], -delta_loc[1]]
-                cpm_rot = [delta_rot[0], delta_rot[2], -delta_rot[1]]
+                # Invert the import axis map (Blender x,y,z <- CPM x,z,-y).
+                cpm_pos = [delta_loc[0], -delta_loc[2], delta_loc[1]]
+                cpm_rot = [delta_rot[0], -delta_rot[2], delta_rot[1]]
                 cpm_scale = [scale[i] / base_scale[i] if abs(base_scale[i]) > 1e-8 else old_scale_values[i] for i in range(3)]
                 component['pos'] = {'x': cpm_pos[0], 'y': cpm_pos[1], 'z': cpm_pos[2]}
                 component['rotation'] = {'x': cpm_rot[0], 'y': cpm_rot[1], 'z': cpm_rot[2]}
