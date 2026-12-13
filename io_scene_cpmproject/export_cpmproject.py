@@ -522,6 +522,14 @@ def add_child(child_obj, data, depth=0):
 
 
 
+def _cpm_action_signature(channelbag):
+    payload = []
+    for curve in sorted(channelbag.fcurves, key=lambda item: (item.data_path, item.array_index)):
+        points = [[float(point.co.x), float(point.co.y), str(point.interpolation)] for point in curve.keyframe_points]
+        payload.append([curve.data_path, curve.array_index, points])
+    return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
 def _export_cpm_animations(scene, editable_json_files):
     """Write edited Blender Action samples back into their CPM animation JSON documents."""
     action_map = {}
@@ -578,6 +586,8 @@ def _export_cpm_animations(scene, editable_json_files):
                     continue
                 channelbag = action.layers[0].strips[0].channelbag(slot)
                 if channelbag is None:
+                    continue
+                if action.get('cpm_animation_curve_signature') == _cpm_action_signature(channelbag):
                     continue
                 base_location = list(action.get('cpm_animation_base_location', (0.0, 0.0, 0.0)))
                 base_rotation = list(action.get('cpm_animation_base_rotation', (0.0, 0.0, 0.0)))
