@@ -43,19 +43,19 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Unknown future properties preserved without clobbering known editable values.
 
 ## Texture sheets and UV
-- [~] Skin image import and basic material; skin UV grid handling.
+- [x] Skin image import, packed image/material, UV-grid handling, and byte-exact untouched texture round-trip; edited PNG export avoids scene color management.
 - [ ] Skin sheet: dimensions, custom grid, animation regions, frame time/count, direction and interpolation.
 - [ ] Cape sheet and cape texture.
-- [ ] Elytra sheet and texture.
-- [ ] List icon sheet (8x8).
-- [ ] Armor1/armor2 generated/default sheets and their root-group assignments.
+- [x] Elytra sheet import/material association and byte-exact round-trip verified.
+- [x] List icon sheet (8x8) import and byte-exact round-trip verified.
+- [~] Optional armor1/armor2 sheet import and armor root-group material association verified; CPM-generated/default-sheet behavior still needs runtime comparison.
 - [ ] Per-element texture enable/disable and texture size behavior.
-- [ ] Texture alpha, transparency, glow/emission, recolor and single-texture semantics.
-- [ ] Blender node/material representation for every CPM texture/render behavior.
+- [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented; exact CPM runtime equivalence and alpha/transparency fixtures remain.
+- [~] Base image materials and per-element glow/recolor material previews implemented; other CPM render behaviors remain.
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
 - [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
 
-## Animation system
+## Batch 4 progress (Blender 5.3.0)\n- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.\n- [x] Edited cape/icon PNG export tested without color-management shifts.\n- [x] Cape, elytra, and armor root-to-material assignments tested.\n- [~] Recolor/glow node previews and template JSON preservation are implemented; runtime fidelity, live property updates, baking, and template generation remain.\n\n## Animation system
 - [~] Original animation JSON files are retained in archive pass-through only.
 - [ ] Animation file families: vanilla poses (`v_`), custom poses (`c_`), gestures and special groups (`g_`).
 - [ ] Animation metadata: name/type, additive, duration, priority, loop, interpolator, layer default, order, property/group/command flags, layer control, max value, value interpolation, must-finish and hidden.
@@ -78,7 +78,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Validate numeric ranges and CPM defaults.
 
 ## Descriptions, tags, templates
-- [~] Archive members retained but not editable.
+- [~] Archive members retained; description/tags/templates JSON are editable Blender Text datablocks. Template links and generated geometry are not yet applied.
 - [ ] `description.json`: name, description, camera zoom/look/position and copy-protection mode.
 - [ ] `desc_icon.png`: exact 256x256 icon handling.
 - [ ] `tags/items.json`, `blocks.json`, `entities.json`, `biomes.json`.
