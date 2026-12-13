@@ -744,7 +744,7 @@ def load(context,
                 cube.empty_display_size = 0.5
                 cube.location = vec3_zy(vec3_add(pos, offset))
                 cube.rotation_euler = Euler(tuple(math.radians(v) for v in vec3_zy(rotation)), 'XYZ')
-                context.collection.objects.link(cube)
+                context.scene.collection.objects.link(cube)
             else:
                 cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
