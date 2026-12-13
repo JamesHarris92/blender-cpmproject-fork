@@ -130,7 +130,21 @@ class CPMPreviewAnimation(Operator):
         scene.frame_start = max(1, int(start))
         scene.frame_end = max(scene.frame_start + 1, int(end + 1))
         scene.frame_set(scene.frame_start)
-        self.report({'INFO'}, "Previewing {} CPM track(s)".format(matched))
+
+        # Selecting and unmuting NLA tracks only prepares the preview; it does
+        # not advance the timeline. Start Blender's playback explicitly so the
+        # button visibly plays the animation on desktop and Android builds.
+        screen = context.screen
+        if screen is None:
+            self.report({'WARNING'}, "Animation tracks enabled, but no UI screen is available to start playback")
+            return {'CANCELLED'}
+        if not screen.is_animation_playing:
+            try:
+                bpy.ops.screen.animation_play()
+            except RuntimeError as exc:
+                self.report({'WARNING'}, "Tracks enabled, but playback could not start: {}".format(exc))
+                return {'CANCELLED'}
+        self.report({'INFO'}, "Playing {} CPM track(s)".format(matched))
         return {'FINISHED'}
 
 
@@ -141,6 +155,9 @@ class CPMStopAnimationPreview(Operator):
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
+        screen = context.screen
+        if screen is not None and screen.is_animation_playing:
+            bpy.ops.screen.animation_play()
         muted = 0
         for obj in context.scene.objects:
             animation_data = obj.animation_data
