@@ -665,18 +665,35 @@ def load(context,
                 imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
             except (TypeError, ValueError):
                 imported_texture_map = {}
+            try:
+                texture_pixel_hashes = json.loads(scene.get('cpm_texture_pixel_hashes', '{}'))
+            except (TypeError, ValueError):
+                texture_pixel_hashes = {}
             for sheet_name, image_name in imported_texture_map.items():
                 if sheet_name == 'skin':
                     continue
                 image = bpy.data.images.get(image_name)
                 if image is None:
                     continue
-                temp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-                temp_path = temp.name
-                temp.close()
-                extra_temp_paths.append(temp_path)
-                image.save_render(temp_path, scene=None)
-                zip_file.write(temp_path, sheet_name + '.png')
+                original_payload = None
+                if texture_pixel_hashes.get(sheet_name) and _image_pixel_hash(image) == texture_pixel_hashes[sheet_name]:
+                    for entry in archive_entries:
+                        if isinstance(entry, dict) and entry.get('path') == sheet_name + '.png':
+                            text_block = bpy.data.texts.get(entry.get('text', ''))
+                            if text_block is not None:
+                                original_payload = _decode_archive_payload(entry, text_block)
+                            break
+                if original_payload is not None:
+                    zip_file.writestr(sheet_name + '.png', original_payload)
+                else:
+                    temp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                    temp_path = temp.name
+                    temp.close()
+                    extra_temp_paths.append(temp_path)
+                    image.filepath_raw = temp_path
+                    image.file_format = 'PNG'
+                    image.save()
+                    zip_file.write(temp_path, sheet_name + '.png')
 
             # Write editable CPM JSON documents back to their original archive paths.
             try:
@@ -699,12 +716,26 @@ def load(context,
             if icon_image is not None:
                 if tuple(icon_image.size) != (256, 256):
                     raise ValueError('CPM desc_icon.png must remain exactly 256x256 pixels')
-                icon_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-                icon_path = icon_file.name
-                icon_file.close()
-                extra_temp_paths.append(icon_path)
-                icon_image.save_render(icon_path, scene=None)
-                zip_file.write(icon_path, 'desc_icon.png')
+                original_icon = None
+                icon_baseline = scene.get('cpm_desc_icon_pixel_hash', '')
+                if icon_baseline and _image_pixel_hash(icon_image) == icon_baseline:
+                    for entry in archive_entries:
+                        if isinstance(entry, dict) and entry.get('path') == 'desc_icon.png':
+                            text_block = bpy.data.texts.get(entry.get('text', ''))
+                            if text_block is not None:
+                                original_icon = _decode_archive_payload(entry, text_block)
+                            break
+                if original_icon is not None:
+                    zip_file.writestr('desc_icon.png', original_icon)
+                else:
+                    icon_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                    icon_path = icon_file.name
+                    icon_file.close()
+                    extra_temp_paths.append(icon_path)
+                    icon_image.filepath_raw = icon_path
+                    icon_image.file_format = 'PNG'
+                    icon_image.save()
+                    zip_file.write(icon_path, 'desc_icon.png')
 
             # Preserve texture-sheet settings, including animation definitions and custom grids.
             raw_texture_settings = scene.get('cpm_texture_settings', '')
