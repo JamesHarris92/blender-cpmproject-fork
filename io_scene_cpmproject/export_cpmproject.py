@@ -350,19 +350,28 @@ def add_child(child_obj, data, depth=0):
         child_data['name'] = str(child_obj['cpm_name'])
     if 'cpm_store_id' in child_obj:
         child_data['storeID'] = int(child_obj['cpm_store_id'])
-    child_data['show'] = bool(child_obj.get('cpm_show_in_editor', child_data.get('show', True)))
-    child_data['texture'] = bool(child_obj.get('cpm_texture', child_data.get('texture', True)))
-    child_data['textureSize'] = int(child_obj.get('cpm_texture_size', child_data.get('textureSize', 1)))
-    child_data['rscale'] = to_vec3(list(child_obj.get('cpm_rscale', [1.0, 1.0, 1.0])))
-    child_data['scale'] = to_vec3(list(child_obj.get('cpm_mesh_scale', [1.0, 1.0, 1.0])))
-    child_data['color'] = str(child_obj.get('cpm_color', child_data.get('color', '0')))
-    child_data['glow'] = bool(child_obj.get('cpm_glow', child_data.get('glow', False)))
-    child_data['recolor'] = bool(child_obj.get('cpm_recolor', child_data.get('recolor', False)))
-    child_data['hidden'] = bool(child_obj.get('cpm_hidden', child_data.get('hidden', False)))
-    child_data['singleTex'] = bool(child_obj.get('cpm_single_tex', child_data.get('singleTex', False)))
-    child_data['extrude'] = bool(child_obj.get('cpm_extrude', child_data.get('extrude', False)))
-    child_data['locked'] = bool(child_obj.get('cpm_locked', child_data.get('locked', False)))
-    child_data['nameColor'] = int(child_obj.get('cpm_name_color', child_data.get('nameColor', 0)) or 0)
+    # Only rewrite fields that existed in the source node. This avoids inventing
+    # default-valued CPM keys during a no-edit round trip.
+    child_fields = (
+        ('show', 'cpm_show_in_editor', bool),
+        ('texture', 'cpm_texture', bool),
+        ('textureSize', 'cpm_texture_size', int),
+        ('color', 'cpm_color', str),
+        ('glow', 'cpm_glow', bool),
+        ('recolor', 'cpm_recolor', bool),
+        ('hidden', 'cpm_hidden', bool),
+        ('singleTex', 'cpm_single_tex', bool),
+        ('extrude', 'cpm_extrude', bool),
+        ('locked', 'cpm_locked', bool),
+        ('nameColor', 'cpm_name_color', int),
+    )
+    for json_key, prop_key, convert in child_fields:
+        if json_key in child_data and prop_key in child_obj:
+            child_data[json_key] = convert(child_obj[prop_key])
+    if 'rscale' in child_data:
+        child_data['rscale'] = to_vec3(list(child_obj.get('cpm_rscale', [1.0, 1.0, 1.0])))
+    if 'scale' in child_data:
+        child_data['scale'] = to_vec3(list(child_obj.get('cpm_mesh_scale', [1.0, 1.0, 1.0])))
     face_uv_json = child_obj.get('cpm_face_uv', '')
     if face_uv_json:
         try:
@@ -592,14 +601,19 @@ def load(context,
                     element['pos'] = to_vec3(zy(pos))
 
                 # Root metadata remains editable through Blender custom properties.
-                element['customPart'] = bool(root_object.get('cpm_root_custom_part', element.get('customPart', False)))
-                element['dup'] = bool(root_object.get('cpm_root_dup', element.get('dup', False)))
-                element['storeID'] = int(root_object.get('cpm_root_store_id', element.get('storeID', 0)) or 0)
-                element['showInEditor'] = bool(root_object.get('cpm_root_show_in_editor', element.get('showInEditor', True)))
-                element['locked'] = bool(root_object.get('cpm_root_locked', element.get('locked', False)))
-                element['disableVanillaAnim'] = bool(root_object.get('cpm_root_disable_vanilla_anim', element.get('disableVanillaAnim', False)))
-                element['name'] = str(root_object.get('cpm_root_name', element.get('name', '')))
-                element['nameColor'] = int(root_object.get('cpm_root_name_color', element.get('nameColor', 0)) or 0)
+                root_fields = (
+                    ('customPart', 'cpm_root_custom_part', bool),
+                    ('dup', 'cpm_root_dup', bool),
+                    ('storeID', 'cpm_root_store_id', int),
+                    ('showInEditor', 'cpm_root_show_in_editor', bool),
+                    ('locked', 'cpm_root_locked', bool),
+                    ('disableVanillaAnim', 'cpm_root_disable_vanilla_anim', bool),
+                    ('name', 'cpm_root_name', str),
+                    ('nameColor', 'cpm_root_name_color', int),
+                )
+                for json_key, prop_key, convert in root_fields:
+                    if json_key in element and prop_key in root_object:
+                        element[json_key] = convert(root_object[prop_key])
 
                 # Rebuild only the matched root's child tree.
                 element['children'] = []
