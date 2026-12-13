@@ -65,16 +65,15 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Recolor/glow preview refresh, all auxiliary sheet materials, template JSON preservation, alpha editing, and texture-disabled export/re-import passed Blender 5.3 fixture tests. Arbitrary shader baking and template-generated geometry/application remain deferred.
 
 ## Animation system
-- [~] Original animation JSON files are retained in archive pass-through only.
-- [ ] Animation file families: vanilla poses (`v_`), custom poses (`c_`), gestures and special groups (`g_`).
-- [ ] Animation metadata: name/type, additive, duration, priority, loop, interpolator, layer default, order, property/group/command flags, layer control, max value, value interpolation, must-finish and hidden.
-- [ ] Frame/component data keyed by stable element `storeID`.
-- [ ] Per-frame position, rotation, color, visibility and scale.
-- [ ] Blender Actions/keyframes representation and export back to CPM frame data.
-- [ ] Animation encoding: free skin layers and default layer values in `anim_enc.json`.
-- [ ] Correct support for interpolation modes, loop modes, timing and animation ordering.
+- [~] Animation JSON files are editable Text datablocks; source metadata and unknown fields remain preserved.
+- [~] Animation file families (`v_`, `c_`, `g_`) are read from CPM paths and imported when their component storeIDs resolve.
+- [~] Animation metadata is exposed on Action custom properties; full native type-specific editing and validation remain.
+- [~] Per-frame position, rotation, scale, visibility and color are represented as Blender Action channels and exported to CPM frame/component records; integration round-trip tests are pending.
+- [~] Blender Actions and muted NLA tracks are generated per animation/component object. Dedicated animation selection/preview UI remains.
+- [~] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; acceptance tests remain.
+- [ ] Runtime-equivalent support for CPM interpolation modes, loop modes, layer control, command/property behavior and animation ordering.
 - [ ] Animated textures on all supported sheets.
-- [ ] Animation preview/scrubbing in Blender and validation for missing/duplicate store IDs.
+- [ ] Dedicated animation browser/scrubbing workflow and missing/duplicate/unresolved storeID validation.
 
 ## Project properties and player behavior
 - [~] Raw config fields retained.
