@@ -7,7 +7,7 @@
 
 ## Initial implementation
 - Reads CPM `animations/*.json` documents already exposed as editable Blender Text datablocks.
-- Resolves animation component `storeID` values to imported root/child objects.
+- Resolves animation component `storeID` values to imported root/child objects, including CPM's implicit fixed IDs for the six vanilla roots when those IDs are omitted from `config.json`.
 - Creates one Blender 5.3 Action per animation/component object, with location, rotation, scale, visibility, and RGB color channels.
 - Adds muted NLA tracks so imported animations do not unexpectedly alter the base model when the project opens. Actions remain available for editing in Blender's Action/NLA editors.
 - Stores animation metadata on the Action as editable `cpm_meta_*` custom properties.
