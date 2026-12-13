@@ -165,6 +165,20 @@ class CPMAnimationPanel(Panel):
     def draw(self, context):
         layout = self.layout
         layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        try:
+            validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
+        except (TypeError, ValueError):
+            validation = {}
+        unresolved = int(validation.get("unresolved_component_records", 0))
+        duplicates = len(validation.get("duplicate_store_ids", []))
+        malformed = int(validation.get("malformed_component_records", 0))
+        if unresolved or duplicates or malformed:
+            warning = layout.row()
+            warning.alert = True
+            warning.label(text="Animation ID issues: {} unresolved, {} duplicate, {} malformed".format(
+                unresolved, duplicates, malformed), icon='ERROR')
+        elif validation:
+            layout.label(text="Animation IDs: all resolved", icon='CHECKMARK')
         row = layout.row(align=True)
         row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
         row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
