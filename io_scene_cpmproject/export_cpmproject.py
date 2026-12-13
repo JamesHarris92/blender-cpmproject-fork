@@ -63,6 +63,62 @@ def _validate_export_archive(filepath):
                 raise ValueError('Exported CPM skinSize dimensions must be positive and finite')
 
 
+def _validate_project_setting_changes(original_config, current_config):
+    """Validate edited CPM scaling and first-person transform settings."""
+    def finite_vector(value, label):
+        if not isinstance(value, dict) or any(
+            axis not in value or not _is_finite_number(value.get(axis))
+            for axis in ('x', 'y', 'z')
+        ):
+            raise ValueError(label + ' must be a finite x/y/z vector')
+
+    def _is_finite_number(value):
+        try:
+            return math.isfinite(float(value))
+        except (TypeError, ValueError):
+            return False
+
+    original_scaling = original_config.get('scaling', 0.0)
+    current_scaling = current_config.get('scaling', 0.0)
+    if current_scaling != original_scaling and current_scaling:
+        if not _is_finite_number(current_scaling) or not 0.01 <= float(current_scaling) <= 10.0:
+            raise ValueError('CPM entity scaling must be 0 or between 0.01 and 10')
+
+    original_ex = original_config.get('scalingEx', {})
+    current_ex = current_config.get('scalingEx', {})
+    if not isinstance(current_ex, dict):
+        raise ValueError('CPM scalingEx must be an object')
+    if isinstance(original_ex, dict):
+        for key, value in current_ex.items():
+            if key not in ('eye_height', 'hitbox_width', 'hitbox_height', 'third_person',
+                           'view_bobbing', 'motion', 'step_height', 'flight_speed',
+                           'fall_damage', 'reach', 'mining_speed', 'attack_speed',
+                           'attack_knockback', 'attack_dmg', 'defense', 'health',
+                           'mob_visibility', 'width', 'height', 'jump_height',
+                           'projectile_dmg', 'explosion_dmg', 'knockback_resist',
+                           'safe_fall_distance'):
+                continue
+            if value == original_ex.get(key, 0.0) or value == 0:
+                continue
+            minimum, maximum = (0.1, 4.0) if key == 'health' else (0.01, 10.0)
+            if not _is_finite_number(value) or not minimum <= float(value) <= maximum:
+                raise ValueError('CPM scalingEx.' + key + ' must be 0 or between {} and {}'.format(minimum, maximum))
+    for key in ('render_position', 'render_rotation', 'render_scale'):
+        if key in current_ex:
+            finite_vector(current_ex[key], 'CPM scalingEx.' + key)
+
+    current_hand = current_config.get('firstPersonHand', {})
+    if not isinstance(current_hand, dict):
+        raise ValueError('CPM firstPersonHand must be an object')
+    for hand in ('left', 'right'):
+        hand_data = current_hand.get(hand, {})
+        if not isinstance(hand_data, dict):
+            raise ValueError('CPM firstPersonHand.' + hand + ' must be an object')
+        for key in ('position', 'rotation', 'scale'):
+            if key in hand_data:
+                finite_vector(hand_data[key], 'CPM firstPersonHand.' + hand + '.' + key)
+
+
 def _validate_cpm_json_document(path, document):
     """Validate the structural contracts CPM's v1 document loaders expect."""
     def is_finite_number(value):
@@ -991,17 +1047,25 @@ def load(context,
                 # An empty editable Scene value means the user intentionally cleared it.
                 data.pop('modelId', None)
             for scene_key, config_key in (('cpm_scaling_ex', 'scalingEx'), ('cpm_first_person_hand', 'firstPersonHand')):
-                raw = scene.get(scene_key, '')
-                if raw:
+                raw = str(scene.get(scene_key, '') or '')
+                if raw.strip():
                     try:
                         parsed = json.loads(raw)
-                        if isinstance(parsed, dict):
-                            if config_key in data or parsed:
-                                data[config_key] = parsed
-                            else:
-                                data.pop(config_key, None)
-                    except (TypeError, ValueError):
-                        pass
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError('Invalid JSON in Blender Scene property ' + scene_key) from exc
+                    if not isinstance(parsed, dict):
+                        raise ValueError('Blender Scene property ' + scene_key + ' must contain a JSON object')
+                    if config_key in data or parsed:
+                        data[config_key] = parsed
+                    else:
+                        data.pop(config_key, None)
+                elif config_key in data:
+                    data.pop(config_key, None)
+
+            _validate_project_setting_changes(
+                source_config and json.loads(source_config) or {},
+                data
+            )
 
             textures = data.get('textures', {})
             texture_settings = textures.get('skin', {}) if isinstance(textures, dict) else {}
