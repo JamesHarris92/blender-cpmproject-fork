@@ -969,8 +969,14 @@ def _export_cpm_animations(scene, editable_json_files):
                 if any(path == 'scale' for path, _axis in changed_curves):
                     component['scale'] = scale_out
 
-                if ('hide_viewport', 0) in changed_curves:
-                    show_curve = action_curves.get(('hide_viewport', 0))
+                visibility_key = ('["cpm_anim_visible"]', 0)
+                legacy_visibility_key = ('hide_viewport', 0)
+                if visibility_key in changed_curves:
+                    show_curve = action_curves.get(visibility_key)
+                    if show_curve is not None:
+                        component['show'] = bool(show_curve.evaluate(sample_frame) >= 0.5)
+                elif legacy_visibility_key in changed_curves:
+                    show_curve = action_curves.get(legacy_visibility_key)
                     if show_curve is not None:
                         component['show'] = bool(show_curve.evaluate(sample_frame) < 0.5)
                 if ('["cpm_anim_color_rgb"]', 0) in changed_curves:
