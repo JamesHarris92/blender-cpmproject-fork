@@ -134,17 +134,28 @@ def auto_arrange_nodes(node_tree):
         node.location.y = y
         x += 400
 
-def process_single_tex(cube, uv, size, skin_size, texture_size=1):
-    """Map the same square texture region to every cube face."""
+def process_single_tex(cube, uv, size, skin_size, texture_size=1, mc_scale=0):
+    """Match CPM's getTextureBox dimensions for the shared singleTex UV region."""
     mesh = cube.data
     uv_layer = mesh.uv_layers.active.data
     texture_size = max(1, int(texture_size))
-    side = max(abs(float(v)) for v in size) * texture_size
+    dx, dy, dz = (math.ceil(float(value)) for value in size)
+    if float(mc_scale) == 0 and (dx == 0 or dy == 0 or dz == 0):
+        if dx == 0:
+            width, height = dz, dy
+        elif dy == 0:
+            width, height = dx, dz
+        else:
+            width, height = dx, dy
+    else:
+        width = height = max(dx, dy, dz)
+    width *= texture_size
+    height *= texture_size
     u0, v0 = float(uv[0]) * texture_size, float(uv[1]) * texture_size
     coords = (
-        (u0, v0 + side),
-        (u0 + side, v0 + side),
-        (u0 + side, v0),
+        (u0, v0 + height),
+        (u0 + width, v0 + height),
+        (u0 + width, v0),
         (u0, v0),
     )
     normalized = [(x / skin_size[0], 1.0 - y / skin_size[1]) for x, y in coords]
@@ -550,7 +561,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         if import_uvs:
             if bool(child.get('singleTex', False)):
-                process_single_tex(cube, uv, size, skin_size, cube['cpm_texture_size'])
+                process_single_tex(cube, uv, size, skin_size, cube['cpm_texture_size'], mcScale)
             else:
                 process_uv(cube, uv, size, skin_size, mirror)
             if 'faceUV' in child:
