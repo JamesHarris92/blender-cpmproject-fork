@@ -201,48 +201,79 @@ class CPMDuplicateElement(Operator):
 
         used_ids = set()
         for obj in context.scene.objects:
-            if 'cpm_store_id' in obj:
-                try:
-                    used_ids.add(int(obj['cpm_store_id']))
-                except (TypeError, ValueError):
-                    pass
-            if 'cpm_root_store_id' in obj:
-                try:
-                    used_ids.add(int(obj['cpm_root_store_id']))
-                except (TypeError, ValueError):
-                    pass
-        new_id = max(used_ids, default=0) + 1
+            for key in ('cpm_store_id', 'cpm_root_store_id'):
+                if key in obj:
+                    try:
+                        used_ids.add(int(obj[key]))
+                    except (TypeError, ValueError):
+                        pass
+        next_id = 1
+        while next_id in used_ids:
+            next_id += 1
 
-        duplicate = source.copy()
-        if source.data is not None:
-            duplicate.data = source.data.copy()
-        duplicate.name = source.name + "_copy"
-        if duplicate.data is not None:
-            duplicate.data.name = duplicate.name + "_Mesh"
-        for collection in source.users_collection:
-            collection.objects.link(duplicate)
-        duplicate.parent = source.parent
-        duplicate.matrix_world = source.matrix_world.copy()
+        created = []
 
-        siblings = [obj for obj in (source.parent.children if source.parent else context.scene.objects)
-                    if obj is not source and obj is not duplicate]
-        next_index = max((int(obj.get('cpm_index', -1)) for obj in siblings), default=-1) + 1
-        duplicate['cpm_index'] = next_index
-        duplicate['cpm_store_id'] = str(new_id)
-        duplicate_name = str(source.get('cpm_name', source.name)) + " Copy"
-        duplicate['cpm_name'] = duplicate_name
-        source_data['storeID'] = new_id
-        source_data['name'] = duplicate_name
-        duplicate['cpm_source_json'] = json.dumps(source_data, separators=(',', ':'))
-        if duplicate.type == 'MESH':
-            duplicate['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(duplicate.data)
+        def duplicate_tree(original, new_parent, is_root=False):
+            nonlocal next_id
+            try:
+                node_data = json.loads(original.get('cpm_source_json', '{}'))
+            except (TypeError, ValueError):
+                raise ValueError("Invalid source JSON on " + original.name)
+            if not isinstance(node_data, dict):
+                raise ValueError("Invalid source JSON on " + original.name)
+
+            duplicate = original.copy()
+            if original.data is not None:
+                duplicate.data = original.data.copy()
+            duplicate.name = original.name + ("_copy" if is_root else "_copy_child")
+            if duplicate.data is not None:
+                duplicate.data.name = duplicate.name + "_Mesh"
+            for collection in original.users_collection:
+                collection.objects.link(duplicate)
+            duplicate.parent = new_parent
+            duplicate.matrix_world = original.matrix_world.copy()
+
+            while next_id in used_ids:
+                next_id += 1
+            new_id = next_id
+            used_ids.add(new_id)
+            next_id += 1
+            duplicate['cpm_store_id'] = str(new_id)
+            node_name = str(original.get('cpm_name', original.name))
+            if is_root:
+                node_name += " Copy"
+            duplicate['cpm_name'] = node_name
+            node_data['storeID'] = new_id
+            node_data['name'] = node_name
+            duplicate['cpm_source_json'] = json.dumps(node_data, separators=(',', ':'))
+            siblings = (new_parent.children if new_parent else context.scene.objects)
+            sibling_indices = [int(item.get('cpm_index', -1)) for item in siblings
+                               if item is not original and item is not duplicate]
+            duplicate['cpm_index'] = max(sibling_indices, default=-1) + 1
+            if duplicate.type == 'MESH':
+                duplicate['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(duplicate.data)
+            created.append(duplicate)
+
+            for child in original.children:
+                if 'cpm_source_json' in child:
+                    duplicate_tree(child, duplicate, False)
+            return duplicate
+
+        try:
+            duplicate = duplicate_tree(source, source.parent, True)
+        except (TypeError, ValueError, RuntimeError) as exc:
+            for obj in reversed(created):
+                bpy.data.objects.remove(obj, do_unlink=True)
+            self.report({'ERROR'}, "Could not duplicate CPM hierarchy: " + str(exc))
+            return {'CANCELLED'}
 
         for obj in context.selected_objects:
             obj.select_set(False)
         duplicate.select_set(True)
         context.view_layer.objects.active = duplicate
-        self.report({'INFO'}, "Duplicated CPM element with storeID {}".format(new_id))
+        self.report({'INFO'}, "Duplicated {} CPM element(s)".format(len(created)))
         return {'FINISHED'}
+
 
 
 def _draw_cpm_idprop(layout, obj, key, label):
