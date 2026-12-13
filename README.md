@@ -4,7 +4,7 @@ A Blender-native import/export and authoring bridge for Minecraft Customizable P
 
 ## Development status
 
-Batch 5 is accepted for Blender 5.3.0 after installation, real Death Claw project regression, edited-animation round-trip, synthetic edge coverage, and performance testing. This remains a compatibility foundation, not a one-to-one replacement for CPM's Blockbench editor. Batch 6 and broader CPM feature parity remain future work.
+Batches 1–6 are implemented and accepted for the Blender 5.3.0 desktop target. Full CPM editor parity remains in progress. Batch 7 has started with an editable CPM element inspector in the 3D View sidebar; subsequent milestones will expand geometry, texture, animation, template, settings, and project workflows. Android validation remains a separate release gate.
 
 Implemented and tested on Blender 5.3.0:
 - CPM project ZIP import/export with preservation of unknown archive members and source configuration fields.
@@ -12,7 +12,7 @@ Implemented and tested on Blender 5.3.0:
 - Skin and auxiliary texture sheets, editable images, material previews, alpha blending, recolor/glow preview, and texture-disabled elements.
 - Editable description, tag, template, and animation JSON documents.
 - Animation Actions and muted NLA tracks with position, rotation, scale, visibility, and color channels.
-- Animation metadata and `anim_enc.json` skin-layer settings.
+- Animation metadata and `anim_enc.json` skin-layer settings.\n- Batch 7: editable sidebar controls for CPM root and child element identity, geometry/render flags, and advanced metadata.
 - Animation selector with Preview/Stop controls, supported interpolation approximations, and non-destructive animated-texture preview.
 - Per-F-curve change detection so editing one animation channel does not rewrite unrelated CPM channels.
 - Real Death Claw import/export regression: 223 Actions, 76 archive payloads retained, no animation validation errors, and unchanged skin PNG.
@@ -20,7 +20,7 @@ Implemented and tested on Blender 5.3.0:
 
 ## Current limitations
 
-- This is not yet full CPM feature parity. Several root/child properties, player settings, tags, template application/generated geometry, material baking, and runtime-specific effects still need implementation or verification.
+- This is not yet full CPM feature parity. Complete hierarchy editing, root/nested scaling, texture painting and baking, full animation authoring/testing, template application/generated geometry, player settings, and runtime-specific effects still need implementation or verification.
 - Blender's animation preview approximates selected CPM interpolation modes; CPM runtime behavior for layers, commands, property animations, and other advanced animation semantics is not fully simulated.
 - Android device usability/performance validation remains outstanding.
 - Arbitrary Blender meshes, modifiers, and procedural materials are not all converted into CPM-supported cube/texture data.
