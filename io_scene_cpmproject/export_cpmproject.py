@@ -560,6 +560,13 @@ def _export_cpm_animations(scene, editable_json_files):
         if frame_count > 1 and end_frame <= 1.0:
             end_frame = float(frame_count)
         changed = 0
+        metadata_action = next((item for item in action_map.values()
+                                if item.get('cpm_animation_file') == archive_path), None)
+        if metadata_action is not None:
+            for meta_key in ('name', 'additive', 'duration', 'priority', 'loop', 'interpolator', 'layerDefault', 'order', 'isProperty', 'group', 'command', 'layerControlled', 'maxValue', 'interpolateVal', 'mustFinish', 'hidden'):
+                meta_prop = 'cpm_meta_' + meta_key
+                if meta_prop in metadata_action:
+                    animation[meta_key] = metadata_action[meta_prop]
 
         for frame_index, frame_data in enumerate(frames):
             if not isinstance(frame_data, dict) or not isinstance(frame_data.get('components'), list):
@@ -573,11 +580,6 @@ def _export_cpm_animations(scene, editable_json_files):
                 except (TypeError, ValueError):
                     continue
                 action = action_map.get((archive_path, store_id))
-                if action is not None:
-                    for meta_key in ('name', 'additive', 'duration', 'priority', 'loop', 'interpolator', 'layerDefault', 'order', 'isProperty', 'group', 'command', 'layerControlled', 'maxValue', 'interpolateVal', 'mustFinish', 'hidden'):
-                        meta_prop = 'cpm_meta_' + meta_key
-                        if meta_prop in action:
-                            animation[meta_key] = action[meta_prop]
                 if action is None or not len(action.layers) or not len(action.layers[0].strips):
                     continue
                 slot_id = str(action.get('cpm_animation_slot', ''))
