@@ -16,7 +16,7 @@
 
 ## Important implementation notes
 - CPM frame samples are distributed over the animation duration in milliseconds using the Blender scene FPS.
-- CPM position/rotation coordinates are converted to the add-on's Blender axis convention; export reverses that mapping.
+- CPM position/rotation coordinates are converted to the add-on's Blender axis convention; export applies the inverse mapping so edited Y/Z values retain the correct signs.
 - Original animation file paths and non-editable/unknown JSON fields are retained.
 - Each imported Action stores a curve signature; unchanged actions are skipped during export so source frame values retain exact JSON precision.
 - Animation-level metadata is exported once per animation (not once per component), avoiding metadata being overwritten by a later component's Action.
