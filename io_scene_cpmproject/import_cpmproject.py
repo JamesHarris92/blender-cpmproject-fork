@@ -644,27 +644,65 @@ def _apply_copy_color_material_preview(target, color_source=None):
     return True
 
 
+def apply_cpm_visibility_copy_frame(scene):
+    """Apply CPM animated visibility and copyVis state to imported objects."""
+    import_id = str(scene.get('cpm_import_id', ''))
+    if not import_id:
+        return
+    objects = [obj for obj in bpy.data.objects if obj.get('cpm_import_id', '') == import_id]
+    by_store = {}
+    for obj in objects:
+        raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+        if raw_id is not None:
+            try:
+                by_store.setdefault(int(raw_id), []).append(obj)
+            except (TypeError, ValueError, OverflowError):
+                pass
+    def chain_visible(obj):
+        current = obj
+        while current is not None:
+            if not bool(current.get('cpm_anim_visible', True)):
+                return False
+            current = current.parent
+        return True
+    for obj in objects:
+        visible = chain_visible(obj)
+        raw = obj.get('cpm_copy_transform', '')
+        if raw:
+            try:
+                effect = json.loads(raw)
+                if isinstance(effect, dict) and effect.get('cv', False):
+                    matches = by_store.get(int(effect.get('storeID', -1)), [])
+                    if len(matches) == 1 and matches[0] is not obj:
+                        visible = visible and chain_visible(matches[0])
+            except (TypeError, ValueError, OverflowError):
+                pass
+        try:
+            obj.hide_set(not visible)
+            obj.hide_render = not visible
+        except (AttributeError, RuntimeError):
+            pass
+
+
+def ensure_cpm_visibility_copy_handler():
+    remove_cpm_visibility_copy_handler()
+    bpy.app.handlers.frame_change_post.append(apply_cpm_visibility_copy_frame)
+
+
+def remove_cpm_visibility_copy_handler():
+    for handler in list(bpy.app.handlers.frame_change_post):
+        if getattr(handler, '__name__', '') == 'apply_cpm_visibility_copy_frame':
+            bpy.app.handlers.frame_change_post.remove(handler)
+
+
 def _apply_copy_transform_preview(scene, import_id):
     """Preview CPM transform-copy channels with Blender drivers; leave source JSON untouched."""
     objects_by_store_id = {}
     active_objects = [obj for obj in bpy.data.objects if obj.get('cpm_import_id', '') == import_id]
-    # Route CPM animated visibility through a custom property so copyVis can
-    # combine target and source visibility without fighting NLA action curves.
+    # Keep visibility animation on a custom property. A frame handler applies
+    # CPM's combined visibility semantics through Blender's per-view-layer hide_set.
     for obj in active_objects:
         obj['cpm_anim_visible'] = bool(obj.get('cpm_anim_visible', not obj.hide_get()))
-        for data_path in ('hide_viewport', 'hide_render'):
-            try:
-                curve = obj.driver_add(data_path)
-                driver = curve.driver
-                driver.type = 'SCRIPTED'
-                variable = driver.variables.new()
-                variable.name = 'own_visible'
-                variable.type = 'SINGLE_PROP'
-                variable.targets[0].id = obj
-                variable.targets[0].data_path = '["cpm_anim_visible"]'
-                driver.expression = '1.0 - own_visible'
-            except (AttributeError, TypeError, ValueError, RuntimeError):
-                pass
     for obj in active_objects:
         raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
         if raw_id is None:
@@ -767,33 +805,7 @@ def _apply_copy_transform_preview(scene, import_id):
             else:
                 unsupported.append({'object': target.name, 'reason': 'copyColor source has no editable CPM RGB property'})
         if effect.get('cv', False):
-            try:
-                # CPM visibility copy is the conjunction of the target's own
-                # animated display state and the source's effective display state.
-                target['cpm_anim_visible'] = bool(target.get('cpm_anim_visible', not target.hide_get()))
-                source['cpm_anim_visible'] = bool(source.get('cpm_anim_visible', not source.hide_get()))
-                for data_path in ('hide_viewport', 'hide_render'):
-                    try:
-                        target.driver_remove(data_path)
-                    except (TypeError, RuntimeError):
-                        pass
-                    curve = target.driver_add(data_path)
-                    driver = curve.driver
-                    driver.type = 'SCRIPTED'
-                    own = driver.variables.new()
-                    own.name = 'own_visible'
-                    own.type = 'SINGLE_PROP'
-                    own.targets[0].id = target
-                    own.targets[0].data_path = '["cpm_anim_visible"]'
-                    source_var = driver.variables.new()
-                    source_var.name = 'source_visible'
-                    source_var.type = 'SINGLE_PROP'
-                    source_var.targets[0].id = source
-                    source_var.targets[0].data_path = '["cpm_anim_visible"]'
-                    driver.expression = '1.0 - (own_visible * source_visible)'
-                applied.append({'object': target.name, 'source': source.name, 'channel': 'visibility', 'axis': 0})
-            except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
-                unsupported.append({'object': target.name, 'channel': 'visibility', 'reason': str(exc)})
+            applied.append({'object': target.name, 'source': source.name, 'channel': 'visibility', 'axis': 0})
     try:
         bpy.context.view_layer.update()
     except (AttributeError, RuntimeError):
@@ -1171,6 +1183,8 @@ def load(context,
     _import_cpm_animations(context.scene, editable_json_files, import_id)
     _validate_copy_transform_references(context.scene, import_id)
     _apply_copy_transform_preview(context.scene, import_id)
+    ensure_cpm_visibility_copy_handler()
+    apply_cpm_visibility_copy_frame(context.scene)
     return {"FINISHED"}
 
 
