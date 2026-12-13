@@ -4,7 +4,8 @@ Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
 Latest implementation commit: `c9f32fd78f1ddfad75c6d38a13cadc004c8c2697`
-Latest CI run: [339 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49114683158)
+Latest code CI run: [339 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49114683158)
+Latest handoff/matrix documentation commit: `ed0b4b472ab415ea6d35acaa9437511ab2d58238` (CI run [341 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49114956126))
 Exact CI artifact: `cpmproject-addon-c9f32fd78f1ddfad75c6d38a13cadc004c8c2697` (artifact ID `16675984375`; SHA-256 `ab063dafae22e875c726848125881281cbe1c5923d57c9067c8b9c4b05be9bab`)
 
 ## Batch 6 direction and order
@@ -129,6 +130,7 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Add-on unregister now removes the visibility handler as well as the texture-animation handler.
 - Exact CI artifact from run 339 was downloaded and ZIP-integrity checked. Blender 5.3.0 headless fixtures passed: copyVis static/animated state, direct Action and NLA visibility sampling (including hide → show), flat/recolor/textured/textured+glow copyColor, shared-material isolation, description/tag/template edits with unknown-field preservation, invalid document validation, and handler registration/unregistration.
 - Supplied Death Claw project on the exact artifact: 173 objects, 223 Actions, 150 Text datablocks; 223 animation visibility curves imported. Import 3.711 s, export 0.964 s. All 76 archive entries retained, no missing/added members; `config.json` semantically identical (only JSON serialization bytes differ); every other archive payload byte-identical.
+- Exact add-on operator test also passed: registered the add-on, ran `bpy.ops.minecraft.import_cpmproject` and `bpy.ops.minecraft.export_cpmproject` against Death Claw, then verified the semantic config and all file payload names.
 - CI run 339 passed; artifact ID `16675984375`. Desktop/headless Blender 5.3.0 tests passed. Android runtime/UI/performance has not been tested.
 
 **Batch 6 implementation status:** the planned import/export, project-document editing, copyTransform preview, archive-safety and validation scope is implemented and passed the exact-artifact regression checks above. This does not claim complete base-CPM feature parity. Known explicit limits are listed below.
