@@ -175,6 +175,7 @@ For each feature group:
 - [x] Nested root/child/grandchild position and rotation edits round-trip; nested-parent scaling is rejected until CPM parity is verified.
 - [x] Description, tag, template, animation-encoding, and animation document schemas are validated on export; malformed documents are rejected before replacing the destination.
 - [x] Edited entity/scalingEx values are range-checked, first-person hand vectors are finite-checked, and empty settings JSON clears optional config objects.
+- [x] `copyTransform` metadata is schema-validated and unresolved/ambiguous storeID references are reported; `itemRenderer` values are checked against CPM slot names while unknown existing values are preserved.
 - [~] Template definitions/settings are structurally validated but external template loading and generated geometry remain outstanding; tags and description JSON are structurally validated but not yet mapped to native Blender data; copyTransform remains metadata-only; full parent-scale semantics remain outstanding.
 - [ ] Android Blender 5.3 performance/usability validation for Batch 6.
 
