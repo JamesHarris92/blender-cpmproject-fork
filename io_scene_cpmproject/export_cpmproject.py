@@ -325,6 +325,25 @@ def vec3_add(a, b):
 def vec3_sub(a, b):
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 
+def extract_face_uv(child_obj, skin_size):
+    """Convert edited Blender cube UVs into CPM per-face UV rectangles."""
+    order = ('west', 'south', 'east', 'north', 'down', 'up')
+    uv_layer = child_obj.data.uv_layers.active
+    if uv_layer is None or len(child_obj.data.polygons) != 6:
+        return None
+    result = {}
+    for index, face in enumerate(child_obj.data.polygons):
+        values = [uv_layer.data[face.loop_start + corner].uv for corner in range(4)]
+        us = [float(value[0]) * skin_size[0] for value in values]
+        vs = [(1.0 - float(value[1])) * skin_size[1] for value in values]
+        result[order[index]] = {
+            'sx': int(round(min(us))), 'sy': int(round(min(vs))),
+            'ex': int(round(max(us))), 'ey': int(round(max(vs))),
+            'rot': '0', 'autoUV': False
+        }
+    return result
+
+
 def add_child(child_obj, data, depth=0):
     if child_obj.type != 'MESH':
         raise ValueError('CPM export currently supports mesh cube children only: ' + child_obj.name)
@@ -378,15 +397,41 @@ def add_child(child_obj, data, depth=0):
             child_data['faceUV'] = json.loads(face_uv_json)
         except (TypeError, ValueError):
             pass
-    item_renderer = child_obj.get('cpm_item_renderer', '')
-    if item_renderer:
-        child_data['itemRenderer'] = str(item_renderer)
-    copy_transform_json = child_obj.get('cpm_copy_transform', '')
-    if copy_transform_json:
+    # Export UV edits only when the Blender UV map differs from the imported baseline.
+    uv_layer = child_obj.data.uv_layers.active if child_obj.data.uv_layers else None
+    uv_baseline = child_obj.get('cpm_uv_baseline', '')
+    if uv_layer is not None and uv_baseline:
+        current_uv = [[round(float(value), 8) for value in loop.uv] for loop in uv_layer.data]
         try:
-            child_data['copyTransform'] = json.loads(copy_transform_json)
+            original_uv = json.loads(uv_baseline)
         except (TypeError, ValueError):
-            pass
+            original_uv = None
+        if original_uv is not None and current_uv != original_uv:
+            skin_size = data.get('skinSize', {})
+            width = int(skin_size.get('x', 64)) if isinstance(skin_size, dict) else 64
+            height = int(skin_size.get('y', 64)) if isinstance(skin_size, dict) else 64
+            if width <= 0 or height <= 0:
+                raise ValueError('CPM skinSize must be positive when exporting edited UVs')
+            edited_face_uv = extract_face_uv(child_obj, (width, height))
+            if edited_face_uv is not None:
+                child_data['faceUV'] = edited_face_uv
+    item_renderer = child_obj.get('cpm_item_renderer', '')
+    if 'itemRenderer' in child_data or item_renderer:
+        if item_renderer:
+            child_data['itemRenderer'] = str(item_renderer)
+        else:
+            child_data.pop('itemRenderer', None)
+    copy_transform_json = child_obj.get('cpm_copy_transform', '')
+    if 'copyTransform' in child_data or copy_transform_json:
+        if copy_transform_json:
+            try:
+                parsed_copy_transform = json.loads(copy_transform_json)
+                if isinstance(parsed_copy_transform, (dict, list)):
+                    child_data['copyTransform'] = parsed_copy_transform
+            except (TypeError, ValueError):
+                raise ValueError('Invalid CPM copyTransform JSON on ' + child_obj.name)
+        else:
+            child_data.pop('copyTransform', None)
     # Export object-level transform edits while retaining untouched CPM values.
     imported_location = child_obj.get('cpm_import_location')
     if imported_location is not None and len(imported_location) == 3:
