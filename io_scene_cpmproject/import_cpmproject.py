@@ -588,7 +588,15 @@ def _apply_copy_color_material_preview(target, color_source=None):
     if target.type != 'MESH' or not target.data.materials:
         return False
     material = target.data.materials[0]
-    if not material.name.startswith('CPM_Element_') or not material.use_nodes or material.node_tree is None:
+    if material is None:
+        return False
+    # Untinted texture materials are shared by default. Copy before adding a
+    # source-specific driver so one element cannot recolor its siblings.
+    if not material.name.startswith('CPM_Element_') or material.users > 1:
+        material = material.copy()
+        material.name = 'CPM_Element_CopyColor_' + target.name
+        target.data.materials[0] = material
+    if not material.use_nodes or material.node_tree is None:
         return False
     tree = material.node_tree
     shader = next((node for node in tree.nodes if node.type == 'BSDF_PRINCIPLED'), None)
@@ -596,20 +604,39 @@ def _apply_copy_color_material_preview(target, color_source=None):
         return False
     texture_enabled = bool(target.get('cpm_texture', True)) and int(target.get('cpm_texture_size', 1) or 0) != 0
     recolor = bool(target.get('cpm_recolor', False))
-    color_socket = None
+    color_socket = shader.inputs.get('Base Color')
+    if color_socket is None:
+        return False
+    tint_socket = None
+    tint_node = None
     if not texture_enabled:
-        color_socket = shader.inputs.get('Base Color')
-        if color_socket is None or color_socket.is_linked:
+        if color_socket.is_linked:
             return False
         data_path = 'nodes["' + shader.name + '"].inputs["Base Color"].default_value'
     elif recolor:
-        multiply = tree.nodes.get('CPM_Recolor_Multiply')
-        if multiply is None:
+        tint_node = tree.nodes.get('CPM_Recolor_Multiply')
+        if tint_node is None:
             return False
-        color_socket = multiply.inputs[2]
-        data_path = 'nodes["' + multiply.name + '"].inputs[2].default_value'
+        tint_socket = tint_node.inputs[2]
+        data_path = 'nodes["' + tint_node.name + '"].inputs[2].default_value'
     else:
-        return False
+        tint_node = tree.nodes.get('CPM_CopyColor_Multiply')
+        if tint_node is None:
+            tint_node = tree.nodes.new(type='ShaderNodeMixRGB')
+            tint_node.name = 'CPM_CopyColor_Multiply'
+            tint_node.blend_type = 'MULTIPLY'
+            tint_node.inputs[0].default_value = 1.0
+            links = list(color_socket.links)
+            if links:
+                source_socket = links[0].from_socket
+                for link in links:
+                    tree.links.remove(link)
+                tree.links.new(source_socket, tint_node.inputs[1])
+            else:
+                tint_node.inputs[1].default_value = color_socket.default_value
+            tree.links.new(tint_node.outputs['Color'], color_socket)
+        tint_socket = tint_node.inputs[2]
+        data_path = 'nodes["' + tint_node.name + '"].inputs[2].default_value'
 
     expressions = (
         'fmod(floor(color_value / 65536.0), 256.0) / 255.0',
@@ -617,6 +644,10 @@ def _apply_copy_color_material_preview(target, color_source=None):
         'fmod(color_value, 256.0) / 255.0',
     )
     for channel, expression in enumerate(expressions):
+        try:
+            tree.driver_remove(data_path, channel)
+        except (TypeError, RuntimeError):
+            pass
         curve = tree.driver_add(data_path, channel)
         driver = curve.driver
         driver.type = 'SCRIPTED'
@@ -627,20 +658,32 @@ def _apply_copy_color_material_preview(target, color_source=None):
         variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
         driver.expression = expression
 
-    if bool(target.get('cpm_glow', False)) and not texture_enabled:
+    if bool(target.get('cpm_glow', False)):
         emission = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
-        if emission is not None and not emission.is_linked:
-            emission_path = 'nodes["' + shader.name + '"].inputs["' + emission.name + '"].default_value'
-            for channel, expression in enumerate(expressions):
-                curve = tree.driver_add(emission_path, channel)
-                driver = curve.driver
-                driver.type = 'SCRIPTED'
-                variable = driver.variables.new()
-                variable.name = 'color_value'
-                variable.type = 'SINGLE_PROP'
-                variable.targets[0].id = color_source
-                variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
-                driver.expression = expression
+        if emission is not None:
+            for link in list(emission.links):
+                tree.links.remove(link)
+            if tint_node is not None:
+                tree.links.new(tint_node.outputs['Color'], emission)
+            else:
+                emission_path = 'nodes["' + shader.name + '"].inputs["' + emission.name + '"].default_value'
+                for channel, expression in enumerate(expressions):
+                    try:
+                        tree.driver_remove(emission_path, channel)
+                    except (TypeError, RuntimeError):
+                        pass
+                    curve = tree.driver_add(emission_path, channel)
+                    driver = curve.driver
+                    driver.type = 'SCRIPTED'
+                    variable = driver.variables.new()
+                    variable.name = 'color_value'
+                    variable.type = 'SINGLE_PROP'
+                    variable.targets[0].id = color_source
+                    variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
+                    driver.expression = expression
+        strength = shader.inputs.get('Emission Strength')
+        if strength is not None:
+            strength.default_value = 1.0
     return True
 
 
