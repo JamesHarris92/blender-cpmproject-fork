@@ -891,19 +891,31 @@ def load(context,
 
             # Export editable project-wide settings from Scene custom properties.
             scene = bpy.context.scene
-            data['skinType'] = str(scene.get('cpm_skin_type', data.get('skinType', 'default')))
+            skin_type = str(scene.get('cpm_skin_type', data.get('skinType', 'default')))
+            if 'skinType' in data or skin_type != 'default':
+                data['skinType'] = skin_type
             original_scaling = data.get('scaling', 0.0)
             current_scaling = float(scene.get('cpm_scaling', original_scaling) or 0.0)
-            if abs(current_scaling - float(original_scaling or 0.0)) > 1e-7:
+            if 'scaling' in data or abs(current_scaling - float(original_scaling or 0.0)) > 1e-7:
                 data['scaling'] = current_scaling
-            data['removeBedOffset'] = bool(scene.get('cpm_remove_bed_offset', data.get('removeBedOffset', False)))
-            data['removeArmorOffset'] = bool(scene.get('cpm_remove_armor_offset', data.get('removeArmorOffset', True)))
-            data['enableInvisGlow'] = bool(scene.get('cpm_enable_invis_glow', data.get('enableInvisGlow', False)))
-            data['hideHeadIfSkull'] = bool(scene.get('cpm_hide_head_if_skull', data.get('hideHeadIfSkull', True)))
-            model_id = str(scene.get('cpm_model_id', data.get('modelId', '')))
+            remove_bed_offset = bool(scene.get('cpm_remove_bed_offset', data.get('removeBedOffset', False)))
+            if 'removeBedOffset' in data or remove_bed_offset:
+                data['removeBedOffset'] = remove_bed_offset
+            default_remove_armor_offset = not any(bool(element.get('dup', False)) for element in data['elements'])
+            remove_armor_offset = bool(scene.get('cpm_remove_armor_offset', data.get('removeArmorOffset', default_remove_armor_offset)))
+            if 'removeArmorOffset' in data or remove_armor_offset != default_remove_armor_offset:
+                data['removeArmorOffset'] = remove_armor_offset
+            enable_invis_glow = bool(scene.get('cpm_enable_invis_glow', data.get('enableInvisGlow', False)))
+            if 'enableInvisGlow' in data or enable_invis_glow:
+                data['enableInvisGlow'] = enable_invis_glow
+            hide_head_if_skull = bool(scene.get('cpm_hide_head_if_skull', data.get('hideHeadIfSkull', True)))
+            if 'hideHeadIfSkull' in data or not hide_head_if_skull:
+                data['hideHeadIfSkull'] = hide_head_if_skull
+            original_model_id = data.get('modelId')
+            model_id = str(scene.get('cpm_model_id', original_model_id or ''))
             if model_id:
                 data['modelId'] = model_id
-            else:
+            elif 'modelId' in data and str(original_model_id or ''):
                 # An empty editable Scene value means the user intentionally cleared it.
                 data.pop('modelId', None)
             for scene_key, config_key in (('cpm_scaling_ex', 'scalingEx'), ('cpm_first_person_hand', 'firstPersonHand')):
@@ -912,7 +924,10 @@ def load(context,
                     try:
                         parsed = json.loads(raw)
                         if isinstance(parsed, dict):
-                            data[config_key] = parsed
+                            if config_key in data or parsed:
+                                data[config_key] = parsed
+                            else:
+                                data.pop(config_key, None)
                     except (TypeError, ValueError):
                         pass
 
