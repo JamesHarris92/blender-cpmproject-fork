@@ -417,7 +417,16 @@ def add_child(child_obj, data, depth=0):
             value = convert(child_obj[prop_key])
             # Preserve explicitly-present defaults, but also allow a user to add
             # a previously absent CPM property by changing it from its default.
-            if json_key in child_data or value != child_defaults[json_key]:
+            if json_key in child_data:
+                # Keep the original JSON scalar type when its converted value
+                # is unchanged (for example, numeric color values).
+                try:
+                    if value == convert(child_data[json_key]):
+                        continue
+                except (TypeError, ValueError):
+                    pass
+                child_data[json_key] = value
+            elif value != child_defaults[json_key]:
                 child_data[json_key] = value
     if 'rscale' in child_data:
         original = child_data['rscale']
@@ -1043,7 +1052,14 @@ def load(context,
                 for json_key, prop_key, convert in root_fields:
                     if prop_key in root_object:
                         value = convert(root_object[prop_key])
-                        if json_key in element or value != root_defaults[json_key]:
+                        if json_key in element:
+                            try:
+                                if value == convert(element[json_key]):
+                                    continue
+                            except (TypeError, ValueError):
+                                pass
+                            element[json_key] = value
+                        elif value != root_defaults[json_key]:
                             element[json_key] = value
 
                 # Rebuild the root's child tree without inventing an empty key.
