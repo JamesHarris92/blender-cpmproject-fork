@@ -537,12 +537,26 @@ def _cpm_action_signature(channelbag):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
+def _cpm_curve_signature(curve):
+    points = [
+        [float(point.co.x), float(point.co.y), str(point.interpolation),
+         float(point.handle_left.x), float(point.handle_left.y),
+         float(point.handle_right.x), float(point.handle_right.y),
+         str(point.handle_left_type), str(point.handle_right_type)]
+        for point in curve.keyframe_points
+    ]
+    return hashlib.sha256(
+        json.dumps(points, separators=(',', ':')).encode('utf-8')
+    ).hexdigest()
+
+
 def _export_cpm_animations(scene, editable_json_files):
     """Write edited Blender Action samples back into their CPM animation JSON documents."""
     action_map = {}
     channelbag_map = {}
     curve_maps = {}
     changed_actions = set()
+    changed_curves_by_key = {}
     metadata_actions = {}
     for action in bpy.data.actions:
         archive_path = action.get('cpm_animation_file')
@@ -569,8 +583,28 @@ def _export_cpm_animations(scene, editable_json_files):
             (curve.data_path, curve.array_index): curve
             for curve in channelbag.fcurves
         }
-        if action.get('cpm_animation_curve_signature') != _cpm_action_signature(channelbag):
+        try:
+            baseline_curve_signatures = json.loads(action.get('cpm_animation_curve_signatures', '{}'))
+        except (TypeError, ValueError):
+            baseline_curve_signatures = {}
+        if baseline_curve_signatures:
+            changed_curves = {
+                (curve.data_path, curve.array_index)
+                for curve in channelbag.fcurves
+                if baseline_curve_signatures.get(
+                    '{}:{}'.format(curve.data_path, curve.array_index)
+                ) != _cpm_curve_signature(curve)
+            }
+        elif action.get('cpm_animation_curve_signature') != _cpm_action_signature(channelbag):
+            # Backward compatibility for Actions imported before per-curve baselines.
+            changed_curves = {
+                (curve.data_path, curve.array_index) for curve in channelbag.fcurves
+            }
+        else:
+            changed_curves = set()
+        if changed_curves:
             changed_actions.add(key)
+            changed_curves_by_key[key] = changed_curves
 
     changed_store_ids_by_file = {}
     for archive_path, store_id in changed_actions:
@@ -642,32 +676,55 @@ def _export_cpm_animations(scene, editable_json_files):
                     curve = action_curves.get((path, axis))
                     return float(curve.evaluate(sample_frame)) if curve is not None else float(fallback)
 
+                changed_curves = changed_curves_by_key.get(key, set())
                 old_pos = component.get('pos', {}) if isinstance(component.get('pos'), dict) else {}
                 old_rot = component.get('rotation', {}) if isinstance(component.get('rotation'), dict) else {}
                 old_scale = component.get('scale', {}) if isinstance(component.get('scale'), dict) else {}
-                old_pos_values = [float(old_pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
-                old_rot_values = [float(old_rot.get(k, 0.0)) for k in ('x', 'y', 'z')]
-                old_scale_values = [float(old_scale.get(k, 1.0)) for k in ('x', 'y', 'z')]
-                loc = [sample('location', i, base_location[i]) for i in range(3)]
-                rot = [sample('rotation_euler', i, base_rotation[i]) for i in range(3)]
-                scale = [sample('scale', i, base_scale[i]) for i in range(3)]
-                delta_loc = [loc[i] - base_location[i] for i in range(3)]
-                delta_rot = [math.degrees(rot[i] - base_rotation[i]) for i in range(3)]
-                # Invert the import axis map (Blender x,y,z <- CPM x,z,-y).
-                cpm_pos = [delta_loc[0], -delta_loc[2], delta_loc[1]]
-                cpm_rot = [delta_rot[0], -delta_rot[2], delta_rot[1]]
-                cpm_scale = [scale[i] / base_scale[i] if abs(base_scale[i]) > 1e-8 else old_scale_values[i] for i in range(3)]
-                component['pos'] = {'x': cpm_pos[0], 'y': cpm_pos[1], 'z': cpm_pos[2]}
-                component['rotation'] = {'x': cpm_rot[0], 'y': cpm_rot[1], 'z': cpm_rot[2]}
-                component['scale'] = {'x': cpm_scale[0], 'y': cpm_scale[1], 'z': cpm_scale[2]}
 
-                show_curve = action_curves.get(('hide_viewport', 0))
-                if show_curve is not None:
-                    component['show'] = bool(show_curve.evaluate(sample_frame) < 0.5)
-                color_curve = action_curves.get(('["cpm_anim_color_rgb"]', 0))
-                if color_curve is not None:
-                    rgb = int(round(color_curve.evaluate(sample_frame))) & 0xFFFFFF
-                    component['color'] = format(rgb, 'x')
+                # Update only channels whose F-curves actually changed. This keeps
+                # untouched CPM values byte/number stable when another channel in
+                # the same Action is edited.
+                pos_out = dict(old_pos)
+                if ('location', 0) in changed_curves:
+                    pos_out['x'] = sample('location', 0, base_location[0]) - base_location[0]
+                if ('location', 1) in changed_curves:
+                    pos_out['z'] = sample('location', 1, base_location[1]) - base_location[1]
+                if ('location', 2) in changed_curves:
+                    pos_out['y'] = -(sample('location', 2, base_location[2]) - base_location[2])
+                if any(path == 'location' for path, _axis in changed_curves):
+                    component['pos'] = pos_out
+
+                rot_out = dict(old_rot)
+                if ('rotation_euler', 0) in changed_curves:
+                    rot_out['x'] = math.degrees(sample('rotation_euler', 0, base_rotation[0]) - base_rotation[0])
+                if ('rotation_euler', 1) in changed_curves:
+                    rot_out['z'] = math.degrees(sample('rotation_euler', 1, base_rotation[1]) - base_rotation[1])
+                if ('rotation_euler', 2) in changed_curves:
+                    rot_out['y'] = -math.degrees(sample('rotation_euler', 2, base_rotation[2]) - base_rotation[2])
+                if any(path == 'rotation_euler' for path, _axis in changed_curves):
+                    component['rotation'] = rot_out
+
+                scale_out = dict(old_scale)
+                for axis, axis_name in enumerate(('x', 'y', 'z')):
+                    if ('scale', axis) in changed_curves:
+                        value = sample('scale', axis, base_scale[axis])
+                        scale_out[axis_name] = (
+                            value / base_scale[axis]
+                            if abs(base_scale[axis]) > 1e-8
+                            else float(old_scale.get(axis_name, 1.0))
+                        )
+                if any(path == 'scale' for path, _axis in changed_curves):
+                    component['scale'] = scale_out
+
+                if ('hide_viewport', 0) in changed_curves:
+                    show_curve = action_curves.get(('hide_viewport', 0))
+                    if show_curve is not None:
+                        component['show'] = bool(show_curve.evaluate(sample_frame) < 0.5)
+                if ('["cpm_anim_color_rgb"]', 0) in changed_curves:
+                    color_curve = action_curves.get(('["cpm_anim_color_rgb"]', 0))
+                    if color_curve is not None:
+                        rgb = int(round(color_curve.evaluate(sample_frame))) & 0xFFFFFF
+                        component['color'] = format(rgb, 'x')
                 changed += 1
 
         if changed or metadata_changed:
