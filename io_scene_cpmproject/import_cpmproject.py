@@ -726,6 +726,11 @@ def load(context,
         context.scene['cpm_import_id'] = import_id
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
+        # CPM's default/classic player arms are 4 units wide; slim arms are 3.
+        # The original Blender proxy geometry was hard-coded to the slim layout.
+        skin_type = str(data.get('skinType', 'default')).lower()
+        # CPM treats unknown skin types as the classic/default layout.
+        use_classic_arms = skin_type != 'slim'
         # CPM project-wide settings are editable on the Blender Scene custom properties.
         scene = context.scene
         scene['cpm_skin_type'] = str(data.get('skinType', 'default'))
@@ -756,6 +761,12 @@ def load(context,
                     'pos': [0, 0, 0], 'offset': [0, 0, 0],
                     'size': [0, 0, 0], 'uv': None,
                 }
+            if use_classic_arms and element_id in ('left_arm', 'right_arm'):
+                default = dict(default)
+                default['size'] = list(default['size'])
+                default['offset'] = list(default['offset'])
+                default['size'][0] = 4
+                default['offset'][0] = 1 if element_id == 'left_arm' else -1
             pos = vec3_add(default['pos'], [0, -24, 0])
             element_pos = element.get('pos', {})
             pos = vec3_add(pos, [
