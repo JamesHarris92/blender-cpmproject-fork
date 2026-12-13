@@ -651,7 +651,7 @@ def _apply_copy_transform_preview(scene, import_id):
                     variable.targets[0].data_path = data_path + '[' + str(axis) + ']'
                     expression = 'source_value * ' + repr(multiplier)
                     if effect.get('additive', False):
-                        expression = repr(float(target[data_path][axis])) + ' + ' + expression
+                        expression = repr(float(getattr(target, data_path)[axis])) + ' + ' + expression
                     driver.expression = expression
                     applied.append({'object': target.name, 'source': source.name, 'channel': data_path, 'axis': axis})
                 except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
