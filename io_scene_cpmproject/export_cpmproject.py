@@ -564,6 +564,10 @@ def _export_cpm_animations(scene, editable_json_files):
         if action.get('cpm_animation_curve_signature') != _cpm_action_signature(channelbag):
             changed_actions.add(key)
 
+    changed_store_ids_by_file = {}
+    for archive_path, store_id in changed_actions:
+        changed_store_ids_by_file.setdefault(archive_path, set()).add(store_id)
+
     fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
     exported = []
     for archive_path, text_name in editable_json_files.items():
@@ -591,6 +595,12 @@ def _export_cpm_animations(scene, editable_json_files):
                 meta_prop = 'cpm_meta_' + meta_key
                 if meta_prop in metadata_action:
                     animation[meta_key] = metadata_action[meta_prop]
+
+        if not changed_store_ids_by_file.get(archive_path):
+            text_block.clear()
+            text_block.write(json.dumps(animation, separators=(',', ':')))
+            exported.append({'file': archive_path, 'frames': frame_count, 'components': 0})
+            continue
 
         for frame_index, frame_data in enumerate(frames):
             if not isinstance(frame_data, dict) or not isinstance(frame_data.get('components'), list):
