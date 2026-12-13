@@ -18,6 +18,7 @@
 - CPM frame samples are distributed over the animation duration in milliseconds using the Blender scene FPS.
 - CPM position/rotation coordinates are converted to the add-on's Blender axis convention; export reverses that mapping.
 - Original animation file paths and non-editable/unknown JSON fields are retained.
+- Each imported Action stores a curve signature; unchanged actions are skipped during export so source frame values retain exact JSON precision.
 - CPM animation-level interpolation metadata is preserved; Blender preview curves currently use linear transform interpolation and constant visibility/color interpolation. Runtime interpolation equivalence is not yet established.
 - Animation Actions are imported for storeIDs that resolve to an imported object. Unresolved storeIDs remain in source JSON unchanged.
 
