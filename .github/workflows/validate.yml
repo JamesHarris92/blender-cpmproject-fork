@@ -18,8 +18,10 @@ jobs:
         run: python -m compileall -q __init__.py io_scene_cpmproject
       - name: Package exact tested branch source
         run: |
-          mkdir -p dist
-          zip -qr dist/blender-cpmproject-addon.zip __init__.py io_scene_cpmproject README.md LICENSE
+          mkdir -p dist/blender-cpmproject-addon
+          cp -a __init__.py io_scene_cpmproject README.md LICENSE dist/blender-cpmproject-addon/
+          cd dist
+          zip -qr blender-cpmproject-addon.zip blender-cpmproject-addon
       - name: Upload add-on package for integration testing
         uses: actions/upload-artifact@v4
         with:
