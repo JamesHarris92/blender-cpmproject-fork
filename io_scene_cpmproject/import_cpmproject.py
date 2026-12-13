@@ -632,6 +632,7 @@ def _apply_copy_transform_preview(scene, import_id):
             continue
         if not math.isfinite(multiplier):
             continue
+        driver_axes = {}
         for data_path, axes in (
             ('location', ('px', 'py', 'pz')),
             ('rotation_euler', ('rx', 'ry', 'rz')),
@@ -641,6 +642,10 @@ def _apply_copy_transform_preview(scene, import_id):
                 if not effect.get(flag, False):
                     continue
                 try:
+                    base_key = 'cpm_copy_transform_base_' + data_path
+                    if base_key not in target:
+                        target[base_key] = [float(value) for value in getattr(target, data_path)]
+                    base_values = target[base_key]
                     curve = target.driver_add(data_path, axis)
                     driver = curve.driver
                     driver.type = 'SCRIPTED'
@@ -651,11 +656,14 @@ def _apply_copy_transform_preview(scene, import_id):
                     variable.targets[0].data_path = data_path + '[' + str(axis) + ']'
                     expression = 'source_value * ' + repr(multiplier)
                     if effect.get('additive', False):
-                        expression = repr(float(getattr(target, data_path)[axis])) + ' + ' + expression
+                        expression = repr(float(base_values[axis])) + ' + ' + expression
                     driver.expression = expression
+                    driver_axes.setdefault(data_path, [False, False, False])[axis] = True
                     applied.append({'object': target.name, 'source': source.name, 'channel': data_path, 'axis': axis})
                 except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
                     unsupported.append({'object': target.name, 'channel': data_path, 'axis': axis, 'reason': str(exc)})
+        if driver_axes:
+            target['cpm_copy_transform_driver_axes'] = json.dumps(driver_axes, separators=(',', ':'))
         if effect.get('cv', False) or effect.get('color', False):
             unsupported.append({
                 'object': target.name,
