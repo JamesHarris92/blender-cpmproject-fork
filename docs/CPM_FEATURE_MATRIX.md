@@ -34,11 +34,14 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## CPM element properties
 - [ ] Root: `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name`, `nameColor`.
-- [~] Child base fields: `texture`, `offset`, `pos`, `rotation`, `size`, `u`, `v`, `color`, `mirror`, `mcScale` (coverage remains incomplete).\n- [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.\n- [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
+- [~] Child base fields: `texture`, `offset`, `pos`, `rotation`, `size`, `u`, `v`, `color`, `mirror`, `mcScale` (coverage remains incomplete).
+- [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
+- [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [ ] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude`.
 - [~] Child behavior: `itemRenderer` slot strings and `copyTransform` source `storeID`/flags are editable metadata and round-trip correctly; their CPM runtime effects are not simulated in Blender.
 - [ ] Child identity/organization: `storeID`, `locked`, `nameColor`, nested `children`.
-- [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.\n- [~] `autoUV` is retained, but independent CPM runtime behavior is not fully verified.
+- [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.
+- [~] `autoUV` is retained, but independent CPM runtime behavior is not fully verified.
 - [~] `itemRenderer` slot values verified against CPM's `ItemSlot` enum; full defaults and all property enum values remain under investigation.
 - [ ] Unknown future properties preserved without clobbering known editable values.
 
@@ -55,7 +58,13 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
 - [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
 
-## Batch 4 progress (Blender 5.3.0)\n- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.\n- [x] Edited cape/icon PNG export tested without color-management shifts.\n- [x] Cape, elytra, and armor root-to-material assignments tested.\n- [x] Recolor/glow preview refresh, all auxiliary sheet materials, template JSON preservation, alpha editing, and texture-disabled export/re-import passed Blender 5.3 fixture tests. Arbitrary shader baking and template-generated geometry/application remain deferred.\n\n## Animation system
+## Batch 4 progress (Blender 5.3.0)
+- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.
+- [x] Edited cape/icon PNG export tested without color-management shifts.
+- [x] Cape, elytra, and armor root-to-material assignments tested.
+- [x] Recolor/glow preview refresh, all auxiliary sheet materials, template JSON preservation, alpha editing, and texture-disabled export/re-import passed Blender 5.3 fixture tests. Arbitrary shader baking and template-generated geometry/application remain deferred.
+
+## Animation system
 - [~] Original animation JSON files are retained in archive pass-through only.
 - [ ] Animation file families: vanilla poses (`v_`), custom poses (`c_`), gestures and special groups (`g_`).
 - [ ] Animation metadata: name/type, additive, duration, priority, loop, interpolator, layer default, order, property/group/command flags, layer control, max value, value interpolation, must-finish and hidden.
@@ -87,7 +96,13 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Template-generated geometry, texture generation and stable storeID links.
 - [ ] Copy-transform effect settings and source/destination references.
 
-## Batch 3 Blender 5.3 validation\n- [x] Real Death Claw project unedited round-trip: zero semantic `config.json` differences, exact original `skin.png` bytes, and all non-config file payloads preserved.\n- [x] Edited skin export: a one-pixel edit changes only that pixel; no scene color-management conversion is applied.\n- [x] Synthetic fixture: `singleTex`, `textureSize > 1`, zero-axis single-texture sizing, non-default `scale`/`rscale`, valid `itemRenderer`, valid `copyTransform`, UV edits/rotation and hidden-face edits all survived export and re-import.\n- [~] `itemRenderer` and `copyTransform` are file-format compatible directives; Blender does not reproduce CPM's in-game rendering/animation effects. CPM runtime loading remains an external end-to-end check.\n\n## Validation and release gates
+## Batch 3 Blender 5.3 validation
+- [x] Real Death Claw project unedited round-trip: zero semantic `config.json` differences, exact original `skin.png` bytes, and all non-config file payloads preserved.
+- [x] Edited skin export: a one-pixel edit changes only that pixel; no scene color-management conversion is applied.
+- [x] Synthetic fixture: `singleTex`, `textureSize > 1`, zero-axis single-texture sizing, non-default `scale`/`rscale`, valid `itemRenderer`, valid `copyTransform`, UV edits/rotation and hidden-face edits all survived export and re-import.
+- [~] `itemRenderer` and `copyTransform` are file-format compatible directives; Blender does not reproduce CPM's in-game rendering/animation effects. CPM runtime loading remains an external end-to-end check.
+
+## Validation and release gates
 For each feature group:
 1. Build or obtain a CPM-generated fixture that exercises it.
 2. Import to Blender and verify editable data/scene behavior.
