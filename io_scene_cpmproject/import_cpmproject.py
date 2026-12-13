@@ -463,8 +463,6 @@ def apply_cpm_texture_animation_frame(scene):
         if base is None or preview is None:
             continue
         width, height = int(base.size[0]), int(base.size[1])
-        source_pixels = array.array('f', [0.0]) * (width * height * 4)
-        base.pixels.foreach_get(source_pixels)
         for anim in entry.get('animations', []):
             frame_time = anim['frameTime']
             frame_count = anim['frameCount']
@@ -479,18 +477,21 @@ def apply_cpm_texture_animation_frame(scene):
                 dest_row = height - 1 - (dy + row)
                 first_y = height - 1 - (ay + row + (frame * sy if not anim['anX'] else 0))
                 next_y = height - 1 - (ay + row + (next_frame * sy if not anim['anX'] else 0))
+                first_x = ax + (frame * sx if anim['anX'] else 0)
+                next_x = ax + (next_frame * sx if anim['anX'] else 0)
+                src1 = (first_y * width + first_x) * 4
+                src2 = (next_y * width + next_x) * 4
+                first_row = base.pixels[src1:src1 + sx * 4]
+                next_row = base.pixels[src2:src2 + sx * 4] if blend else first_row
                 row_pixels = array.array('f')
-                for col in range(sx):
-                    first_x = ax + col + (frame * sx if anim['anX'] else 0)
-                    next_x = ax + col + (next_frame * sx if anim['anX'] else 0)
-                    src1 = (first_y * width + first_x) * 4
-                    src2 = (next_y * width + next_x) * 4
-                    if blend:
+                if blend:
+                    for col in range(sx):
+                        offset = col * 4
                         for channel in range(3):
-                            row_pixels.append(source_pixels[src1 + channel] * (1.0 - blend) + source_pixels[src2 + channel] * blend)
-                        row_pixels.append(source_pixels[src1 + 3])
-                    else:
-                        row_pixels.extend(source_pixels[src1:src1 + 4])
+                            row_pixels.append(first_row[offset + channel] * (1.0 - blend) + next_row[offset + channel] * blend)
+                        row_pixels.append(first_row[offset + 3])
+                else:
+                    row_pixels.extend(first_row)
                 dst = (dest_row * width + dx) * 4
                 preview.pixels[dst:dst + len(row_pixels)] = row_pixels
         preview.update()
