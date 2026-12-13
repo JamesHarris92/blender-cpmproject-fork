@@ -218,6 +218,7 @@ def make_element_material(base_material, child, object_name):
     if image_node is None or shader is None:
         return material
 
+    preview_color = image_node.outputs['Color']
     if child.get('recolor', False):
         color_text = str(child.get('color', 'ffffff')).strip().lstrip('#')
         try:
@@ -238,13 +239,14 @@ def make_element_material(base_material, child, object_name):
             multiply.inputs[2].default_value = color
             tree.links.new(image_node.outputs['Color'], multiply.inputs[1])
             tree.links.new(multiply.outputs['Color'], base_input)
+            preview_color = multiply.outputs['Color']
 
     if child.get('glow', False):
         emission_input = shader.inputs.get('Emission Color') or shader.inputs.get('Emission')
         if emission_input is not None:
             for link in list(emission_input.links):
                 tree.links.remove(link)
-            tree.links.new(image_node.outputs['Color'], emission_input)
+            tree.links.new(preview_color, emission_input)
         emission_strength = shader.inputs.get('Emission Strength')
         if emission_strength is not None:
             emission_strength.default_value = 1.0
