@@ -148,7 +148,7 @@ def _validate_copy_transform(value, object_name):
             int(value['storeID'])
         except (TypeError, ValueError, OverflowError):
             raise ValueError('CPM copyTransform storeID must be an integer on ' + object_name)
-    for key in ('px', 'py', 'pz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz', 'cv', 'color', 'additive'):
+    for key in ('px', 'py', 'pz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz', 'cv', 'color', 'r', 'additive'):
         if key in value and not isinstance(value[key], bool):
             raise ValueError('CPM copyTransform.' + key + ' must be a boolean on ' + object_name)
     if 'multiply' in value:
