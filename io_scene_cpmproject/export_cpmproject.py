@@ -591,7 +591,10 @@ def load(context,
             # Export editable project-wide settings from Scene custom properties.
             scene = bpy.context.scene
             data['skinType'] = str(scene.get('cpm_skin_type', data.get('skinType', 'default')))
-            data['scaling'] = float(scene.get('cpm_scaling', data.get('scaling', 0.0)) or 0.0)
+            original_scaling = data.get('scaling', 0.0)
+            current_scaling = float(scene.get('cpm_scaling', original_scaling) or 0.0)
+            if abs(current_scaling - float(original_scaling or 0.0)) > 1e-7:
+                data['scaling'] = current_scaling
             data['removeBedOffset'] = bool(scene.get('cpm_remove_bed_offset', data.get('removeBedOffset', False)))
             data['removeArmorOffset'] = bool(scene.get('cpm_remove_armor_offset', data.get('removeArmorOffset', True)))
             data['enableInvisGlow'] = bool(scene.get('cpm_enable_invis_glow', data.get('enableInvisGlow', False)))
