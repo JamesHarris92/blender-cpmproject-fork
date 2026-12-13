@@ -7,6 +7,7 @@ from mathutils import Euler, Vector
 import tempfile
 import base64
 import hashlib
+import zlib
 
 alex_model = {
     'head': {
@@ -261,8 +262,9 @@ def load(context,
             text_name = 'CPM_ARCHIVE_' + hashlib.sha256(name.encode('utf-8')).hexdigest()[:16]
             archive_text = bpy.data.texts.get(text_name) or bpy.data.texts.new(text_name)
             archive_text.clear()
-            archive_text.write(base64.b64encode(payload).decode('ascii'))
-            archive_entries.append({'path': name, 'text': text_name})
+            compressed_payload = zlib.compress(payload, 9)
+            archive_text.write(base64.b64encode(compressed_payload).decode('ascii'))
+            archive_entries.append({'path': name, 'text': text_name, 'encoding': 'zlib-base64-v1'})
         context.scene['cpmproject_archive_entries'] = json.dumps(archive_entries, separators=(',', ':'))
         context.scene['cpmproject_skin_image'] = ''
 
