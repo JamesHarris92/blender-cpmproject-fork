@@ -230,6 +230,71 @@ def _validate_cpm_json_document(path, document):
                 raise ValueError(path + ' duration must be finite and non-negative')
 
 
+def _sync_cpm_project_document_properties(scene, editable_json_files):
+    """Write Scene-native description/tag/template edits into their source JSON docs."""
+    def read_list_property(key, default):
+        raw = scene.get(key)
+        if raw is None:
+            return default
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Invalid JSON in Scene property ' + key) from exc
+        if not isinstance(value, list):
+            raise ValueError('Scene property ' + key + ' must contain a JSON list')
+        return value
+
+    for path, text_name in editable_json_files.items():
+        if path.startswith('animations/'):
+            continue
+        text_block = bpy.data.texts.get(text_name)
+        if text_block is None:
+            continue
+        try:
+            document = json.loads(text_block.as_string())
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Invalid JSON in Blender text datablock for ' + path) from exc
+        if not isinstance(document, dict):
+            continue
+        changed = False
+        if path == 'description.json':
+            if 'cpm_description_name' in scene:
+                document['name'] = str(scene['cpm_description_name']); changed = True
+            if 'cpm_description_text' in scene:
+                document['desc'] = str(scene['cpm_description_text']); changed = True
+            camera = document.setdefault('cam', {})
+            if not isinstance(camera, dict):
+                camera = {}; document['cam'] = camera
+            if 'cpm_description_copy_protection' in scene:
+                camera['copyProt'] = str(scene['cpm_description_copy_protection']).lower(); changed = True
+            if 'cpm_description_camera_zoom' in scene:
+                camera['zoom'] = float(scene['cpm_description_camera_zoom']); changed = True
+            for field in ('look', 'pos'):
+                key = 'cpm_description_camera_' + field
+                if key in scene:
+                    vector = list(scene[key])
+                    if len(vector) != 3 or not all(math.isfinite(float(v)) for v in vector):
+                        raise ValueError(key + ' must contain three finite values')
+                    camera[field] = dict(zip(('x', 'y', 'z'), [float(v) for v in vector])); changed = True
+        elif path.startswith('tags/') and path.endswith('.json'):
+            category = path.split('/')[-1][:-5]
+            key = 'cpm_tags_' + category
+            if key in scene:
+                document['tags'] = read_list_property(key, []); changed = True
+        elif path == 'templates.json' and 'cpm_templates' in scene:
+            document['templates'] = read_list_property('cpm_templates', []); changed = True
+        elif path == 'template_settings.json':
+            if 'cpm_template_texture' in scene:
+                document['texture'] = bool(scene['cpm_template_texture']); changed = True
+            if 'cpm_template_args' in scene:
+                document['args'] = read_list_property('cpm_template_args', []); changed = True
+            if 'cpm_template_display_elements' in scene:
+                document['displayElems'] = read_list_property('cpm_template_display_elements', []); changed = True
+        if changed:
+            text_block.clear()
+            text_block.write(json.dumps(document, separators=(',', ':')))
+
+
 def _decode_archive_payload(entry, text_block):
     """Decode preserved archive payloads, supporting legacy uncompressed datablocks."""
     encoded = base64.b64decode(text_block.as_string(), validate=True)
@@ -1215,6 +1280,7 @@ def load(context,
                 editable_json_files = {}
             # Convert edited Blender Actions back into CPM animation frames.
             _export_cpm_animations(scene, editable_json_files)
+            _sync_cpm_project_document_properties(scene, editable_json_files)
             for archive_path, text_name in editable_json_files.items():
                 text_block = bpy.data.texts.get(text_name)
                 if text_block is None:
