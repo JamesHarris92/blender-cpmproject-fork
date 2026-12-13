@@ -726,7 +726,9 @@ def _apply_copy_transform_preview(scene, import_id):
                     unsupported.append({'object': target.name, 'channel': data_path, 'axis': axis, 'reason': str(exc)})
         if driver_axes:
             target['cpm_copy_transform_driver_axes'] = json.dumps(driver_axes, separators=(',', ':'))
-        if effect.get('color', False):
+        # CPM v1 has used both `r` (loader) and `color` (editor serializer).
+        # Accept either flag while preserving the original JSON document.
+        if effect.get('color', effect.get('r', False)):
             if 'cpm_anim_color_rgb' in source:
                 target['cpm_copy_transform_base_color_rgb'] = int(target.get('cpm_anim_color_rgb', 0))
                 try:
