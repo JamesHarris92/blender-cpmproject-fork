@@ -285,6 +285,7 @@ def unregister():
     except (AttributeError, TypeError, ValueError):
         pass
     import_cpmproject.remove_cpm_texture_animation_handler()
+    import_cpmproject.remove_cpm_visibility_copy_handler()
     if hasattr(bpy.types.Scene, "cpm_animation_selected"):
         del bpy.types.Scene.cpm_animation_selected
     if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
