@@ -648,6 +648,23 @@ def _apply_copy_transform_preview(scene, import_id):
     """Preview CPM transform-copy channels with Blender drivers; leave source JSON untouched."""
     objects_by_store_id = {}
     active_objects = [obj for obj in bpy.data.objects if obj.get('cpm_import_id', '') == import_id]
+    # Route CPM animated visibility through a custom property so copyVis can
+    # combine target and source visibility without fighting NLA action curves.
+    for obj in active_objects:
+        obj['cpm_anim_visible'] = bool(obj.get('cpm_anim_visible', not obj.hide_get()))
+        for data_path in ('hide_viewport', 'hide_render'):
+            try:
+                curve = obj.driver_add(data_path)
+                driver = curve.driver
+                driver.type = 'SCRIPTED'
+                variable = driver.variables.new()
+                variable.name = 'own_visible'
+                variable.type = 'SINGLE_PROP'
+                variable.targets[0].id = obj
+                variable.targets[0].data_path = '["cpm_anim_visible"]'
+                driver.expression = '1.0 - own_visible'
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                pass
     for obj in active_objects:
         raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
         if raw_id is None:
@@ -756,6 +773,10 @@ def _apply_copy_transform_preview(scene, import_id):
                 target['cpm_anim_visible'] = bool(target.get('cpm_anim_visible', not target.hide_get()))
                 source['cpm_anim_visible'] = bool(source.get('cpm_anim_visible', not source.hide_get()))
                 for data_path in ('hide_viewport', 'hide_render'):
+                    try:
+                        target.driver_remove(data_path)
+                    except (TypeError, RuntimeError):
+                        pass
                     curve = target.driver_add(data_path)
                     driver = curve.driver
                     driver.type = 'SCRIPTED'
