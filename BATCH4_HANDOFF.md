@@ -36,3 +36,10 @@
 2. Add a safe, non-destructive material bake/export path with exact resolution validation.
 3. Improve editable template settings/argument representation without pretending external templates are applied.
 4. Add targeted fixtures for color, alpha, glow, recolor, texture slots, and template documents.
+
+
+## Additional implementation — CPM color mode preview
+- Verified CPM's own `ElementsLoaderV1` and `RenderedCube` source: untextured elements use the element RGB color rather than sampling the skin texture; texture-size zero is also treated as no texture in the packed model representation.
+- Updated the Blender preview builder so `texture=false` or `textureSize=0` disconnects the skin image from Base Color and Alpha and uses the element's CPM hex RGB value. If glow is enabled, the flat CPM color is also used for emission.
+- The material refresh path now reads the editable `cpm_texture` and `cpm_texture_size` properties, so changing texture mode and refreshing updates the viewport.
+- Blender 5.3.0 node-level test passed for untextured color and untextured glow. This is a preview/material test, not yet a complete CPM export + runtime fixture.
