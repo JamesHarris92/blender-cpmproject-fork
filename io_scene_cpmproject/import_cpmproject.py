@@ -664,40 +664,10 @@ def _apply_copy_transform_preview(scene, import_id):
                     unsupported.append({'object': target.name, 'channel': data_path, 'axis': axis, 'reason': str(exc)})
         if driver_axes:
             target['cpm_copy_transform_driver_axes'] = json.dumps(driver_axes, separators=(',', ':'))
-        if effect.get('cv', False):
-            has_visibility_animation = bool(
-                target.animation_data and len(target.animation_data.nla_tracks)
-            )
-            if has_visibility_animation:
-                unsupported.append({
-                    'object': target.name,
-                    'reason': 'copyVis preview skipped because the target has its own visibility animation'
-                })
-            else:
-                try:
-                    curve = target.driver_add('hide_viewport')
-                    driver = curve.driver
-                    driver.type = 'SCRIPTED'
-                    for variable_name, owner, data_path in (
-                        ('source_hide', source, 'hide_viewport'),
-                        ('source_hidden', source, '["cpm_hidden"]'),
-                        ('source_show', source, '["cpm_show_in_editor"]'),
-                        ('target_hidden', target, '["cpm_hidden"]'),
-                        ('target_show', target, '["cpm_show_in_editor"]'),
-                    ):
-                        variable = driver.variables.new()
-                        variable.name = variable_name
-                        variable.type = 'SINGLE_PROP'
-                        variable.targets[0].id = owner
-                        variable.targets[0].data_path = data_path
-                    driver.expression = 'max(source_hide, source_hidden, 1-source_show, target_hidden, 1-target_show)'
-                    applied.append({'object': target.name, 'source': source.name, 'channel': 'hide_viewport', 'axis': 0})
-                except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
-                    unsupported.append({'object': target.name, 'channel': 'hide_viewport', 'reason': str(exc)})
-        if effect.get('color', False):
+        if effect.get('cv', False) or effect.get('color', False):
             unsupported.append({
                 'object': target.name,
-                'reason': 'color copy is preserved as metadata but not previewed'
+                'reason': 'visibility and color copy are preserved as metadata but not previewed'
             })
     try:
         bpy.context.view_layer.update()
