@@ -521,6 +521,114 @@ def add_child(child_obj, data, depth=0):
     return child_data
 
 
+
+def _export_cpm_animations(scene, editable_json_files):
+    """Write edited Blender Action samples back into their CPM animation JSON documents."""
+    action_map = {}
+    for action in bpy.data.actions:
+        archive_path = action.get('cpm_animation_file')
+        store_id = action.get('cpm_animation_store_id')
+        if archive_path and store_id is not None:
+            action_map[(str(archive_path), str(store_id))] = action
+
+    fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
+    exported = []
+    for archive_path, text_name in editable_json_files.items():
+        if not (archive_path.startswith('animations/') and archive_path.endswith('.json')):
+            continue
+        text_block = bpy.data.texts.get(text_name)
+        if text_block is None:
+            continue
+        try:
+            animation = json.loads(text_block.as_string())
+        except (TypeError, ValueError):
+            continue
+        frames = animation.get('frames') if isinstance(animation, dict) else None
+        if not isinstance(frames, list) or not frames:
+            continue
+        duration_ms = max(0.0, float(animation.get('duration', 0) or 0))
+        frame_count = len(frames)
+        end_frame = 1.0 + (duration_ms / 1000.0) * fps
+        if frame_count > 1 and end_frame <= 1.0:
+            end_frame = float(frame_count)
+        changed = 0
+
+        for frame_index, frame_data in enumerate(frames):
+            if not isinstance(frame_data, dict) or not isinstance(frame_data.get('components'), list):
+                continue
+            sample_frame = 1.0 if frame_count <= 1 else 1.0 + (end_frame - 1.0) * frame_index / (frame_count - 1)
+            for component in frame_data['components']:
+                if not isinstance(component, dict) or 'storeID' not in component:
+                    continue
+                try:
+                    store_id = str(int(component['storeID']))
+                except (TypeError, ValueError):
+                    continue
+                action = action_map.get((archive_path, store_id))
+                if action is None or not len(action.layers) or not len(action.layers[0].strips):
+                    continue
+                slot_id = str(action.get('cpm_animation_slot', ''))
+                slot = action.slots.get(slot_id) if slot_id else (action.slots[0] if len(action.slots) else None)
+                if slot is None:
+                    continue
+                channelbag = action.layers[0].strips[0].channelbag(slot)
+                if channelbag is None:
+                    continue
+                base_location = list(action.get('cpm_animation_base_location', (0.0, 0.0, 0.0)))
+                base_rotation = list(action.get('cpm_animation_base_rotation', (0.0, 0.0, 0.0)))
+                base_scale = list(action.get('cpm_animation_base_scale', (1.0, 1.0, 1.0)))
+
+                def sample(path, axis, fallback):
+                    curve = channelbag.fcurves.find(data_path=path, index=axis)
+                    return float(curve.evaluate(sample_frame)) if curve is not None else float(fallback)
+
+                old_pos = component.get('pos', {}) if isinstance(component.get('pos'), dict) else {}
+                old_rot = component.get('rotation', {}) if isinstance(component.get('rotation'), dict) else {}
+                old_scale = component.get('scale', {}) if isinstance(component.get('scale'), dict) else {}
+                old_pos_values = [float(old_pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
+                old_rot_values = [float(old_rot.get(k, 0.0)) for k in ('x', 'y', 'z')]
+                old_scale_values = [float(old_scale.get(k, 1.0)) for k in ('x', 'y', 'z')]
+                loc = [sample('location', i, base_location[i]) for i in range(3)]
+                rot = [sample('rotation_euler', i, base_rotation[i]) for i in range(3)]
+                scale = [sample('scale', i, base_scale[i]) for i in range(3)]
+                delta_loc = [loc[i] - base_location[i] for i in range(3)]
+                delta_rot = [math.degrees(rot[i] - base_rotation[i]) for i in range(3)]
+                cpm_pos = [delta_loc[0], delta_loc[2], -delta_loc[1]]
+                cpm_rot = [delta_rot[0], delta_rot[2], -delta_rot[1]]
+                cpm_scale = [scale[i] / base_scale[i] if abs(base_scale[i]) > 1e-8 else old_scale_values[i] for i in range(3)]
+                component['pos'] = {'x': cpm_pos[0], 'y': cpm_pos[1], 'z': cpm_pos[2]}
+                component['rotation'] = {'x': cpm_rot[0], 'y': cpm_rot[1], 'z': cpm_rot[2]}
+                component['scale'] = {'x': cpm_scale[0], 'y': cpm_scale[1], 'z': cpm_scale[2]}
+
+                show_curve = channelbag.fcurves.find(data_path='hide_viewport', index=0)
+                if show_curve is not None:
+                    component['show'] = bool(show_curve.evaluate(sample_frame) < 0.5)
+                color_curve = channelbag.fcurves.find(data_path='["cpm_anim_color_rgb"]', index=0)
+                if color_curve is not None:
+                    rgb = int(round(color_curve.evaluate(sample_frame))) & 0xFFFFFF
+                    component['color'] = format(rgb, 'x')
+                changed += 1
+
+        text_block.clear()
+        text_block.write(json.dumps(animation, separators=(',', ':')))
+        exported.append({'file': archive_path, 'frames': frame_count, 'components': changed})
+
+    encoding_name = editable_json_files.get('anim_enc.json')
+    if encoding_name:
+        text_block = bpy.data.texts.get(encoding_name)
+        if text_block is not None:
+            try:
+                encoding = json.loads(text_block.as_string())
+                if 'cpm_anim_free_layers' in scene:
+                    encoding['freeLayers'] = json.loads(scene['cpm_anim_free_layers'])
+                if 'cpm_anim_default_values' in scene:
+                    encoding['defaultValues'] = json.loads(scene['cpm_anim_default_values'])
+                text_block.clear()
+                text_block.write(json.dumps(encoding, separators=(',', ':')))
+            except (TypeError, ValueError):
+                raise ValueError('Invalid CPM animation encoding settings')
+    scene['cpm_animation_export_summary'] = json.dumps(exported, separators=(',', ':'))
+
 def load(context,
          filepath,
          import_uvs = True,               # import face uvs
@@ -694,6 +802,9 @@ def load(context,
                     image.file_format = 'PNG'
                     image.save()
                     zip_file.write(temp_path, sheet_name + '.png')
+
+            # Convert edited Blender Actions back into CPM animation frames.
+            _export_cpm_animations(scene, editable_json_files)
 
             # Write editable CPM JSON documents back to their original archive paths.
             try:
