@@ -540,6 +540,44 @@ def _validate_cpm_archive(zip_file):
         raise ValueError('config.json not found in cpmproject')
 
 
+def _validate_cpm_config(data):
+    """Validate the version and hierarchy shape before changing the Blender scene."""
+    if not isinstance(data, dict):
+        raise ValueError('CPM config.json must contain a JSON object')
+    if isinstance(data.get('version'), bool) or data.get('version') != 1:
+        raise ValueError('Unsupported CPM project version: {}; this add-on supports version 1'.format(data.get('version')))
+    elements = data.get('elements')
+    if not isinstance(elements, list):
+        raise ValueError('Invalid CPM config: elements must be a list')
+    skin_size = data.get('skinSize')
+    if not isinstance(skin_size, dict):
+        raise ValueError('Invalid CPM config: skinSize must contain positive x and y dimensions')
+    for axis in ('x', 'y'):
+        try:
+            dimension = float(skin_size[axis])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('Invalid CPM config: skinSize must contain positive x and y dimensions')
+        if not math.isfinite(dimension) or dimension <= 0:
+            raise ValueError('Invalid CPM config: skinSize must contain positive finite dimensions')
+    pending = [(elements, 0)]
+    total = 0
+    while pending:
+        nodes, depth = pending.pop()
+        if depth > 128:
+            raise ValueError('CPM element hierarchy exceeds the supported depth of 128')
+        for node in nodes:
+            total += 1
+            if total > 100000:
+                raise ValueError('CPM project contains too many elements (maximum 100000)')
+            if not isinstance(node, dict):
+                raise ValueError('CPM elements and children must be JSON objects')
+            children = node.get('children', [])
+            if not isinstance(children, list):
+                raise ValueError('CPM element children must be a list')
+            if children:
+                pending.append((children, depth + 1))
+
+
 def load(context,
          filepath,
          import_uvs = True,               # import face uvs
@@ -550,6 +588,12 @@ def load(context,
 
     with zipfile.ZipFile(filepath) as zip_file:
         _validate_cpm_archive(zip_file)
+        try:
+            with zip_file.open('config.json') as json_file:
+                data = json.load(json_file)
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ValueError('CPM config.json is not valid JSON') from exc
+        _validate_cpm_config(data)
 
         material = None
         # Keep non-config archive members byte-for-byte in Blender Text datablocks.
@@ -706,18 +750,7 @@ def load(context,
         context.scene['cpm_texture_pixel_hashes'] = json.dumps(texture_pixel_hashes, separators=(',', ':'))
 
 
-        # geometry
-        with zip_file.open('config.json') as json_file:
-            data = json.load(json_file)
-
-        if not isinstance(data, dict) or not isinstance(data.get('elements'), list):
-            print('Invalid CPM config: elements must be a list')
-            return {"CANCELLED"}
-        if not isinstance(data.get('skinSize'), dict) or 'x' not in data['skinSize'] or 'y' not in data['skinSize']:
-            print('Invalid CPM config: skinSize must contain x and y')
-            return {"CANCELLED"}
-
-        context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
+        # geometry\n        context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
         setup_cpm_texture_animation_previews(context.scene, texture_materials, texture_images)
         objects = []
         # Distinguish successive imports in the same scene. Export must never
