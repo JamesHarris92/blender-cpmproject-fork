@@ -51,7 +51,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [~] Optional armor1/armor2 sheet import and armor root-group material association verified; CPM-generated/default-sheet behavior still needs runtime comparison.
 - [ ] Per-element texture enable/disable and texture size behavior.
 - [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented; exact CPM runtime equivalence and alpha/transparency fixtures remain.
-- [~] Base image materials and per-element glow/recolor material previews implemented; other CPM render behaviors remain.
+- [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
 - [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
 
