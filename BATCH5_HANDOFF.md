@@ -84,3 +84,10 @@
   - These are repeatable synthetic stress measurements, not Death Claw project measurements. The older baseline also predates some diagnostics/UI additions, so do not extrapolate the import timing.
 - Full real Death Claw project regression remains pending because the project file was not included with the Blender upload. Android validation also remains pending.
 - Do not mark Batch 5 complete until the real Death Claw round-trip/edited regression, real-project memory/time profile, and final full regression pass are complete.
+
+
+## Follow-up — direct-install artifact and full operator-path fixture
+- The CI artifact was further simplified so the downloaded artifact itself contains the add-on package folder and can be installed directly in Blender; the artifact no longer contains a nested ZIP. The workflow removes generated `__pycache__` directories and `*.pyc` files after compilation.
+- Workflow run 249 passed for commit `34d9e551d35f771134a9d17638be02486a72ff88`. The exact downloaded artifact `cpmproject-addon-final.zip` was installed and enabled in Blender 5.3.0.
+- Full operator-path synthetic project test passed using the installed artifact: import operator → edit animation transform/priority and `anim_enc.json` → export operator → verify preserved unknown binary payload byte-for-byte → re-import exported project → verify edited Action values and metadata.
+- This closes the package-install and minimal end-to-end operator-path gates. It does not replace the real Death Claw full-project regression, which still requires the original test model.
