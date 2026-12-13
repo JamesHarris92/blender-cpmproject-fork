@@ -613,6 +613,139 @@ def load(context,
                 objects.extend(child_objects)
 
 
+def _import_cpm_animations(scene, editable_json_files):
+    """Create editable Blender Actions/NLA strips from CPM animation frame data."""
+    objects_by_store_id = {}
+    for obj in bpy.data.objects:
+        raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+        if raw_id is None:
+            continue
+        try:
+            store_id = str(int(raw_id))
+        except (TypeError, ValueError):
+            continue
+        objects_by_store_id.setdefault(store_id, []).append(obj)
+
+    fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
+    imported = []
+    for archive_path, text_name in editable_json_files.items():
+        if not (archive_path.startswith('animations/') and archive_path.endswith('.json')):
+            continue
+        text_block = bpy.data.texts.get(text_name)
+        if text_block is None:
+            continue
+        try:
+            animation = json.loads(text_block.as_string())
+        except (TypeError, ValueError):
+            continue
+        frames = animation.get('frames') if isinstance(animation, dict) else None
+        if not isinstance(frames, list) or not frames:
+            continue
+        duration_ms = max(0.0, float(animation.get('duration', 0) or 0))
+        frame_count = len(frames)
+        end_frame = 1.0 + (duration_ms / 1000.0) * fps
+        if frame_count > 1 and end_frame <= 1.0:
+            end_frame = float(frame_count)
+        imported_components = 0
+
+        for frame_index, frame_data in enumerate(frames):
+            if not isinstance(frame_data, dict):
+                continue
+            components = frame_data.get('components', [])
+            if not isinstance(components, list):
+                continue
+            for component in components:
+                if not isinstance(component, dict) or 'storeID' not in component:
+                    continue
+                try:
+                    store_id = str(int(component['storeID']))
+                except (TypeError, ValueError):
+                    continue
+                targets = objects_by_store_id.get(store_id, [])
+                if not targets:
+                    continue
+                frame = 1.0 if frame_count <= 1 else 1.0 + (end_frame - 1.0) * frame_index / (frame_count - 1)
+                pos = component.get('pos', {}) if isinstance(component.get('pos'), dict) else {}
+                rot = component.get('rotation', {}) if isinstance(component.get('rotation'), dict) else {}
+                scale = component.get('scale', {}) if isinstance(component.get('scale'), dict) else {}
+                cpm_pos = [float(pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
+                cpm_rot = [float(rot.get(k, 0.0)) for k in ('x', 'y', 'z')]
+                cpm_scale = [float(scale.get(k, 1.0)) for k in ('x', 'y', 'z')]
+                rgb_text = str(component.get('color', '0')).strip().lstrip('#') or '0'
+                try:
+                    rgb = int(rgb_text, 16) & 0xFFFFFF
+                except ValueError:
+                    rgb = 0
+                visible = bool(component.get('show', True))
+
+                for obj in targets:
+                    action_name = 'CPM_' + archive_path.replace('/', '_').replace('.json', '') + '_' + obj.name
+                    action = bpy.data.actions.new(action_name[:63])
+                    slot = action.slots.new('OBJECT', obj.name[:60])
+                    layer = action.layers.new('CPM Animation')
+                    strip_data = layer.strips.new(type='KEYFRAME')
+                    channelbag = strip_data.channelbag(slot, ensure=True)
+                    base_location = list(obj.location)
+                    base_rotation = list(obj.rotation_euler)
+                    base_scale = list(obj.scale)
+                    action['cpm_animation_file'] = archive_path
+                    action['cpm_animation_store_id'] = store_id
+                    action['cpm_animation_frame_count'] = frame_count
+                    action['cpm_animation_duration_ms'] = duration_ms
+                    action['cpm_animation_fps'] = fps
+                    action['cpm_animation_base_location'] = base_location
+                    action['cpm_animation_base_rotation'] = base_rotation
+                    action['cpm_animation_base_scale'] = base_scale
+                    action['cpm_animation_slot'] = slot.identifier
+
+                    blender_pos = (cpm_pos[0], cpm_pos[2], -cpm_pos[1])
+                    blender_rot = (math.radians(cpm_rot[0]), math.radians(cpm_rot[2]), math.radians(-cpm_rot[1]))
+                    for axis in range(3):
+                        for path, value in (
+                            ('location', base_location[axis] + blender_pos[axis]),
+                            ('rotation_euler', base_rotation[axis] + blender_rot[axis]),
+                            ('scale', base_scale[axis] * cpm_scale[axis]),
+                        ):
+                            curve = channelbag.fcurves.find(data_path=path, index=axis)
+                            if curve is None:
+                                curve = channelbag.fcurves.new(data_path=path, index=axis)
+                            curve.keyframe_points.insert(frame, value, options={'FAST'})
+                    show_curve = channelbag.fcurves.find(data_path='hide_viewport', index=0)
+                    if show_curve is None:
+                        show_curve = channelbag.fcurves.new(data_path='hide_viewport', index=0)
+                    show_curve.keyframe_points.insert(frame, 0.0 if visible else 1.0, options={'FAST'})
+                    obj['cpm_anim_color_rgb'] = rgb
+                    color_curve = channelbag.fcurves.find(data_path='["cpm_anim_color_rgb"]', index=0)
+                    if color_curve is None:
+                        color_curve = channelbag.fcurves.new(data_path='["cpm_anim_color_rgb"]', index=0)
+                    color_curve.keyframe_points.insert(frame, float(rgb), options={'FAST'})
+                    for curve in channelbag.fcurves:
+                        curve.update()
+
+                    obj.animation_data_create()
+                    track = obj.animation_data.nla_tracks.new()
+                    track.name = ('CPM ' + archive_path.rsplit('/', 1)[-1])[:63]
+                    nla_strip = track.strips.new(track.name, 1, action)
+                    nla_strip.action_slot = slot
+                    nla_strip.blend_type = 'REPLACE'
+                    track.mute = True
+                    imported_components += 1
+
+        imported.append({'file': archive_path, 'frames': frame_count, 'components': imported_components,
+                         'duration': duration_ms, 'name': str(animation.get('name', archive_path))})
+
+    scene['cpm_animation_import_summary'] = json.dumps(imported, separators=(',', ':'))
+    encoding_name = editable_json_files.get('anim_enc.json')
+    if encoding_name:
+        try:
+            encoding = json.loads(bpy.data.texts[encoding_name].as_string())
+            scene['cpm_anim_free_layers'] = json.dumps(encoding.get('freeLayers', []), separators=(',', ':'))
+            scene['cpm_anim_default_values'] = json.dumps(encoding.get('defaultValues', {}), separators=(',', ':'))
+        except (KeyError, TypeError, ValueError):
+            pass
+
+
+    _import_cpm_animations(context.scene, editable_json_files)
     return {"FINISHED"}
 
 def parent_without_movement(child_obj, parent_obj):
