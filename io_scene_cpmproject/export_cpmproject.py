@@ -7,6 +7,15 @@ import math
 import copy
 import os
 import base64
+import zlib
+
+def _decode_archive_payload(entry, text_block):
+    """Decode preserved archive payloads, supporting legacy uncompressed datablocks."""
+    encoded = base64.b64decode(text_block.as_string(), validate=True)
+    if entry.get('encoding') == 'zlib-base64-v1':
+        return zlib.decompress(encoded)
+    return encoded
+
 
 alex_model = {
     'head': {
@@ -513,7 +522,7 @@ def load(context,
     extra_temp_paths = []
     try:
 
-        with zipfile.ZipFile(cpmproject_file.name, "w") as zip_file:
+        with zipfile.ZipFile(cpmproject_file.name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zip_file:
 
             # Restore untouched project assets byte-for-byte before writing edited data.
             scene = bpy.context.scene
@@ -544,7 +553,7 @@ def load(context,
                         or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
                     continue
                 try:
-                    zip_file.writestr(archive_path, base64.b64decode(text_block.as_string(), validate=True))
+                    zip_file.writestr(archive_path, _decode_archive_payload(entry, text_block))
                 except (ValueError, TypeError):
                     raise ValueError('Could not restore preserved CPM archive entry: ' + archive_path)
 
@@ -608,7 +617,7 @@ def load(context,
                     if isinstance(entry, dict) and entry.get('path') == 'skin.png':
                         text_block = bpy.data.texts.get(entry.get('text', ''))
                         if text_block is not None:
-                            zip_file.writestr('skin.png', base64.b64decode(text_block.as_string(), validate=True))
+                            zip_file.writestr('skin.png', _decode_archive_payload(entry, text_block))
                         break
 
             if skin is not None:
