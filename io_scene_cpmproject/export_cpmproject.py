@@ -1025,6 +1025,8 @@ def load(context,
                 if root_object is None:
                     continue
 
+                if any(abs(float(root_object.scale[i]) - 1.0) > 1e-6 for i in range(3)):
+                    raise ValueError('CPM root groups do not have a root-scale field; scale their child elements instead: ' + root_object.name)
                 if root_object.type == 'MESH':
                     root_object.update_from_editmode()
                     root_mesh_baseline = root_object.get('cpm_mesh_baseline', '')
