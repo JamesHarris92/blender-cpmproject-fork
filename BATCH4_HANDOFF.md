@@ -43,3 +43,11 @@
 - Updated the Blender preview builder so `texture=false` or `textureSize=0` disconnects the skin image from Base Color and Alpha and uses the element's CPM hex RGB value. If glow is enabled, the flat CPM color is also used for emission.
 - The material refresh path now reads the editable `cpm_texture` and `cpm_texture_size` properties, so changing texture mode and refreshing updates the viewport.
 - Blender 5.3.0 node-level test passed for untextured color and untextured glow. This is a preview/material test, not yet a complete CPM export + runtime fixture.
+
+
+## Additional implementation — alpha/transparency validation
+- Inspected the current importer: skin and auxiliary sheet image materials connect the PNG Image Texture Alpha output to Principled BSDF Alpha and use Blender 5.3's DITHERED surface render method (with the legacy CLIP fallback).
+- The per-element material preview copies the base material, so textured, recolor, and glow variants retain the image-alpha connection and transparency mode. Texture-disabled elements intentionally disconnect texture alpha and force alpha to 1.0, consistent with the flat-color preview path.
+- Blender 5.3.0 headless shader-node test passed: base/recolor/glow combinations retain alpha and DITHERED mode; untextured color mode is opaque.
+- Blender 5.3.0 PNG API test passed with alpha values 0, 128/255, and 1.0. Import retained the three levels; changing the middle alpha and saving with Image.save() preserved the other alpha samples and RGB values.
+- Scope limitation: these are targeted Blender material/PNG API tests, not yet a full latest-branch add-on project import/export fixture or CPM/Minecraft runtime comparison. The alpha/transparency item remains partially verified until those integration checks are run.
