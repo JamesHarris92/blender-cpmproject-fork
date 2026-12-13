@@ -38,7 +38,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
-- [~] Child behavior: `itemRenderer` slot strings and `copyTransform` source `storeID`/flags are editable metadata and round-trip correctly; their CPM runtime effects are not simulated in Blender.
+- [~] Child behavior: `itemRenderer` slot strings are validated/preserved; `copyTransform` source `storeID` and flags are editable, with Blender preview for position/rotation/scale, visibility, and color (flat, recolor, textured, glow). This is a preview approximation, not CPM in-game rendering.
 - [ ] Child identity/organization: `storeID`, `locked`, `nameColor`, nested `children`.
 - [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.
 - [~] `autoUV` is retained, but independent CPM runtime behavior is not fully verified.
@@ -87,14 +87,14 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Validate numeric ranges and CPM defaults.
 
 ## Descriptions, tags, templates
-- [~] Archive members retained; description/tags/templates JSON are editable Blender Text datablocks. Template links and generated geometry are not yet applied.
-- [ ] `description.json`: name, description, camera zoom/look/position and copy-protection mode.
+- [x] Description, tag, and template JSON documents are exposed through Scene custom properties and retained as editable Text datablocks; unknown document fields are preserved.
+- [x] `description.json`: name, description, camera zoom/look/position, and copy-protection mode map to Scene properties and export while preserving unknown fields.
 - [x] `desc_icon.png`: exact 256x256 icon handling; invalid-size source icons remain preserved but are not exposed as editable icons.
-- [~] Tag JSON documents are editable Text datablocks and preserved; CPM tag-schema mapping/validation remains.
-- [ ] `templates.json`: template definitions, generated elements, parameters and part references.
-- [ ] `template_settings.json`: texture setting, argument types/data and display element IDs.
-- [ ] Template-generated geometry, texture generation and stable storeID links.
-- [ ] Copy-transform effect settings and source/destination references.
+- [x] Tag JSON categories map to editable Scene JSON properties and round-trip with unknown fields preserved.
+- [x] `templates.json` definitions and `template_settings.json` texture/argument/display-element data are editable and exported; argument parts and displayElems are linked to Blender objects by storeID.
+- [x] `template_settings.json`: texture setting, argument types/data, display element IDs and per-argument part IDs are editable and round-trip tested.
+- [~] Existing template-generated elements and stable storeID membership/part references are represented in Blender. Resolving external template URLs and running remote/custom geometry generators is not implemented.
+- [x] Copy-transform effect settings and source/destination references; position/rotation/scale, visibility and color preview fixtures pass (including legacy `r` and editor `color` aliases).
 
 ## Batch 3 Blender 5.3 validation
 - [x] Real Death Claw project unedited round-trip: zero semantic `config.json` differences, exact original `skin.png` bytes, and all non-config file payloads preserved.
@@ -188,3 +188,15 @@ For each feature group:
 
 
 - [~] `copyTransform` preview accepts both CPM's legacy `r` and serializer `color` copy-color flag spellings; visibility preview and full material-mode parity remain incomplete.
+
+
+## Batch 6 exact-artifact acceptance (Blender 5.3.0)
+- [x] CI artifact from run 339 passed ZIP integrity and Blender headless import/export on the supplied Death Claw model: 173 objects, 223 Actions, 150 Text datablocks, 223 visibility curves; 76 archive entries retained; semantic config identical; every non-config payload byte-identical.
+- [x] Dedicated copyVis fixtures: static visibility, parent/hidden state, direct Action and NLA visibility sampling, and hide-to-show playback.
+- [x] Dedicated copyColor fixtures: flat, recolor, textured non-recolor, textured glow, source color changes, and shared-material isolation.
+- [x] Description/tag/template native Scene property edits exported with unknown-field preservation; template displayElems and per-argument parts membership round-trip by storeID.
+- [x] Invalid description/template settings rejected; handler registration/unregistration lifecycle verified.
+- [~] External template URL resolution and execution of remote/custom geometry generators remain unsupported; existing generated elements and their template membership are imported/exported.
+- [~] Android runtime, memory, rendering, and UI behavior have not been validated. The full sidebar GUI redesign remains the next stage.
+
+**Batch 6 scope result:** import/export, editable project documents, copyTransform preview, validation, archive safety, and measured real-project round-trip are accepted on desktop/headless Blender 5.3.0. This does not mark the entire CPM feature matrix complete.
