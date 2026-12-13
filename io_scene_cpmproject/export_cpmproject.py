@@ -11,6 +11,15 @@ import os
 import base64
 import zlib
 
+def _cpm_mesh_signature(mesh):
+    """Stable signature of imported cube geometry, excluding UV/material edits."""
+    payload = (
+        tuple(tuple(round(float(component), 8) for component in vertex.co) for vertex in mesh.vertices),
+        tuple(tuple(int(index) for index in polygon.vertices) for polygon in mesh.polygons),
+    )
+    return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
 def _image_pixel_hash(image):
     return hashlib.sha256(array.array('f', image.pixels[:]).tobytes()).hexdigest()
 
@@ -371,6 +380,10 @@ def extract_face_uv(child_obj, skin_size):
 def add_child(child_obj, data, depth=0):
     if child_obj.type != 'MESH':
         raise ValueError('CPM export currently supports mesh cube children only: ' + child_obj.name)
+    child_obj.update_from_editmode()
+    mesh_baseline = child_obj.get('cpm_mesh_baseline', '')
+    if mesh_baseline and mesh_baseline != _cpm_mesh_signature(child_obj.data):
+        raise ValueError('Edit Mode mesh vertex changes are not yet exportable for CPM element: ' + child_obj.name)
     if len(child_obj.data.vertices) != 8 or len(child_obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in child_obj.data.polygons):
         raise ValueError('CPM export requires an unmodified six-face cube mesh: ' + child_obj.name)
     if any(mod.show_viewport for mod in child_obj.modifiers):
@@ -1012,6 +1025,11 @@ def load(context,
                 if root_object is None:
                     continue
 
+                if root_object.type == 'MESH':
+                    root_object.update_from_editmode()
+                    root_mesh_baseline = root_object.get('cpm_mesh_baseline', '')
+                    if root_mesh_baseline and root_mesh_baseline != _cpm_mesh_signature(root_object.data):
+                        raise ValueError('Root proxy mesh edits are not yet exportable for CPM element: ' + root_object.name)
                 root_visible = not root_object.hide_get()
                 if 'show' in element or not root_visible:
                     element['show'] = root_visible
