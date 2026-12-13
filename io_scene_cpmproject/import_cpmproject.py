@@ -678,7 +678,7 @@ def apply_cpm_visibility_copy_frame(scene):
             except (TypeError, ValueError, OverflowError):
                 pass
         try:
-            obj.hide_set(not visible)
+            obj.hide_viewport = not visible
             obj.hide_render = not visible
         except (AttributeError, RuntimeError):
             pass
