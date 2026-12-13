@@ -52,4 +52,4 @@
 - Blender 5.3.0 PNG API test passed with alpha values 0, 128/255, and 1.0. Import retained the three levels; changing the middle alpha and saving with Image.save() preserved the other alpha samples and RGB values.
 - Scope limitation: these are targeted Blender material/PNG API tests, not yet a full latest-branch add-on project import/export fixture or CPM/Minecraft runtime comparison. The alpha/transparency item remains partially verified until those integration checks are run.
 
-- Code change: commit `a467ab674c846d12d0d9271706f26491947eeb2a` updates both skin and auxiliary-sheet material setup paths. GitHub validation workflow was started; result is pending at handoff update time.
+- Code change: commit `a467ab674c846d12d0d9271706f26491947eeb2a` updates both skin and auxiliary-sheet material setup paths. GitHub validation workflow completed successfully (run 195).
