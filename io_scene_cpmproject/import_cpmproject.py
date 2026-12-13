@@ -582,8 +582,9 @@ def _validate_copy_transform_references(scene, import_id):
     )
 
 
-def _apply_copy_color_material_preview(target):
-    """Drive a per-element material tint from the copied CPM RGB value."""
+def _apply_copy_color_material_preview(target, color_source=None):
+    """Drive a per-element material tint directly from the CPM color source."""
+    color_source = color_source or target
     if target.type != 'MESH' or not target.data.materials:
         return False
     material = target.data.materials[0]
@@ -622,7 +623,7 @@ def _apply_copy_color_material_preview(target):
         variable = driver.variables.new()
         variable.name = 'color_value'
         variable.type = 'SINGLE_PROP'
-        variable.targets[0].id = target
+        variable.targets[0].id = color_source
         variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
         driver.expression = expression
 
@@ -637,7 +638,7 @@ def _apply_copy_color_material_preview(target):
                 variable = driver.variables.new()
                 variable.name = 'color_value'
                 variable.type = 'SINGLE_PROP'
-                variable.targets[0].id = target
+                variable.targets[0].id = color_source
                 variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
                 driver.expression = expression
     return True
@@ -738,7 +739,7 @@ def _apply_copy_transform_preview(scene, import_id):
                     variable.targets[0].id = source
                     variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
                     driver.expression = 'source_color'
-                    if _apply_copy_color_material_preview(target):
+                    if _apply_copy_color_material_preview(target, source):
                         applied.append({'object': target.name, 'source': source.name, 'channel': 'color', 'axis': 0})
                     else:
                         unsupported.append({'object': target.name, 'reason': 'copyColor property follows its source, but this material mode has no supported tint preview'})
