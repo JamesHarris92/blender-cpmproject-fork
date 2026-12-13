@@ -141,3 +141,9 @@ For each feature group:
 - [x] Measured synthetic export optimization against pre-optimization artifact `0462bf1`: unchanged export 14.231 s → 0.655 s (~95.4% faster); all-actions-edited export 15.199 s → 2.212 s (~85.4% faster). Peak RSS 306,484 KB → 308,296 KB (~0.6% higher). These figures are synthetic stress results, not real-project measurements.
 - [ ] Real Death Claw regression and profiling against the latest installed package; test model was not included with the Blender upload.
 - [ ] Android usability/performance validation.
+
+
+## Batch 5 follow-up — installable artifact and operator-path integration
+- [x] Final CI artifact is directly installable in Blender (folder structure preserved; generated Python cache files excluded); workflow run 249 passed on `34d9e55`.
+- [x] Full minimal-project operator path: installed add-on import → animation/metadata/encoding edits → export → unknown binary payload byte-exact preservation → re-import and verify edited animation values.
+- [ ] Real Death Claw regression/profile against the latest artifact; Android usability validation.
