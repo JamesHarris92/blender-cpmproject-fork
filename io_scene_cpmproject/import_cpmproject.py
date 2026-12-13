@@ -687,6 +687,56 @@ def _apply_copy_color_material_preview(target, color_source=None):
     return True
 
 
+def _cpm_action_visibility_value(action, slot, frame):
+    """Sample the CPM visibility F-curve without depending on hidden-object evaluation."""
+    if action is None or slot is None:
+        return None
+    for layer in action.layers:
+        for action_strip in layer.strips:
+            try:
+                channelbag = action_strip.channelbag(slot)
+            except (TypeError, RuntimeError):
+                channelbag = None
+            if channelbag is None:
+                continue
+            curve = channelbag.fcurves.find(data_path='["cpm_anim_visible"]', index=0)
+            if curve is not None:
+                return bool(curve.evaluate(frame) >= 0.5)
+    return None
+
+
+def _cpm_object_visibility_value(obj, scene):
+    """Read active action/NLA visibility curves, falling back to the base property."""
+    animation_data = obj.animation_data
+    if animation_data is not None:
+        if animation_data.action is not None:
+            slot_id = str(animation_data.action.get('cpm_animation_slot', ''))
+            slot = animation_data.action.slots.get(slot_id) if slot_id else (animation_data.action.slots[0] if len(animation_data.action.slots) else None)
+            value = _cpm_action_visibility_value(animation_data.action, slot, scene.frame_current)
+            if value is not None:
+                return value
+        for track in animation_data.nla_tracks:
+            if track.mute:
+                continue
+            for strip in track.strips:
+                if scene.frame_current < strip.frame_start or scene.frame_current > strip.frame_end:
+                    continue
+                action = strip.action
+                slot = getattr(strip, 'action_slot', None)
+                if slot is None and action is not None and len(action.slots):
+                    slot = action.slots[0]
+                if action is None or slot is None:
+                    continue
+                scale = max(float(getattr(strip, 'scale', 1.0)), 1e-8)
+                action_frame = float(strip.action_frame_start) + (float(scene.frame_current) - float(strip.frame_start)) / scale
+                if bool(getattr(strip, 'use_reverse', False)):
+                    action_frame = float(strip.action_frame_end) - (action_frame - float(strip.action_frame_start))
+                value = _cpm_action_visibility_value(action, slot, action_frame)
+                if value is not None:
+                    return value
+    return bool(obj.get('cpm_anim_visible', True))
+
+
 def apply_cpm_visibility_copy_frame(scene):
     """Apply CPM animated visibility and copyVis state to imported objects."""
     import_id = str(scene.get('cpm_import_id', ''))
@@ -701,11 +751,13 @@ def apply_cpm_visibility_copy_frame(scene):
                 by_store.setdefault(int(raw_id), []).append(obj)
             except (TypeError, ValueError, OverflowError):
                 pass
+    visibility_cache = {}
     def chain_visible(obj):
         current = obj
         while current is not None:
-            if (not bool(current.get('cpm_anim_visible', True))
-                    or bool(current.get('cpm_hidden', False))):
+            if current not in visibility_cache:
+                visibility_cache[current] = _cpm_object_visibility_value(current, scene)
+            if (not visibility_cache[current] or bool(current.get('cpm_hidden', False))):
                 return False
             current = current.parent
         return True
