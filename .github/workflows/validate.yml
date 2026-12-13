@@ -20,10 +20,12 @@ jobs:
         run: |
           mkdir -p dist/blender-cpmproject-addon
           cp -a __init__.py io_scene_cpmproject README.md LICENSE dist/blender-cpmproject-addon/
+          find dist/blender-cpmproject-addon -type d -name __pycache__ -prune -exec rm -rf {} +
+          find dist/blender-cpmproject-addon -type f -name '*.pyc' -delete
       - name: Upload installable add-on folder
         uses: actions/upload-artifact@v4
         with:
           name: cpmproject-addon-${{ github.sha }}
-          path: dist/blender-cpmproject-addon/
+          path: dist/
           if-no-files-found: error
           retention-days: 7
