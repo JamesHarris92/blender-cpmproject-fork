@@ -290,6 +290,36 @@ def _sync_cpm_project_document_properties(scene, editable_json_files):
                 document['args'] = read_list_property('cpm_template_args', []); changed = True
             if 'cpm_template_display_elements' in scene:
                 document['displayElems'] = read_list_property('cpm_template_display_elements', []); changed = True
+            # Object-level template markers are the editable representation of
+            # CPM's displayElems and per-argument parts storeID references.
+            imported_objects = [obj for obj in bpy.data.objects if obj.get('cpm_import_id', '') == str(scene.get('cpm_import_id', ''))]
+            if any('cpm_template_element' in obj for obj in imported_objects):
+                display_ids = []
+                for obj in imported_objects:
+                    if not bool(obj.get('cpm_template_element', False)):
+                        continue
+                    raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+                    try:
+                        display_ids.append(int(raw_id))
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                document['displayElems'] = display_ids; changed = True
+            if any('cpm_template_arg_parts' in obj for obj in imported_objects):
+                args = document.get('args', [])
+                if isinstance(args, list):
+                    for index, arg in enumerate(args):
+                        if not isinstance(arg, dict) or 'parts' not in arg:
+                            continue
+                        part_ids = []
+                        for obj in imported_objects:
+                            try:
+                                sid = int(obj.get('cpm_store_id', obj.get('cpm_root_store_id')))
+                            except (TypeError, ValueError, OverflowError):
+                                continue
+                            if index in obj.get('cpm_template_arg_parts', []):
+                                part_ids.append(sid)
+                        arg['parts'] = part_ids
+                    document['args'] = args; changed = True
         if changed:
             text_block.clear()
             text_block.write(json.dumps(document, separators=(',', ':')))
