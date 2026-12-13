@@ -1,4 +1,5 @@
 import os
+import array
 import zipfile
 import json
 import bpy
@@ -313,6 +314,8 @@ def load(context,
             temp_file.close()
 
             image = bpy.data.images.load(temp_file.name)
+            # Keep a pixel baseline so an untouched skin can be restored byte-for-byte.
+            context.scene['cpm_skin_pixel_hash'] = hashlib.sha256(array.array('f', image.pixels[:]).tobytes()).hexdigest()
             image.pack()
             os.unlink(temp_file.name)
             bpy.context.view_layer.update()
