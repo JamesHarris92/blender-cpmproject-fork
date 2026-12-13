@@ -923,6 +923,41 @@ def load(context,
                 editable_json_files[member_name] = text_name
         context.scene['cpm_editable_json_files'] = json.dumps(editable_json_files, separators=(',', ':'))
 
+        # Mirror CPM description, tag and template documents into Scene custom
+        # properties so they can be edited without opening raw Text datablocks.
+        for document_path, text_name in editable_json_files.items():
+            if document_path.startswith('animations/'):
+                continue
+            text_block = bpy.data.texts.get(text_name)
+            if text_block is None:
+                continue
+            try:
+                document = json.loads(text_block.as_string())
+            except (TypeError, ValueError):
+                continue
+            if document_path == 'description.json':
+                camera = document.get('cam', {}) if isinstance(document, dict) else {}
+                if not isinstance(camera, dict):
+                    camera = {}
+                context.scene['cpm_description_name'] = str(document.get('name', ''))
+                context.scene['cpm_description_text'] = str(document.get('desc', ''))
+                context.scene['cpm_description_copy_protection'] = str(camera.get('copyProt', 'normal'))
+                context.scene['cpm_description_camera_zoom'] = float(camera.get('zoom', 0.0) or 0.0)
+                for field in ('look', 'pos'):
+                    vector = camera.get(field, {})
+                    if isinstance(vector, dict):
+                        context.scene['cpm_description_camera_' + field] = [float(vector.get(axis, 0.0)) for axis in ('x', 'y', 'z')]
+            elif document_path.startswith('tags/') and document_path.endswith('.json'):
+                category = document_path.split('/')[-1][:-5]
+                tags = document.get('tags', []) if isinstance(document, dict) else []
+                context.scene['cpm_tags_' + category] = json.dumps(tags, separators=(',', ':'))
+            elif document_path == 'templates.json':
+                context.scene['cpm_templates'] = json.dumps(document.get('templates', []), separators=(',', ':'))
+            elif document_path == 'template_settings.json':
+                context.scene['cpm_template_texture'] = bool(document.get('texture', False))
+                context.scene['cpm_template_args'] = json.dumps(document.get('args', []), separators=(',', ':'))
+                context.scene['cpm_template_display_elements'] = json.dumps(document.get('displayElems', []), separators=(',', ':'))
+
         # Import the optional 256x256 model icon as an editable image.
         context.scene['cpm_desc_icon_image'] = ''
         context.scene['cpm_desc_icon_pixel_hash'] = ''
