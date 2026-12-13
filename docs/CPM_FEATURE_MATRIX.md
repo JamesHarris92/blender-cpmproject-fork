@@ -34,12 +34,12 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## CPM element properties
 - [ ] Root: `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name`, `nameColor`.
-- [ ] Child: `texture`, `textureSize`, `offset`, `pos`, `rotation`, `size`, `rscale`, `scale`, `u`, `v`, `color`, `mirror`, `mcScale`.
+- [~] Child base fields: `texture`, `offset`, `pos`, `rotation`, `size`, `u`, `v`, `color`, `mirror`, `mcScale` (coverage remains incomplete).\n- [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.\n- [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [ ] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude`.
-- [ ] Child behavior: `itemRenderer`, `copyTransform`.
+- [~] Child behavior: `itemRenderer` slot strings and `copyTransform` source `storeID`/flags are editable metadata and round-trip correctly; their CPM runtime effects are not simulated in Blender.
 - [ ] Child identity/organization: `storeID`, `locked`, `nameColor`, nested `children`.
-- [ ] Per-face `faceUV` and `autoUV` semantics.
-- [ ] All property defaults and enum values verified against runtime source.
+- [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.\n- [~] `autoUV` is retained, but independent CPM runtime behavior is not fully verified.
+- [~] `itemRenderer` slot values verified against CPM's `ItemSlot` enum; full defaults and all property enum values remain under investigation.
 - [ ] Unknown future properties preserved without clobbering known editable values.
 
 ## Texture sheets and UV
@@ -87,7 +87,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Template-generated geometry, texture generation and stable storeID links.
 - [ ] Copy-transform effect settings and source/destination references.
 
-## Validation and release gates
+## Batch 3 Blender 5.3 validation\n- [x] Real Death Claw project unedited round-trip: zero semantic `config.json` differences, exact original `skin.png` bytes, and all non-config file payloads preserved.\n- [x] Edited skin export: a one-pixel edit changes only that pixel; no scene color-management conversion is applied.\n- [x] Synthetic fixture: `singleTex`, `textureSize > 1`, zero-axis single-texture sizing, non-default `scale`/`rscale`, valid `itemRenderer`, valid `copyTransform`, UV edits/rotation and hidden-face edits all survived export and re-import.\n- [~] `itemRenderer` and `copyTransform` are file-format compatible directives; Blender does not reproduce CPM's in-game rendering/animation effects. CPM runtime loading remains an external end-to-end check.\n\n## Validation and release gates
 For each feature group:
 1. Build or obtain a CPM-generated fixture that exercises it.
 2. Import to Blender and verify editable data/scene behavior.
