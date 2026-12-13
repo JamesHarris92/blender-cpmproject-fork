@@ -10,6 +10,7 @@ import tempfile
 import base64
 import hashlib
 import zlib
+import uuid
 
 alex_model = {
     'head': {
@@ -680,6 +681,10 @@ def load(context,
         context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
         setup_cpm_texture_animation_previews(context.scene, texture_materials, texture_images)
         objects = []
+        # Distinguish successive imports in the same scene. Export must never
+        # accidentally pick stale roots from an earlier imported project.
+        import_id = uuid.uuid4().hex
+        context.scene['cpm_import_id'] = import_id
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
         # CPM project-wide settings are editable on the Blender Scene custom properties.
@@ -744,6 +749,7 @@ def load(context,
                 cube = add_cube(pos, offset, rotation, size, 0, object_name, False)
             cube['cpm_source_json'] = json.dumps(element, separators=(',', ':'))
             cube['cpm_root_is_group'] = bool(is_group_empty)
+            cube['cpm_import_id'] = import_id
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_base_rotation'] = list(cube.rotation_euler)
@@ -786,7 +792,7 @@ def load(context,
                 cube.hide_set(True)
 
             if 'children' in element:
-                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs)
+                child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, import_id)
                 objects.extend(child_objects)
 
     _import_cpm_animations(context.scene, editable_json_files)
@@ -987,7 +993,7 @@ def _import_cpm_animations(scene, editable_json_files):
 def parent_without_movement(child_obj, parent_obj):
     child_obj.parent = parent_obj
 
-def process_children(children, parent, core_pos, rot, material, skin_size, import_uvs=True):
+def process_children(children, parent, core_pos, rot, material, skin_size, import_uvs=True, import_id=None):
     objects = []
     for child in children:
 
@@ -1002,6 +1008,8 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
+        if import_id:
+            cube['cpm_import_id'] = import_id
         if 'name' in child:
             cube['cpm_name'] = str(child['name'])
         if 'storeID' in child:
@@ -1064,7 +1072,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
             cube.hide_set(True)
 
         if 'children' in child:
-            child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size, import_uvs)
+            child_objects = process_children(child['children'], cube, pos, vec3_add(rot, rot_euler), material, skin_size, import_uvs, import_id)
 
             objects.extend(child_objects)
 
