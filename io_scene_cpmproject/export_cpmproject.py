@@ -386,8 +386,6 @@ def add_child(child_obj, data, depth=0):
     had_children = 'children' in child_data
     child_data.pop('children', None)
 
-    print('{} {}'.format(' '*depth, child_obj.name))
-
     # Blender may suffix duplicate object names (for example, head.001).
     # Keep the original CPM name; Blender object names are not CPM identity.
     if 'cpm_name' in child_obj:
@@ -829,6 +827,9 @@ def load(context,
             model_id = str(scene.get('cpm_model_id', data.get('modelId', '')))
             if model_id:
                 data['modelId'] = model_id
+            else:
+                # An empty editable Scene value means the user intentionally cleared it.
+                data.pop('modelId', None)
             for scene_key, config_key in (('cpm_scaling_ex', 'scalingEx'), ('cpm_first_person_hand', 'firstPersonHand')):
                 raw = scene.get(scene_key, '')
                 if raw:
