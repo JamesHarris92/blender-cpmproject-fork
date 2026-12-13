@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `bf6a37c2285130ec49b10d1107194205652c86db`
-Latest CI run: [311 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099560838)
-Exact CI artifact: `cpmproject-addon-bf6a37c2285130ec49b10d1107194205652c86db` (artifact ID `16670262046`)
+Latest implementation commit: `86131e4f603206fa8a61541d0c3e73a1f5d0a699`
+Latest CI run: [317 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099861714)
+Exact CI artifact: `cpmproject-addon-86131e4f603206fa8a61541d0c3e73a1f5d0a699` (artifact ID `16670066949`)
 
 ## Batch 6 direction and order
 
@@ -93,7 +93,7 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Map description fields to native Blender data while preserving unknown description JSON; current description JSON is editable as a Text datablock and schema-validated.
 - Map validated tag JSON into native Blender data if needed; current tag JSON is editable as Text datablocks and schema-validated.
 - Implement or explicitly scope template definitions/settings and generated-template geometry; raw JSON preservation alone is not feature completion.
-- Finish CPM `copyTransform` preview parity for visibility/color channels; position/rotation/scale channels and animation-driven updates are implemented.
+- Finish CPM `copyTransform` preview parity for visibility and unsupported color/material modes; position/rotation/scale and initial supported color material paths are implemented. Add dedicated fixtures before marking color parity complete.
 - Continue optimizing only against measured Blender 5.3 profiles, then rerun all exact-artifact regressions.
 - Do not start the full sidebar GUI redesign until the user-requested Batch 6 pass is complete.
 
@@ -101,6 +101,6 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 
 - Mesh vertex edits in Edit Mode are detected and rejected; they are not yet converted back into CPM cube geometry.
 - Root scale is detected and rejected; CPM root records do not expose a root-scale field.
-- `copyTransform` position/rotation/scale channels are previewed with Blender drivers. Visibility and color copy flags remain metadata-only and are reported as unsupported preview channels.
+- `copyTransform` position/rotation/scale channels are previewed with Blender drivers. Visibility and color copy is now wired to per-element material drivers for supported untextured/recolor material modes; dedicated fixture coverage and broader material-mode parity are still pending. Visibility copy remains metadata-only.
 - Templates, tags, and description documents are currently retained as editable JSON Text datablocks; their schemas are validated, but templates are not loaded from external links or applied to generate geometry, and tags/description fields are not yet mapped to native Blender data.
 - No Android validation claim is made for these Batch 6 changes.
