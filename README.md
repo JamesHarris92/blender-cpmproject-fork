@@ -4,7 +4,7 @@ A Blender-native import/export and authoring bridge for Minecraft Customizable P
 
 ## Development status
 
-This is an active compatibility project, not yet a one-to-one replacement for CPM's Blockbench editor. Batch 4's texture/material preservation scope is accepted. Batch 5 animation work is implemented and undergoing final regression testing. Batch 6 and broader CPM feature parity remain future work.
+Batch 5 is accepted for Blender 5.3.0 after installation, real Death Claw project regression, edited-animation round-trip, synthetic edge coverage, and performance testing. This remains a compatibility foundation, not a one-to-one replacement for CPM's Blockbench editor. Batch 6 and broader CPM feature parity remain future work.
 
 Implemented and tested on Blender 5.3.0:
 - CPM project ZIP import/export with preservation of unknown archive members and source configuration fields.
@@ -14,13 +14,15 @@ Implemented and tested on Blender 5.3.0:
 - Animation Actions and muted NLA tracks with position, rotation, scale, visibility, and color channels.
 - Animation metadata and `anim_enc.json` skin-layer settings.
 - Animation selector with Preview/Stop controls, supported interpolation approximations, and non-destructive animated-texture preview.
-- Blender 5.3 import/export and synthetic regression fixtures, including a stress fixture with 223 Actions and 12,856 animation component records.
+- Per-F-curve change detection so editing one animation channel does not rewrite unrelated CPM channels.
+- Real Death Claw import/export regression: 223 Actions, 76 archive payloads retained, no animation validation errors, and unchanged skin PNG.
+- Synthetic stress coverage with 223 Actions and 12,856 animation component records.
 
 ## Current limitations
 
 - This is not yet full CPM feature parity. Several root/child properties, player settings, tags, template application/generated geometry, material baking, and runtime-specific effects still need implementation or verification.
 - Blender's animation preview approximates selected CPM interpolation modes; CPM runtime behavior for layers, commands, property animations, and other advanced animation semantics is not fully simulated.
-- The latest real Death Claw project regression and Android usability/performance validation remain outstanding. Synthetic stress tests do not replace those checks.
+- Android device usability/performance validation remains outstanding.
 - Arbitrary Blender meshes, modifiers, and procedural materials are not all converted into CPM-supported cube/texture data.
 
 ## Install
