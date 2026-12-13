@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `ad6afad513a33a06fe27afbfeba4d3b2efe33add`
-Latest CI run: [298 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099000274)
-Exact CI artifact: `cpmproject-addon-ad6afad513a33a06fe27afbfeba4d3b2efe33add` (artifact ID `16669722800`)
+Latest implementation commit: `bc566639da74c9a3626f5e921287443d8d446454`
+Latest CI run: [305 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099258772)
+Exact CI artifact: `cpmproject-addon-bc566639da74c9a3626f5e921287443d8d446454` (artifact ID `16670012162`)
 
 ## Batch 6 direction and order
 
@@ -33,7 +33,7 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 - Import operator reports failures in Blender instead of propagating an uncaught exception.
 - Description, tags, templates, animation-encoding, and animation JSON documents are structurally validated on export. Invalid documents are rejected before the destination is replaced.
 - Edited entity/scalingEx values are range-checked against CPM limits; first-person hand position/rotation/scale vectors must be finite. Empty or malformed settings JSON is handled explicitly.
-- `copyTransform` metadata is schema-validated, and import records unresolved or ambiguous `storeID` references for later inspection. `itemRenderer` values are checked against CPM's slot names while unknown existing values are preserved unchanged.
+- `copyTransform` metadata is schema-validated, unresolved/ambiguous `storeID` references are reported, and location/rotation/scale copy channels preview through Blender drivers. Base transforms are retained separately so export writes the underlying CPM values, not evaluated driver results. `itemRenderer` values are checked against CPM slot names while unknown existing values are preserved unchanged.
 - Export writes to a temporary file in the destination directory, re-opens and validates the completed archive/config, then uses atomic `os.replace`. A failed validation leaves the prior destination untouched.
 - All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.\n- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
 - Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings. Edited entity/scalingEx values are range-checked, first-person vectors are finite-checked, and empty/invalid JSON is handled explicitly.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
@@ -60,7 +60,7 @@ Synthetic fixtures passed:
 - Slim/default/unknown skin type arm geometry (3/4/4 units).
 - Root-scale rejection.
 - Config/version/hierarchy validation before scene mutation.
-- Description/tag/template/animation document schema checks, `copyTransform` validation/reference diagnostics, `itemRenderer` validation, and project setting range/finite-vector validation, including real export tests that reject invalid settings and preserve the previous destination.
+- Description/tag/template/animation document schema checks, `copyTransform` validation/reference diagnostics and transform preview, `itemRenderer` validation, and project setting range/finite-vector validation, including real export tests that reject invalid settings and preserve the previous destination.
 - Atomic export failure preserving an existing destination, including invalid document/settings JSON.
 - Duplicate-root-dependent `removeArmorOffset` defaults.
 - Invalid 128x128 icon preservation and exact 256x256 icon round-trip.
@@ -84,7 +84,7 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Map description fields to native Blender data while preserving unknown description JSON; current description JSON is editable as a Text datablock and schema-validated.
 - Map validated tag JSON into native Blender data if needed; current tag JSON is editable as Text datablocks and schema-validated.
 - Implement or explicitly scope template definitions/settings and generated-template geometry; raw JSON preservation alone is not feature completion.
-- Investigate and implement CPM `copyTransform` runtime preview behavior; metadata validation and unresolved/ambiguous reference diagnostics are now implemented.
+- Finish CPM `copyTransform` preview parity for visibility/color channels; position/rotation/scale channels and animation-driven updates are implemented.
 - Continue optimizing only against measured Blender 5.3 profiles, then rerun all exact-artifact regressions.
 - Do not start the full sidebar GUI redesign until the user-requested Batch 6 pass is complete.
 
@@ -92,6 +92,6 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 
 - Mesh vertex edits in Edit Mode are detected and rejected; they are not yet converted back into CPM cube geometry.
 - Root scale is detected and rejected; CPM root records do not expose a root-scale field.
-- `copyTransform` remains editable JSON metadata; its runtime effect is not simulated.
+- `copyTransform` position/rotation/scale channels are previewed with Blender drivers. Visibility and color copy flags remain metadata-only and are reported as unsupported preview channels.
 - Templates, tags, and description documents are currently retained as editable JSON Text datablocks; their schemas are validated, but templates are not loaded from external links or applied to generate geometry, and tags/description fields are not yet mapped to native Blender data.
 - No Android validation claim is made for these Batch 6 changes.
