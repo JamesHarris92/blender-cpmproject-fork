@@ -508,7 +508,9 @@ def add_child(child_obj, data, depth=0):
             values = [float(original.get(k, 0.0)) for k in ('x', 'y', 'z')]
             child_data['size'] = to_vec3([values[i] * ratios[j] for i, j in enumerate((0, 2, 1))])
 
-    child_data['hidden'] = bool(child_obj.hide_get())
+    hidden_value = bool(child_obj.hide_get())
+    if 'hidden' in child_data or hidden_value:
+        child_data['hidden'] = hidden_value
 
     # These are not yet safely editable through the Blender mesh representation;
     # regenerating them on every export caused lossy round-trips.
