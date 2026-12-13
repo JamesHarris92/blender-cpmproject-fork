@@ -582,6 +582,95 @@ def _validate_copy_transform_references(scene, import_id):
     )
 
 
+def _apply_copy_transform_preview(scene, import_id):
+    """Preview CPM transform-copy channels with Blender drivers; leave source JSON untouched."""
+    objects_by_store_id = {}
+    active_objects = [obj for obj in bpy.data.objects if obj.get('cpm_import_id', '') == import_id]
+    for obj in active_objects:
+        raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+        if raw_id is None:
+            continue
+        try:
+            store_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        objects_by_store_id.setdefault(store_id, []).append(obj)
+
+    applied = []
+    unsupported = []
+    for target in active_objects:
+        raw = target.get('cpm_copy_transform', '')
+        if not raw:
+            continue
+        try:
+            effect = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(effect, dict) or 'storeID' not in effect:
+            continue
+        try:
+            matches = objects_by_store_id.get(int(effect['storeID']), [])
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if len(matches) != 1 or matches[0] is target:
+            continue
+        source = matches[0]
+        # A parent depending on one of its descendants would create a dependency cycle.
+        ancestor = source.parent
+        cyclic = False
+        while ancestor is not None:
+            if ancestor is target:
+                cyclic = True
+                break
+            ancestor = ancestor.parent
+        if cyclic:
+            unsupported.append({'object': target.name, 'reason': 'copyTransform dependency cycle'})
+            continue
+        try:
+            multiplier = float(effect.get('multiply', 1.0))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(multiplier):
+            continue
+        for data_path, axes in (
+            ('location', ('px', 'py', 'pz')),
+            ('rotation_euler', ('rx', 'ry', 'rz')),
+            ('scale', ('sx', 'sy', 'sz')),
+        ):
+            for axis, flag in enumerate(axes):
+                if not effect.get(flag, False):
+                    continue
+                try:
+                    curve = target.driver_add(data_path, axis)
+                    driver = curve.driver
+                    driver.type = 'SCRIPTED'
+                    variable = driver.variables.new()
+                    variable.name = 'source_value'
+                    variable.type = 'SINGLE_PROP'
+                    variable.targets[0].id = source
+                    variable.targets[0].data_path = data_path + '[' + str(axis) + ']'
+                    expression = 'source_value * ' + repr(multiplier)
+                    if effect.get('additive', False):
+                        expression = repr(float(target[data_path][axis])) + ' + ' + expression
+                    driver.expression = expression
+                    applied.append({'object': target.name, 'source': source.name, 'channel': data_path, 'axis': axis})
+                except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                    unsupported.append({'object': target.name, 'channel': data_path, 'axis': axis, 'reason': str(exc)})
+        if effect.get('cv', False) or effect.get('color', False):
+            unsupported.append({
+                'object': target.name,
+                'reason': 'visibility and color copy are preserved as metadata but not previewed'
+            })
+    try:
+        bpy.context.view_layer.update()
+    except (AttributeError, RuntimeError):
+        pass
+    scene['cpm_copy_transform_preview_summary'] = json.dumps(
+        {'applied': applied, 'unsupported': unsupported},
+        separators=(',', ':')
+    )
+
+
 def _validate_cpm_config(data):
     """Validate the version and hierarchy shape before changing the Blender scene."""
     if not isinstance(data, dict):
@@ -948,6 +1037,7 @@ def load(context,
 
     _import_cpm_animations(context.scene, editable_json_files, import_id)
     _validate_copy_transform_references(context.scene, import_id)
+    _apply_copy_transform_preview(context.scene, import_id)
     return {"FINISHED"}
 
 
