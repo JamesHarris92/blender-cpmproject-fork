@@ -344,7 +344,11 @@ def add_child(child_obj, data, depth=0):
 
     print('{} {}'.format(' '*depth, child_obj.name))
 
-    child_data['name'] = child_obj.name
+    # Blender may suffix duplicate object names (for example, head.001).
+    # Keep the original CPM name; Blender object names are not CPM identity.
+    child_data['name'] = str(child_obj.get('cpm_name', child_data.get('name', child_obj.name)))
+    if 'cpm_store_id' in child_obj:
+        child_data['storeID'] = int(child_obj['cpm_store_id'])
     child_data['show'] = bool(child_obj.get('cpm_show_in_editor', child_data.get('show', True)))
     child_data['texture'] = bool(child_obj.get('cpm_texture', child_data.get('texture', True)))
     child_data['textureSize'] = int(child_obj.get('cpm_texture_size', child_data.get('textureSize', 1)))
@@ -353,7 +357,7 @@ def add_child(child_obj, data, depth=0):
     child_data['color'] = str(child_obj.get('cpm_color', child_data.get('color', '0')))
     child_data['glow'] = bool(child_obj.get('cpm_glow', child_data.get('glow', False)))
     child_data['recolor'] = bool(child_obj.get('cpm_recolor', child_data.get('recolor', False)))
-    child_data['hidden'] = bool(child_obj.hide_get())
+    child_data['hidden'] = bool(child_obj.get('cpm_hidden', child_data.get('hidden', False)))
     child_data['singleTex'] = bool(child_obj.get('cpm_single_tex', child_data.get('singleTex', False)))
     child_data['extrude'] = bool(child_obj.get('cpm_extrude', child_data.get('extrude', False)))
     child_data['locked'] = bool(child_obj.get('cpm_locked', child_data.get('locked', False)))
@@ -373,52 +377,9 @@ def add_child(child_obj, data, depth=0):
             child_data['copyTransform'] = json.loads(copy_transform_json)
         except (TypeError, ValueError):
             pass
-    child_data['pos'] = to_vec3(zy(child_obj.matrix_local.to_translation()))
-
-    size = [max(corner[i] for corner in child_obj.bound_box) - min(corner[i] for corner in child_obj.bound_box) for i in range(3)]
-    size[2] = -size[2]
-    child_data['size'] = to_vec3(zy(size))
-
-    rotation = child_obj.matrix_local.to_euler()
-    rotation = [math.degrees(i) for i in rotation]
-    child_data['rotation'] = to_vec3(zy(rotation))
-
-    offset = child_obj.data.vertices[1].co
-    child_data['offset'] = to_vec3(zy(offset))
-
-    child_data['show'] = not child_obj.hide_get()
-
-    # faceUV
-    order = [
-        'west',
-        'south',
-        'east',
-        'north',
-        'down',
-        'up',
-    ]
-
-    mesh = child_obj.data
-    if mesh.uv_layers.active is None:
-        mesh.uv_layers.new(name='UVMap')
-    uv_layer = mesh.uv_layers.active.data
-    rot = 0
-    child_data['faceUV'] = {}
-    for i, face in enumerate(child_obj.data.polygons):
-        k = face.loop_start
-
-        print('{} {}'.format(k, len(uv_layer)))
-
-        uvs = uv_layer[k + (2 + rot) % 4].uv
-        uve = uv_layer[k + (0 + rot) % 4].uv
-        child_data['faceUV'][order[i]] = {}
-
-        child_data['faceUV'][order[i]]['sx'] = int(uvs[0] * data['skinSize']['x'])
-        child_data['faceUV'][order[i]]['sy'] = int((1 - uvs[1]) * data['skinSize']['y'])
-        child_data['faceUV'][order[i]]['ex'] = int(uve[0] * data['skinSize']['x'])
-        child_data['faceUV'][order[i]]['ey'] = int((1 - uve[1]) * data['skinSize']['y'])
-        child_data['faceUV'][order[i]]['rot'] = str(0)
-        child_data['faceUV'][order[i]]['autoUV'] = False
+    # Preserve original CPM transform, dimensions, offsets, UV origin and faceUV.
+    # These are not yet safely editable through the Blender mesh representation;
+    # regenerating them on every export caused lossy round-trips.
 
     # children
     for child in child_obj.children:
