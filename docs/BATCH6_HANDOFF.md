@@ -20,7 +20,7 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 
 ## Implemented in this continuation
 
-- Unknown root IDs that are not represented by known CPM root geometry are represented as Empty hierarchy parents rather than silently discarded. Their children and root metadata remain exportable.
+- Unknown non-custom root IDs are represented as flagged Empty placeholders with an import warning; unsupported `customPart` and duplicated-root types are rejected before scene mutation. All 12 CPM-defined custom root types are supported.
 - Duplicate root IDs continue to be matched by source element index.
 - Each import receives a unique import-instance ID. Export selects only roots from the active import, preventing stale objects from earlier imports in the same scene from being exported.
 - Animation import and export are scoped to the active import instance. Old Actions from earlier project imports cannot bind to new project objects or overwrite the current project's animation JSON.
@@ -31,19 +31,23 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 - ZIP input validation rejects duplicate file paths, path traversal/absolute paths, encrypted entries, symlinks, excessive entry counts, and malformed archive structure before scene mutation.
 - CPM config validation now rejects unsupported project versions, invalid skin dimensions, malformed child-list structures, excessive hierarchy depth/counts, unknown `customPart` root types, and unsupported duplicated-root types before scene mutation.
 - Import operator reports failures in Blender instead of propagating an uncaught exception.
+- Description, tags, templates, animation-encoding, and animation JSON documents are structurally validated on export. Invalid documents are rejected before the destination is replaced.
+- Edited entity/scalingEx values are range-checked against CPM limits; first-person hand position/rotation/scale vectors must be finite. Empty or malformed settings JSON is handled explicitly.
 - Export writes to a temporary file in the destination directory, re-opens and validates the completed archive/config, then uses atomic `os.replace`. A failed validation leaves the prior destination untouched.
 - All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.\n- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
 - Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings. Edited entity/scalingEx values are range-checked, first-person vectors are finite-checked, and empty/invalid JSON is handled explicitly.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
 - Invalid-size `desc_icon.png` files are not exposed as editable images; the original archive payload is retained. Editable icons must be exactly 256x256.
 - Imported mesh baselines detect unsupported Edit Mode vertex changes. Export now fails clearly rather than silently losing those changes. Scaling a nested parent is also guarded to avoid hierarchy divergence.
 - Root object scaling is rejected because CPM root records have no root-scale field; users must scale child elements instead.
+- Nested parent scaling is rejected until its effect on CPM descendants can be represented without changing hierarchy semantics.
 
 ## Validation performed on exact CI artifact
 
 Blender: 5.3.0 headless.
 
 Synthetic fixtures passed:
-- Unknown custom root as Empty, nested children, metadata, root transform edits, and duplicate root IDs.
+- All 12 known CPM custom roots, correct sheet/material associations, nested children, root transform edits, and duplicate root IDs.
+- Unknown non-custom root placeholders and rejection of invalid customPart/duplicated root IDs.
 - Re-importing a second project with colliding IDs; export used only the active import instance.
 - Clearing `modelId`.
 - Duplicate ZIP path, traversal path, absolute path rejection; valid archive import.
@@ -55,6 +59,7 @@ Synthetic fixtures passed:
 - Slim/default/unknown skin type arm geometry (3/4/4 units).
 - Root-scale rejection.
 - Config/version/hierarchy validation before scene mutation.
+- Description/tag/template/animation document schema checks and project setting range/finite-vector validation.
 - Atomic export failure preserving an existing destination.
 - Duplicate-root-dependent `removeArmorOffset` defaults.
 - Invalid 128x128 icon preservation and exact 256x256 icon round-trip.
@@ -73,10 +78,10 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 
 ## Remaining Batch 6 work
 
-- Complete geometry edge-case coverage: CPM root-type fixtures, duplicate/storeID diagnostics, nested parent transform behavior, mirror/face topology regressions, and additional real-project coverage.
-- Review and complete editable project/player settings, including the full `scalingEx` and `firstPersonHand` field sets and numeric validation.
-- Map description fields to editable Blender data while preserving unknown description JSON.
-- Parse/validate tags in CPM's actual `tags` schema rather than relying only on editable raw JSON Text datablocks.
+- Complete geometry edge-case coverage: duplicate/storeID diagnostics, remaining parent-scale semantics, mirror/face topology regressions, and additional real-project coverage.
+- Finish any remaining project/player setting parity work. Current settings JSON is editable and validated, but the later sidebar pass still needs native per-field controls.
+- Map description fields to native Blender data while preserving unknown description JSON; current description JSON is editable as a Text datablock and schema-validated.
+- Map validated tag JSON into native Blender data if needed; current tag JSON is editable as Text datablocks and schema-validated.
 - Implement or explicitly scope template definitions/settings and generated-template geometry; raw JSON preservation alone is not feature completion.
 - Investigate and implement CPM `copyTransform` behavior or report it as metadata-only with clear validation.
 - Continue optimizing only against measured Blender 5.3 profiles, then rerun all exact-artifact regressions.
@@ -87,5 +92,5 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Mesh vertex edits in Edit Mode are detected and rejected; they are not yet converted back into CPM cube geometry.
 - Root scale is detected and rejected; CPM root records do not expose a root-scale field.
 - `copyTransform` remains editable JSON metadata; its runtime effect is not simulated.
-- Templates, tags, and description documents are currently retained as editable JSON Text datablocks, not yet fully mapped to native Blender data.
+- Templates, tags, and description documents are currently retained as editable JSON Text datablocks; their schemas are validated, but templates are not loaded from external links or applied to generate geometry, and tags/description fields are not yet mapped to native Blender data.
 - No Android validation claim is made for these Batch 6 changes.
