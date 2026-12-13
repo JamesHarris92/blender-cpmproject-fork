@@ -796,6 +796,23 @@ def _cpm_action_signature(channelbag):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
+def _cpm_curve_signatures(channelbag):
+    signatures = {}
+    for curve in channelbag.fcurves:
+        points = [
+            [float(point.co.x), float(point.co.y), str(point.interpolation),
+             float(point.handle_left.x), float(point.handle_left.y),
+             float(point.handle_right.x), float(point.handle_right.y),
+             str(point.handle_left_type), str(point.handle_right_type)]
+            for point in curve.keyframe_points
+        ]
+        key = '{}:{}'.format(curve.data_path, curve.array_index)
+        signatures[key] = hashlib.sha256(
+            json.dumps(points, separators=(',', ':')).encode('utf-8')
+        ).hexdigest()
+    return signatures
+
+
 def _import_cpm_animations(scene, editable_json_files):
     """Create one editable Blender Action per CPM animation component."""
     objects_by_store_id = {}
@@ -923,6 +940,9 @@ def _import_cpm_animations(scene, editable_json_files):
                 for curve in channelbag.fcurves:
                     curve.update()
                 action['cpm_animation_curve_signature'] = _cpm_action_signature(channelbag)
+                action['cpm_animation_curve_signatures'] = json.dumps(
+                    _cpm_curve_signatures(channelbag), separators=(',', ':')
+                )
                 obj.animation_data_create()
                 track = obj.animation_data.nla_tracks.new()
                 track.name = ('CPM ' + archive_path.rsplit('/', 1)[-1])[:63]
