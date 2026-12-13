@@ -50,12 +50,12 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] List icon sheet (8x8) import and byte-exact round-trip verified.
 - [~] Optional armor1/armor2 sheet import and armor root-group material association verified; CPM-generated/default-sheet behavior still needs runtime comparison.
 - [ ] Per-element texture enable/disable and texture size behavior.
-- [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented; exact CPM runtime equivalence and alpha/transparency fixtures remain.
+- [~] Basic alpha links, recolor multiply preview, and glow emission preview implemented. Blender 5.3 node tests verified alpha links survive base/recolor/glow variants; PNG API test verified transparent/semitransparent/opaque alpha import and edited-alpha save. Full add-on archive fixture and CPM runtime equivalence remain.
 - [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
 - [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
 
-## Batch 4 progress (Blender 5.3.0)\n- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.\n- [x] Edited cape/icon PNG export tested without color-management shifts.\n- [x] Cape, elytra, and armor root-to-material assignments tested.\n- [~] Recolor/glow node previews and template JSON preservation are implemented; runtime fidelity, live property updates, baking, and template generation remain.\n\n## Animation system
+## Batch 4 progress (Blender 5.3.0)\n- [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.\n- [x] Edited cape/icon PNG export tested without color-management shifts.\n- [x] Cape, elytra, and armor root-to-material assignments tested.\n- [~] Recolor/glow node previews and template JSON preservation are implemented; targeted alpha shader/PNG tests pass, but full add-on alpha archive fixture, runtime fidelity, live property updates, baking, and template generation remain.\n\n## Animation system
 - [~] Original animation JSON files are retained in archive pass-through only.
 - [ ] Animation file families: vanilla poses (`v_`), custom poses (`c_`), gestures and special groups (`g_`).
 - [ ] Animation metadata: name/type, additive, duration, priority, loop, interpolator, layer default, order, property/group/command flags, layer control, max value, value interpolation, must-finish and hidden.
