@@ -19,10 +19,13 @@ def _cpm_transform_for_export(obj, data_path):
     except (TypeError, ValueError):
         return values
     axes = mask.get(data_path, []) if isinstance(mask, dict) else []
-    if isinstance(base, (list, tuple)) and len(base) == 3:
-        for axis in range(3):
-            if axis < len(axes) and axes[axis]:
-                values[axis] = float(base[axis])
+    try:
+        if base is not None and len(base) == 3:
+            for axis in range(3):
+                if axis < len(axes) and axes[axis]:
+                    values[axis] = float(base[axis])
+    except (TypeError, ValueError):
+        pass
     return values
 
 
