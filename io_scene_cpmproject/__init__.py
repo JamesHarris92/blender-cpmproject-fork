@@ -71,6 +71,103 @@ class CPMProjectPanel(Panel):
         layout.operator(RefreshCPMMaterialPreview.bl_idname, icon='MATERIAL')
 
 
+
+
+# Animation browser state is derived from the Actions imported from CPM JSON.
+_CPM_ANIMATION_ITEMS = []
+
+
+def _cpm_animation_items(scene, context):
+    global _CPM_ANIMATION_ITEMS
+    files = {}
+    for action in bpy.data.actions:
+        path = action.get("cpm_animation_file")
+        if path:
+            files[path] = path
+    _CPM_ANIMATION_ITEMS = [
+        (path, path.rsplit("/", 1)[-1].removesuffix(".json"), path)
+        for path in sorted(files)
+    ]
+    return _CPM_ANIMATION_ITEMS
+
+
+class CPMPreviewAnimation(Operator):
+    """Preview the selected CPM animation using its imported NLA tracks"""
+    bl_idname = "minecraft.preview_cpm_animation"
+    bl_label = "Preview Animation"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        scene = context.scene
+        selected = scene.cpm_animation_selected
+        if not selected:
+            self.report({'WARNING'}, "No CPM animation is available")
+            return {'CANCELLED'}
+
+        matched = 0
+        start = None
+        end = None
+        for obj in scene.objects:
+            animation_data = obj.animation_data
+            if not animation_data:
+                continue
+            for track in animation_data.nla_tracks:
+                for strip in track.strips:
+                    action = strip.action
+                    if action and action.get("cpm_animation_file"):
+                        is_selected = action.get("cpm_animation_file") == selected
+                        track.mute = not is_selected
+                        if is_selected:
+                            matched += 1
+                            frame_range = action.frame_range
+                            start = frame_range[0] if start is None else min(start, frame_range[0])
+                            end = frame_range[1] if end is None else max(end, frame_range[1])
+        if not matched:
+            self.report({'WARNING'}, "No imported tracks found for this animation")
+            return {'CANCELLED'}
+
+        scene.frame_start = max(1, int(start))
+        scene.frame_end = max(scene.frame_start + 1, int(end + 1))
+        scene.frame_set(scene.frame_start)
+        self.report({'INFO'}, "Previewing {} CPM track(s)".format(matched))
+        return {'FINISHED'}
+
+
+class CPMStopAnimationPreview(Operator):
+    """Mute CPM animation tracks and restore the base model pose"""
+    bl_idname = "minecraft.stop_cpm_animation_preview"
+    bl_label = "Stop Animation Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        muted = 0
+        for obj in context.scene.objects:
+            animation_data = obj.animation_data
+            if not animation_data:
+                continue
+            for track in animation_data.nla_tracks:
+                if any(strip.action and strip.action.get("cpm_animation_file") for strip in track.strips):
+                    track.mute = True
+                    muted += 1
+        self.report({'INFO'}, "Muted {} CPM animation track(s)".format(muted))
+        return {'FINISHED'}
+
+
+class CPMAnimationPanel(Panel):
+    bl_label = "Animation"
+    bl_idname = "VIEW3D_PT_cpmproject_animation"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        row = layout.row(align=True)
+        row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
+        row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
+
 class ExportCPMProject(Operator, ExportHelper):
     """Export Minecraft .cpmproject file"""
     bl_idname = "minecraft.export_cpmproject"
@@ -103,9 +200,15 @@ classes = [
     ExportCPMProject,
     RefreshCPMMaterialPreview,
     CPMProjectPanel,
+    CPMPreviewAnimation,
+    CPMStopAnimationPreview,
+    CPMAnimationPanel,
 ]
 
 def register():
+    bpy.types.Scene.cpm_animation_selected = EnumProperty(
+        name="CPM Animation", description="Animation imported from the CPM project",
+        items=_cpm_animation_items)
     for cls in classes:
         bpy.utils.register_class(cls)
 
@@ -113,6 +216,8 @@ def register():
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    if hasattr(bpy.types.Scene, "cpm_animation_selected"):
+        del bpy.types.Scene.cpm_animation_selected
     bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
 
