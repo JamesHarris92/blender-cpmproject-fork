@@ -30,7 +30,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [ ] Exact cube face topology, face winding and per-face UV rotation.
 - [x] Root groups and texture-sheet association; all 12 known CPM root types passed sheet-assignment fixtures.
 - [x] Non-cube geometry / unsupported mesh reporting (topology, modifiers, Edit Mode vertex edits, and unsupported root scaling fail clearly rather than being silently lost).
-- [ ] Correct transforms when parent objects are moved, rotated, or scaled in Blender.
+- [~] Root and nested position/rotation edits round-trip; root scale and scaling a parent with nested children are guarded until CPM transform parity is implemented.
 
 ## CPM element properties
 - [ ] Root: `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name`, `nameColor`.
@@ -172,7 +172,10 @@ For each feature group:
 - [x] CPM default `removeArmorOffset` behavior follows whether duplicated roots exist.
 - [x] Real Death Claw regression on exact Batch 6 CI artifact: 170 objects, 223 Actions, 150 Text datablocks, 3 images, 3 materials; all non-directory archive payloads retained; config and editable JSON semantically identical; all other payloads byte-identical.
 - [x] Synthetic fixtures cover custom roots, duplicate IDs, repeated-import isolation, new properties, default-property preservation, scalar types, animation isolation, mesh edit guard, root scale guard, skin type, archive safety, config validation, atomic export, and icon sizing.
-- [~] Full CPM template generation/application, native tag/description editing, all project/player setting fields, copyTransform runtime behavior, and complete parent-transform semantics remain outstanding.
+- [x] Nested root/child/grandchild position and rotation edits round-trip; nested-parent scaling is rejected until CPM parity is verified.
+- [x] Description, tag, template, animation-encoding, and animation document schemas are validated on export; malformed documents are rejected before replacing the destination.
+- [x] Edited entity/scalingEx values are range-checked, first-person hand vectors are finite-checked, and empty settings JSON clears optional config objects.
+- [~] Template definitions/settings are structurally validated but external template loading and generated geometry remain outstanding; tags and description JSON are structurally validated but not yet mapped to native Blender data; copyTransform remains metadata-only; full parent-scale semantics remain outstanding.
 - [ ] Android Blender 5.3 performance/usability validation for Batch 6.
 
 - [x] All 12 CPM-defined custom root types passed Blender 5.3 import, root material/sheet association, and untouched export fixtures.
