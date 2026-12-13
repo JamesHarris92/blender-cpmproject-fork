@@ -977,11 +977,14 @@ def load(context,
                 except (TypeError, ValueError):
                     pass
 
+            active_import_id = str(scene.get('cpm_import_id', ''))
             for root_index, element in enumerate(data['elements']):
-                # Match by original element index, not ID: CPM allows duplicated roots.
+                # Match by import instance and original element index, not ID:
+                # CPM permits duplicate IDs and Blender scenes may contain older imports.
                 root_object = next((obj for obj in bpy.data.objects
-                                    if obj.get('cpm_root_index', -1) == root_index), None)
-                if root_object is None:
+                                    if obj.get('cpm_root_index', -1) == root_index
+                                    and (not active_import_id or obj.get('cpm_import_id', '') == active_import_id)), None)
+                if root_object is None and not active_import_id:
                     root_object = bpy.data.objects.get(element.get('id', ''))
                 if root_object is None:
                     continue
