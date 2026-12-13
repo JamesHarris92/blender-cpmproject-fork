@@ -65,6 +65,12 @@ def _validate_export_archive(filepath):
 
 def _validate_cpm_json_document(path, document):
     """Validate the structural contracts CPM's v1 document loaders expect."""
+    def is_finite_number(value):
+        try:
+            return math.isfinite(float(value))
+        except (TypeError, ValueError):
+            return False
+
     if not isinstance(document, dict):
         raise ValueError('CPM document must contain a JSON object: ' + path)
     if path == 'description.json':
@@ -74,18 +80,13 @@ def _validate_cpm_json_document(path, document):
         for key in ('name', 'desc'):
             if key in document and not isinstance(document[key], str):
                 raise ValueError('description.json ' + key + ' must be a string')
-        for key in ('zoom',):
-            if key in camera:
-                try:
-                    if not math.isfinite(float(camera[key])):
-                        raise ValueError()
-                except (TypeError, ValueError):
-                    raise ValueError('description.json cam.' + key + ' must be finite')
+        if 'zoom' in camera and not is_finite_number(camera['zoom']):
+            raise ValueError('description.json cam.zoom must be finite')
         for key in ('look', 'pos'):
             if key in camera:
                 vector = camera[key]
                 if not isinstance(vector, dict) or any(
-                    axis not in vector or not math.isfinite(float(vector[axis]))
+                    axis not in vector or not is_finite_number(vector.get(axis))
                     for axis in ('x', 'y', 'z')
                 ):
                     raise ValueError('description.json cam.' + key + ' must be a finite x/y/z vector')
@@ -128,11 +129,7 @@ def _validate_cpm_json_document(path, document):
         if 'frames' in document and not isinstance(document['frames'], list):
             raise ValueError(path + ' frames must be a list')
         if 'duration' in document:
-            try:
-                duration = float(document['duration'])
-            except (TypeError, ValueError):
-                raise ValueError(path + ' duration must be numeric')
-            if not math.isfinite(duration) or duration < 0:
+            if not is_finite_number(document['duration']) or float(document['duration']) < 0:
                 raise ValueError(path + ' duration must be finite and non-negative')
 
 
