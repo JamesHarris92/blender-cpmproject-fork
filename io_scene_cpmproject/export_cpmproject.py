@@ -1064,7 +1064,10 @@ def load(context,
                 try:
                     texture_settings = json.loads(raw_texture_settings)
                     if isinstance(texture_settings, dict):
-                        data['textures'] = texture_settings
+                        if 'textures' in data or texture_settings:
+                            data['textures'] = texture_settings
+                        else:
+                            data.pop('textures', None)
                 except (TypeError, ValueError):
                     pass
 
