@@ -50,3 +50,14 @@ A feature is not marked complete until:
 4. Re-importing the export does not lose supported data.
 5. Unsupported data is preserved or reported clearly.
 6. The add-on is tested in the target Blender version; static syntax checks alone are not a runtime test.
+## CPM 0.6.28 audit and parity batches 7–11
+
+The source-level audit is recorded in [CPM_0.6.28_PARITY_AUDIT.md](CPM_0.6.28_PARITY_AUDIT.md). It pins upstream CPM 0.6.28 at d7981b502b64916ca116b74d32d85d797f4e52c8 and confirms the project codec remains version 1. The audit separates file-format support from native editing, viewport/runtime equivalence and Android validation.
+
+- Batch 7: geometry, hierarchy, transforms and complete element inspector.
+- Batch 8: texture sheets, UV, paint tools, animated texture authoring and baking.
+- Batch 9: complete animation authoring, metadata, interpolation and test environment.
+- Batch 10: external templates, typed arguments, generators, tags and model utilities.
+- Batch 11: project/player settings, safety, full workflow UI, optimization and Android release gates.
+
+Do not start by assuming the older feature matrix is authoritative: it contains stale contradictory rows. Use the 0.6.28 audit as the current categorized plan, then reconcile the matrix as implementation progresses.
