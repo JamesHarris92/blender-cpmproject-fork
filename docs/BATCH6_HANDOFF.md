@@ -35,7 +35,8 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 - Edited entity/scalingEx values are range-checked against CPM limits; first-person hand position/rotation/scale vectors must be finite. Empty or malformed settings JSON is handled explicitly.
 - `copyTransform` metadata is schema-validated, unresolved/ambiguous `storeID` references are reported, and location/rotation/scale copy channels preview through Blender drivers. Base transforms are retained separately so export writes the underlying CPM values, not evaluated driver results. `itemRenderer` values are checked against CPM slot names while unknown existing values are preserved unchanged.
 - Export writes to a temporary file in the destination directory, re-opens and validates the completed archive/config, then uses atomic `os.replace`. A failed validation leaves the prior destination untouched.
-- All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.\n- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
+- All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.
+- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
 - Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings. Edited entity/scalingEx values are range-checked, first-person vectors are finite-checked, and empty/invalid JSON is handled explicitly.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
 - Invalid-size `desc_icon.png` files are not exposed as editable images; the original archive payload is retained. Editable icons must be exactly 256x256.
 - Imported mesh baselines detect unsupported Edit Mode vertex changes. Export now fails clearly rather than silently losing those changes. Scaling a nested parent is also guarded to avoid hierarchy divergence.
@@ -67,9 +68,9 @@ Synthetic fixtures passed:
 - Invalid 128x128 icon preservation and exact 256x256 icon round-trip.
 
 Real Death Claw project, exact artifact:
-- Import: 3.225 s.
-- Export: 0.836 s.
-- Peak process RSS: 359,528 KB.
+- Import: 3.441 s.
+- Export: 0.990 s.
+- Peak process RSS: 357,516 KB.
 - Scene: 170 objects, 223 Actions, 150 Text datablocks, 3 images, 3 materials.
 - All non-directory archive payload names retained.
 - `config.json` semantically identical.
