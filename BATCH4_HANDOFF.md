@@ -46,8 +46,10 @@
 
 
 ## Additional implementation — alpha/transparency validation
-- Inspected the current importer: skin and auxiliary sheet image materials connect the PNG Image Texture Alpha output to Principled BSDF Alpha and use Blender 5.3's DITHERED surface render method (with the legacy CLIP fallback).
+- Inspected the current importer and CPM 1.21.11 renderer: CPM selects Minecraft's `entityTranslucent` render type. Skin and auxiliary sheet image materials connect PNG alpha to Principled BSDF Alpha; the importer now uses Blender 5.3 `BLENDED` surface rendering (legacy `BLEND` fallback) rather than DITHERED/CLIP, to better match smooth CPM alpha blending.
 - The per-element material preview copies the base material, so textured, recolor, and glow variants retain the image-alpha connection and transparency mode. Texture-disabled elements intentionally disconnect texture alpha and force alpha to 1.0, consistent with the flat-color preview path.
-- Blender 5.3.0 headless shader-node test passed: base/recolor/glow combinations retain alpha and DITHERED mode; untextured color mode is opaque.
+- Blender 5.3.0 headless shader-node test passed: base/recolor/glow combinations retain alpha and BLENDED mode; untextured color mode is opaque.
 - Blender 5.3.0 PNG API test passed with alpha values 0, 128/255, and 1.0. Import retained the three levels; changing the middle alpha and saving with Image.save() preserved the other alpha samples and RGB values.
 - Scope limitation: these are targeted Blender material/PNG API tests, not yet a full latest-branch add-on project import/export fixture or CPM/Minecraft runtime comparison. The alpha/transparency item remains partially verified until those integration checks are run.
+
+- Code change: commit `a467ab674c846d12d0d9271706f26491947eeb2a` updates both skin and auxiliary-sheet material setup paths. GitHub validation workflow was started; result is pending at handoff update time.
