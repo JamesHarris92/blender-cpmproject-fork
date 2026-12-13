@@ -20,15 +20,15 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## Geometry, roots, hierarchy, transforms
 - [~] Six vanilla roots: head, body, left/right arms, left/right legs (basic import).
-- [ ] CPM custom roots: cape, left/right elytra, helmet/body/arms/leggings/legs/feet armor roots.
-- [ ] Duplicated vanilla roots and custom root IDs with stable unique `storeID` mapping.
+- [x] CPM custom roots: cape, left/right elytra, helmet/body/arms/leggings/legs/feet armor roots; all 12 known root types passed Blender 5.3 import/material/export fixtures.
+- [~] Duplicate root IDs are matched by source element index and repeated imports are isolated by import-instance ID; complete unique `storeID` diagnostics remain.
 - [ ] Arbitrary nested cube hierarchy.
 - [ ] Root and child position, rotation, pivot/offset, size, mesh scale, runtime scale and MC scale.
 - [x] Mirror behavior and slim/default skin geometry (classic/default arms are 4 units; slim arms are 3; unknown skin types follow CPM default behavior).
 - [ ] Root/child visibility and editor visibility as separate properties.
 - [ ] Locking, naming, name color, generated/template state.
 - [ ] Exact cube face topology, face winding and per-face UV rotation.
-- [ ] Root groups and texture-sheet association.
+- [x] Root groups and texture-sheet association; all 12 known CPM root types passed sheet-assignment fixtures.
 - [x] Non-cube geometry / unsupported mesh reporting (topology, modifiers, Edit Mode vertex edits, and unsupported root scaling fail clearly rather than being silently lost).
 - [ ] Correct transforms when parent objects are moved, rotated, or scaled in Blender.
 
@@ -79,18 +79,18 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 ## Project properties and player behavior
 - [~] Raw config fields retained.
 - [x] Skin type (default/slim) and custom-skin-type behavior (unknown values follow CPM's classic/default fallback).
-- [ ] Entity scaling and all `scalingEx` options.
+- [~] Entity scaling and all `scalingEx` options are retained as editable Scene JSON and exported; field-by-field UI/range validation remains.
 - [ ] Render position, rotation and scale.
-- [ ] First-person left/right hand position, rotation and scale.
-- [ ] Remove bed offset, remove armor offset, hide head if skull, invisible glow.
-- [ ] Model ID and other version-specific settings.
+- [~] First-person left/right hand position, rotation and scale are retained as editable Scene JSON and exported; field-by-field UI/range validation remains.
+- [~] Project toggles are retained/exported; CPM's duplicate-dependent `removeArmorOffset` default is implemented and fixture-tested.
+- [~] `modelId` edits and clearing are exported; other version-specific settings remain under review.
 - [ ] Validate numeric ranges and CPM defaults.
 
 ## Descriptions, tags, templates
 - [~] Archive members retained; description/tags/templates JSON are editable Blender Text datablocks. Template links and generated geometry are not yet applied.
 - [ ] `description.json`: name, description, camera zoom/look/position and copy-protection mode.
 - [x] `desc_icon.png`: exact 256x256 icon handling; invalid-size source icons remain preserved but are not exposed as editable icons.
-- [ ] `tags/items.json`, `blocks.json`, `entities.json`, `biomes.json`.
+- [~] Tag JSON documents are editable Text datablocks and preserved; CPM tag-schema mapping/validation remains.
 - [ ] `templates.json`: template definitions, generated elements, parameters and part references.
 - [ ] `template_settings.json`: texture setting, argument types/data and display element IDs.
 - [ ] Template-generated geometry, texture generation and stable storeID links.
@@ -174,3 +174,6 @@ For each feature group:
 - [x] Synthetic fixtures cover custom roots, duplicate IDs, repeated-import isolation, new properties, default-property preservation, scalar types, animation isolation, mesh edit guard, root scale guard, skin type, archive safety, config validation, atomic export, and icon sizing.
 - [~] Full CPM template generation/application, native tag/description editing, all project/player setting fields, copyTransform runtime behavior, and complete parent-transform semantics remain outstanding.
 - [ ] Android Blender 5.3 performance/usability validation for Batch 6.
+
+- [x] All 12 CPM-defined custom root types passed Blender 5.3 import, root material/sheet association, and untouched export fixtures.
+- [x] Omitted project-wide defaults (skin type, offset/glow toggles, scalingEx, firstPersonHand, and texture settings) are no longer invented on untouched export; original default-valued keys remain when present.
