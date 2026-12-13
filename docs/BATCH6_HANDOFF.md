@@ -3,9 +3,9 @@
 Updated: 2026-12-13
 Repository: https://github.com/JamesHarris92/blender-cpmproject-fork
 Active branch: `rebuild/six-batch`
-Latest implementation commit: `f86b0b8d7b1fd6cac00063fd07691c2275426e58`
-Latest CI run: [289 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49098753692)
-Exact CI artifact: `cpmproject-addon-f86b0b8d7b1fd6cac00063fd07691c2275426e58` (artifact ID `16670295203`)
+Latest implementation commit: `ad6afad513a33a06fe27afbfeba4d3b2efe33add`
+Latest CI run: [298 — success](https://github.com/JamesHarris92/blender-cpmproject-fork/actions/runs/49099000274)
+Exact CI artifact: `cpmproject-addon-ad6afad513a33a06fe27afbfeba4d3b2efe33add` (artifact ID `16669722800`)
 
 ## Batch 6 direction and order
 
@@ -33,6 +33,7 @@ The comprehensive sidebar GUI redesign is explicitly deferred until after Batch 
 - Import operator reports failures in Blender instead of propagating an uncaught exception.
 - Description, tags, templates, animation-encoding, and animation JSON documents are structurally validated on export. Invalid documents are rejected before the destination is replaced.
 - Edited entity/scalingEx values are range-checked against CPM limits; first-person hand position/rotation/scale vectors must be finite. Empty or malformed settings JSON is handled explicitly.
+- `copyTransform` metadata is schema-validated, and import records unresolved or ambiguous `storeID` references for later inspection. `itemRenderer` values are checked against CPM's slot names while unknown existing values are preserved unchanged.
 - Export writes to a temporary file in the destination directory, re-opens and validates the completed archive/config, then uses atomic `os.replace`. A failed validation leaves the prior destination untouched.
 - All 12 CPM-defined custom root types (cape, elytra, armor roots) were fixture-tested for import and texture-sheet association.\n- Classic/default player arm proxies now use 4-unit arm widths; slim uses 3. Unknown skin types follow CPM's default/classic behavior.
 - Project-wide defaults are no longer invented in untouched exports when the source omitted them; explicitly present keys remain editable. This covers skin type, offset/glow toggles, `scalingEx`, `firstPersonHand`, and texture settings. Edited entity/scalingEx values are range-checked, first-person vectors are finite-checked, and empty/invalid JSON is handled explicitly.\n- `removeArmorOffset` default now follows CPM's rule: false when any root is duplicated, true otherwise, unless explicitly set.
@@ -59,7 +60,7 @@ Synthetic fixtures passed:
 - Slim/default/unknown skin type arm geometry (3/4/4 units).
 - Root-scale rejection.
 - Config/version/hierarchy validation before scene mutation.
-- Description/tag/template/animation document schema checks and project setting range/finite-vector validation, including a real export test that rejects invalid settings and preserves the previous destination.
+- Description/tag/template/animation document schema checks, `copyTransform` validation/reference diagnostics, `itemRenderer` validation, and project setting range/finite-vector validation, including real export tests that reject invalid settings and preserve the previous destination.
 - Atomic export failure preserving an existing destination, including invalid document/settings JSON.
 - Duplicate-root-dependent `removeArmorOffset` defaults.
 - Invalid 128x128 icon preservation and exact 256x256 icon round-trip.
@@ -83,7 +84,7 @@ These are desktop/headless Blender 5.3.0 results. Android runtime/performance va
 - Map description fields to native Blender data while preserving unknown description JSON; current description JSON is editable as a Text datablock and schema-validated.
 - Map validated tag JSON into native Blender data if needed; current tag JSON is editable as Text datablocks and schema-validated.
 - Implement or explicitly scope template definitions/settings and generated-template geometry; raw JSON preservation alone is not feature completion.
-- Investigate and implement CPM `copyTransform` behavior or report it as metadata-only with clear validation.
+- Investigate and implement CPM `copyTransform` runtime preview behavior; metadata validation and unresolved/ambiguous reference diagnostics are now implemented.
 - Continue optimizing only against measured Blender 5.3 profiles, then rerun all exact-artifact regressions.
 - Do not start the full sidebar GUI redesign until the user-requested Batch 6 pass is complete.
 
