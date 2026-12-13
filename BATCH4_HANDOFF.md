@@ -27,15 +27,14 @@
 - Material previews are approximations of CPM runtime effects. Glow uses Principled emission; CPM's exact runtime lighting behavior still needs in-game comparison.
 - Material variants are created at import. Editing the custom properties does not live-update automatically; select the affected meshes and press the CPM sidebar's refresh button.
 - Arbitrary Blender shader graphs are not yet baked non-destructively into CPM-supported PNG assets.
-- Alpha/transparency, texture-disabled behavior, and all per-sheet custom-grid/animation settings need dedicated fixtures and validation.
+- CPM/Minecraft runtime visual comparison is still outstanding. Texture animation frame playback and generated template geometry are not implemented; their source metadata remains preserved.
 - Templates are preserved and editable as JSON documents, but external template links are not resolved and CPM template-generated geometry/argument application is not implemented.
 - A CPM/Minecraft runtime load test remains necessary for end-to-end acceptance.
 
 ## Next steps
-1. Verify texture-disabled and alpha/transparency semantics against CPM source.
-2. Add a safe, non-destructive material bake/export path with exact resolution validation.
-3. Improve editable template settings/argument representation without pretending external templates are applied.
-4. Add targeted fixtures for color, alpha, glow, recolor, texture slots, and template documents.
+1. Keep non-destructive Blender shader baking as a separate future feature; arbitrary node graphs cannot safely be represented by CPM's PNG-only material model without explicit bake controls.
+2. Implement template link resolution and generated geometry as a separate feature group, rather than claiming JSON preservation is template application.
+3. Add CPM/Minecraft runtime visual comparison when an in-game test environment is available.
 
 
 ## Additional implementation — CPM color mode preview
@@ -58,3 +57,13 @@
 ## Integration-test packaging
 - Updated `.github/workflows/validate.yml` to attach a ZIP containing the exact branch add-on source to each CI run. This enables local Blender 5.3 integration testing against the same source revision, rather than relying on an older uploaded repository snapshot.
 - The workflow edit itself does not trigger GitHub Actions when committed through the repository connector; a subsequent normal source/docs commit is used to trigger the workflow and produce the artifact.
+
+
+## Batch 4 acceptance test — exact branch add-on package (Blender 5.3.0)
+- Packaged the exact add-on source from commit `d5af0355b5eb889728651ae702b72bbf55ec45fd` using GitHub Actions artifact; this includes the `BLENDED` alpha fix (`a467ab6`). The test did not use the older e201 ZIP snapshot.
+- Real `death_claw.cpmproject` import → export → re-import passed: 170 mesh objects imported and re-imported; 77 ZIP entries became 76 because an empty directory entry is omitted; no file payloads were missing; 74 preserved non-config/non-skin payloads were byte-identical; `skin.png` was byte-identical; skin material used `BLENDED`.
+- Full synthetic Batch 4 fixture import → export → re-import passed: all nine untouched assets (`skin.png`, `list_icon.png`, `cape.png`, `elytra.png`, `armor1.png`, `armor2.png`, `desc_icon.png`, `templates.json`, `template_settings.json`) were byte-identical.
+- The same fixture verified all six image sheet materials use `BLENDED`, all four cape/elytra/armor root assignments, editable template documents, and source alpha values 0 / 128 / 255. A deliberate cape alpha edit to 0.25 survived full add-on export and re-import.
+- Texture-disabled preview/export was verified end-to-end: `texture=false`, `textureSize=0`, flat CPM RGB, recolor and glow were refreshed, exported, and re-imported with their values intact.
+- Custom skin UV grid metadata survived full import/export/re-import. An image/grid aspect-ratio mismatch was rejected rather than silently resizing or rewriting the grid.
+- Result: Batch 4's implemented texture/material/template-preservation scope passed the Blender 5.3.0 acceptance fixtures. Deferred items are arbitrary Blender shader baking, template-generated geometry/application, CPM texture-animation playback, and an in-game visual comparison; these are not represented as implemented.
