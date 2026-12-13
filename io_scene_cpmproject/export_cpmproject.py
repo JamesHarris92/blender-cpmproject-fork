@@ -589,16 +589,21 @@ def _export_cpm_animations(scene, editable_json_files):
         if frame_count > 1 and end_frame <= 1.0:
             end_frame = float(frame_count)
         changed = 0
+        metadata_changed = False
         metadata_action = metadata_actions.get(archive_path)
         if metadata_action is not None:
             for meta_key in ('name', 'additive', 'duration', 'priority', 'loop', 'interpolator', 'layerDefault', 'order', 'isProperty', 'group', 'command', 'layerControlled', 'maxValue', 'interpolateVal', 'mustFinish', 'hidden'):
                 meta_prop = 'cpm_meta_' + meta_key
                 if meta_prop in metadata_action:
-                    animation[meta_key] = metadata_action[meta_prop]
+                    meta_value = metadata_action[meta_prop]
+                    if animation.get(meta_key, object()) != meta_value:
+                        animation[meta_key] = meta_value
+                        metadata_changed = True
 
         if not changed_store_ids_by_file.get(archive_path):
-            text_block.clear()
-            text_block.write(json.dumps(animation, separators=(',', ':')))
+            if metadata_changed:
+                text_block.clear()
+                text_block.write(json.dumps(animation, separators=(',', ':')))
             exported.append({'file': archive_path, 'frames': frame_count, 'components': 0})
             continue
 
@@ -656,8 +661,9 @@ def _export_cpm_animations(scene, editable_json_files):
                     component['color'] = format(rgb, 'x')
                 changed += 1
 
-        text_block.clear()
-        text_block.write(json.dumps(animation, separators=(',', ':')))
+        if changed or metadata_changed:
+            text_block.clear()
+            text_block.write(json.dumps(animation, separators=(',', ':')))
         exported.append({'file': archive_path, 'frames': frame_count, 'components': changed})
 
     encoding_name = editable_json_files.get('anim_enc.json')
