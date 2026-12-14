@@ -550,16 +550,15 @@ class CPMCenterElementPivot(Operator):
             self.report({'ERROR'}, "Pivot editing for shape-key meshes is not yet supported")
             return {'CANCELLED'}
         imported_location = list(obj.get('cpm_import_location', obj.location))
-        # Move the mesh coordinates and compensate the object transform directly.
-        # Unlike the UI origin operator, this preserves world vertices for parented,
-        # rotated, and scaled elements in background and interactive contexts.
-        from mathutils import Vector
-        local_center = Vector(center)
-        parent_space_delta = obj.matrix_basis.to_3x3() @ local_center
-        for vertex in mesh.vertices:
-            vertex.co -= local_center
-        mesh.update()
-        obj.location = Vector(obj.location) + parent_space_delta
+        # Let Blender perform the origin relocation while keeping the object
+        # geometry in place. Use a scoped selection override for background mode.
+        with bpy.context.temp_override(
+                object=obj, active_object=obj,
+                selected_objects=[obj], selected_editable_objects=[obj]):
+            result = bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+        if 'FINISHED' not in result:
+            self.report({'ERROR'}, "Blender could not move the element origin")
+            return {'CANCELLED'}
         obj.update_tag(refresh={'OBJECT'})
         context.view_layer.update()
         new_location = list(obj.location)
