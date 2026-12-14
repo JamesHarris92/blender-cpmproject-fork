@@ -305,12 +305,17 @@ _CLASSES = (CPMTemplateLoad, CPMTemplateCancelLoad, CPMTemplateSaveArguments, CP
 
 
 def register():
+    defaults = {
+        "cpm_template_url": "",
+        "cpm_template_loaded": "{}",
+        "cpm_template_selected": "",
+        "cpm_template_argument_values": "{}",
+        "cpm_template_status": "No template loaded",
+    }
     for scene in bpy.data.scenes:
-        scene.setdefault("cpm_template_url", "")
-        scene.setdefault("cpm_template_loaded", "{}")
-        scene.setdefault("cpm_template_selected", "")
-        scene.setdefault("cpm_template_argument_values", "{}")
-        scene.setdefault("cpm_template_status", "No template loaded")
+        for key, value in defaults.items():
+            if key not in scene:
+                scene[key] = value
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
 
