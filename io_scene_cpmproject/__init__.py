@@ -555,6 +555,8 @@ class CPMCenterElementPivot(Operator):
             vertex.co -= local_center
         mesh.update()
         obj.location = Vector(obj.location) + parent_space_delta
+        obj.update_tag(refresh={'OBJECT'})
+        context.view_layer.update()
         new_location = list(obj.location)
         total_delta = [new_location[i] - float(imported_location[i]) for i in range(3)]
 
