@@ -1133,8 +1133,9 @@ class CPMDuplicateAnimation(Operator):
                 text_block = bpy.data.texts.get(text_name) if text_name else None
                 if text_block is not None:
                     data = json.loads(text_block.as_string())
-                    _family, visible_name = _cpm_animation_family(data)
-                    self.name = visible_name + " Copy"
+                    family, visible_name = _cpm_animation_family(data)
+                    self.name = (visible_name if family in {'SETUP', 'FINISH'}
+                                 else visible_name + " Copy")
             except (TypeError, ValueError):
                 pass
         return context.window_manager.invoke_props_dialog(self)
@@ -1189,9 +1190,13 @@ class CPMDuplicateAnimation(Operator):
             suffix += 1
 
         new_data = json.loads(json.dumps(source_data))
-        family, _visible_name = _cpm_animation_family(source_data)
-        new_data['name'] = (name if filename_prefix.startswith(('v_', 'c_'))
-                            else _cpm_encode_animation_name(name, family))
+        family, visible_name = _cpm_animation_family(source_data)
+        if family in {'SETUP', 'FINISH'}:
+            new_data['name'] = _cpm_encode_animation_name(visible_name, family)
+        elif filename_prefix.startswith(('v_', 'c_')):
+            new_data['name'] = name
+        else:
+            new_data['name'] = _cpm_encode_animation_name(name, family)
         new_text = bpy.data.texts.new(new_text_name)
         new_text.write(json.dumps(new_data, separators=(',', ':')))
 
