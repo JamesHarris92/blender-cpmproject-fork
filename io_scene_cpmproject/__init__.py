@@ -185,6 +185,8 @@ class CPMStopAnimationPreview(Operator):
                         if strip.action and strip.action.get("cpm_animation_file"):
                             strip.use_animated_time = False
                     muted += 1
+        context.scene.frame_set(context.scene.frame_current)
+        context.view_layer.update()
         self.report({'INFO'}, "Muted {} CPM animation track(s)".format(muted))
         return {'FINISHED'}
 
@@ -2840,7 +2842,30 @@ class ExportCPMProject(Operator, ExportHelper):
 
     def execute(self, context):
         args = self.as_keywords()
-        return export_cpmproject.load(context, **args)
+        track_states = []
+        try:
+            for obj in context.scene.objects:
+                if obj.animation_data is None:
+                    continue
+                for track in obj.animation_data.nla_tracks:
+                    if any(strip.action and strip.action.get('cpm_animation_file')
+                           for strip in track.strips):
+                        track_states.append((track, bool(track.mute)))
+                        track.mute = True
+            context.scene.frame_set(context.scene.frame_current)
+            context.view_layer.update()
+            return export_cpmproject.load(context, **args)
+        finally:
+            for track, muted in track_states:
+                try:
+                    track.mute = muted
+                except (ReferenceError, RuntimeError):
+                    pass
+            try:
+                context.scene.frame_set(context.scene.frame_current)
+                context.view_layer.update()
+            except (ReferenceError, RuntimeError):
+                pass
 
 # add io to menu
 def menu_func_import(self, context):
