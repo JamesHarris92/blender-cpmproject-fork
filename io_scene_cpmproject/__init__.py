@@ -1362,9 +1362,17 @@ class CPMEditAnimationMetadata(Operator):
     def draw(self, context):
         layout = self.layout
         path = getattr(context.scene, 'cpm_animation_selected', '')
-        layout.prop(self, "name")
-        if path.rsplit('/', 1)[-1].startswith('g_'):
-            layout.prop(self, "family")
+        try:
+            _path, _text, current_doc = _cpm_selected_animation_document(context.scene)
+            current_family, _current_visible = _cpm_animation_family(current_doc)
+        except (TypeError, ValueError):
+            current_family = 'GESTURE'
+        if current_family not in {'SETUP', 'FINISH'}:
+            layout.prop(self, "name")
+            if path.rsplit('/', 1)[-1].startswith('g_'):
+                layout.prop(self, "family")
+        else:
+            layout.label(text="Use Link Setup / Finish Stage to change its target")
         layout.prop(self, "duration")
         layout.prop(self, "priority")
         layout.prop(self, "loop")
@@ -1391,12 +1399,22 @@ class CPMEditAnimationMetadata(Operator):
             self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
             return {'CANCELLED'}
 
+        old_family, _old_visible_name = _cpm_animation_family(data)
+        if path.rsplit('/', 1)[-1].startswith('g_'):
+            if old_family in {'SETUP', 'FINISH'} and self.family != old_family:
+                self.report({'ERROR'}, "Use the stage-link tool to preserve setup/finish relationships")
+                return {'CANCELLED'}
+            if old_family not in {'SETUP', 'FINISH'} and self.family in {'SETUP', 'FINISH'}:
+                self.report({'ERROR'}, "Create a setup/finish animation and link it to this animation")
+                return {'CANCELLED'}
+        old_link_key = _cpm_animation_link_key(path, data)
         old_duration = max(1.0, float(data.get('duration', self.duration) or self.duration))
         duration_ratio = float(self.duration) / old_duration
         duration_changed = abs(duration_ratio - 1.0) > 1e-8
         values = {
-            'name': (_cpm_encode_animation_name(self.name, self.family)
-                     if path.rsplit('/', 1)[-1].startswith('g_') else self.name.strip()),
+            'name': (data.get('name', '') if old_family in {'SETUP', 'FINISH'} else
+                     (_cpm_encode_animation_name(self.name, self.family)
+                      if path.rsplit('/', 1)[-1].startswith('g_') else self.name.strip())),
             'duration': int(self.duration),
             'priority': int(self.priority),
             'loop': bool(self.loop),
@@ -1414,8 +1432,14 @@ class CPMEditAnimationMetadata(Operator):
             'hidden': bool(self.hidden),
         }
         data.update(values)
+        new_link_key = _cpm_animation_link_key(path, data)
+        if old_link_key and not new_link_key:
+            self.report({'ERROR'}, "This animation has linked stages; preserve its base animation family")
+            return {'CANCELLED'}
         text_block.clear()
         text_block.write(json.dumps(data, separators=(',', ':')))
+        if old_link_key and new_link_key and old_link_key != new_link_key:
+            _cpm_update_stage_links(context.scene, old_link_key, new_link_key)
 
         import_id = str(context.scene.get('cpm_import_id', ''))
         for action in bpy.data.actions:
@@ -2382,6 +2406,28 @@ def _cpm_animation_link_key(path, data):
         link_id = visible.split('#', 1)[0]
         return 'g:' + link_id if link_id else None
     return None
+
+
+def _cpm_update_stage_links(scene, old_link, new_link):
+    if not old_link or not new_link or old_link == new_link:
+        return
+    mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+    for stage_path, text_name in mapping.items():
+        if not stage_path.startswith('animations/g_'):
+            continue
+        stage_text = bpy.data.texts.get(text_name)
+        if stage_text is None:
+            continue
+        try:
+            stage_data = json.loads(stage_text.as_string())
+            family, visible = _cpm_animation_family(stage_data)
+            if family not in {'SETUP', 'FINISH'} or visible != old_link:
+                continue
+            stage_data['name'] = _cpm_encode_animation_name(new_link, family)
+            _cpm_write_animation_document(stage_text, stage_data)
+            _cpm_sync_animation_action_name(scene, stage_path, stage_data['name'])
+        except (TypeError, ValueError):
+            continue
 
 
 def _cpm_sync_animation_action_name(scene, path, encoded_name):
