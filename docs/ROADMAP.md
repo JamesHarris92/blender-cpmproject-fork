@@ -61,3 +61,11 @@ The source-level audit is recorded in [CPM_0.6.28_PARITY_AUDIT.md](CPM_0.6.28_PA
 - Batch 11: project/player settings, safety, full workflow UI, optimization and Android release gates.
 
 Do not start by assuming the older feature matrix is authoritative: it contains stale contradictory rows. Use the 0.6.28 audit as the current categorized plan, then reconcile the matrix as implementation progresses.
+
+## Milestone status — 2026-12-14
+
+- [x] Batch 9 — Blender animation authoring implementation and desktop regression accepted.
+- [ ] Batch 10 — external templates, typed arguments, generators, tags and model utilities.
+- [ ] Batch 11 — project/player settings, safety, complete workflow UI, optimization and release gates.
+
+Batch 9 final test details, installable artifact hash and explicit runtime-preview limitations are recorded in `BATCH9_HANDOFF.md`. Final tested source: `796f2a2beb9a4b6b246770eed44295ddc03eba64`. This is a Blender 5.3.0 desktop/headless result; Android install/performance validation remains an explicit release gate, not an inferred pass.
