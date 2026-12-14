@@ -1762,6 +1762,106 @@ class CPMMirrorAnimationComponent(Operator):
         return {'FINISHED'}
 
 
+def _cpm_animation_link_targets(scene, context):
+    try:
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+    except (TypeError, ValueError):
+        return [('NONE', "No target animations", "No valid animation documents are available")]
+    items = []
+    for path, text_name in sorted(mapping.items()):
+        if not path.startswith('animations/'):
+            continue
+        text_block = bpy.data.texts.get(text_name)
+        if text_block is None:
+            continue
+        try:
+            data = json.loads(text_block.as_string())
+            if not isinstance(data, dict):
+                continue
+            filename = path.rsplit('/', 1)[-1]
+            if filename.startswith('v_'):
+                pose = filename.split('_', 2)[1]
+                link = 'p:' + pose
+                label = "Pose: " + pose.replace('_', ' ').title()
+            elif filename.startswith('c_'):
+                link = 'c:' + str(data.get('name', ''))
+                label = "Custom Pose: " + str(data.get('name', 'Unnamed'))
+            elif filename.startswith('g_'):
+                family, visible = _cpm_animation_family(data)
+                if family in {'SETUP', 'FINISH'}:
+                    continue
+                link_id = visible.split('#', 1)[0]
+                if not link_id:
+                    continue
+                link = 'g:' + link_id
+                label = visible
+            else:
+                continue
+            items.append((path, label[:60], link))
+        except (TypeError, ValueError, IndexError):
+            continue
+    return items or [('NONE', "No target animations", "No eligible base animation is available")]
+
+
+class CPMLinkAnimationStage(Operator):
+    """Link a setup/finish animation to a base gesture, pose or custom pose."""
+    bl_idname = "minecraft.link_cpm_animation_stage"
+    bl_label = "Link Setup / Finish Stage"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    target_path: EnumProperty(name="Target Animation", items=_cpm_animation_link_targets)
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path, _text, data = _cpm_selected_animation_document(context.scene)
+            family, _visible = _cpm_animation_family(data)
+            return path.rsplit('/', 1)[-1].startswith('g_') and family in {'SETUP', 'FINISH'}
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def execute(self, context):
+        try:
+            path, text_block, data = _cpm_selected_animation_document(context.scene)
+            family, _visible = _cpm_animation_family(data)
+            if family not in {'SETUP', 'FINISH'}:
+                raise ValueError("Selected animation is not a setup or finish stage")
+            mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+            target_text = bpy.data.texts.get(mapping.get(self.target_path, ''))
+            if self.target_path == 'NONE' or target_text is None:
+                raise ValueError("Choose a valid target animation")
+            target = json.loads(target_text.as_string())
+            filename = self.target_path.rsplit('/', 1)[-1]
+            if filename.startswith('v_'):
+                pose = filename.split('_', 2)[1]
+                link = 'p:' + pose
+            elif filename.startswith('c_'):
+                link = 'c:' + str(target.get('name', ''))
+            elif filename.startswith('g_'):
+                target_family, visible = _cpm_animation_family(target)
+                if target_family in {'SETUP', 'FINISH'}:
+                    raise ValueError("A setup/finish stage cannot target another stage")
+                link_id = visible.split('#', 1)[0]
+                if not link_id:
+                    raise ValueError("Target animation has no linkable name")
+                link = 'g:' + link_id
+            else:
+                raise ValueError("Target animation filename is not a CPM animation family")
+            data['name'] = _cpm_encode_animation_name(link, family)
+            _cpm_write_animation_document(text_block, data)
+            import_id = str(context.scene.get('cpm_import_id', ''))
+            for action in bpy.data.actions:
+                if action.get('cpm_animation_file') == path and (
+                    not import_id or action.get('cpm_import_id', '') == import_id
+                ):
+                    action['cpm_meta_name'] = data['name']
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Linked {} stage to {}".format(family.lower(), link))
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -1781,6 +1881,13 @@ class CPMAnimationPanel(Panel):
             frame_count = len(animation_doc['frames'])
         except (TypeError, ValueError):
             frame_count = 0
+        if frame_count:
+            try:
+                _family, _visible = _cpm_animation_family(animation_doc)
+                if _family in {'SETUP', 'FINISH'}:
+                    layout.operator(CPMLinkAnimationStage.bl_idname, icon='LINKED')
+            except (TypeError, ValueError):
+                pass
         if frame_count:
             layout.separator()
             layout.label(text="Selected Element / Current Frame")
@@ -1893,6 +2000,7 @@ classes = [
     CPMDeleteElement,
     CPMElementPropertiesPanel,
     CPMCreateAnimation,
+    CPMLinkAnimationStage,
     CPMEditAnimationComponent,
     CPMCopyAnimationComponent,
     CPMPasteAnimationComponent,
