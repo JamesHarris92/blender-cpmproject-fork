@@ -1204,7 +1204,7 @@ class CPMDuplicateAnimation(Operator):
                 duplicate = source_action.copy()
                 duplicate.name = (source_action.name + '_Copy')[:63]
                 duplicate['cpm_animation_file'] = new_path
-                duplicate['cpm_meta_name'] = name
+                duplicate['cpm_meta_name'] = new_data['name']
                 action_map[source_action] = duplicate
                 created_actions.append(duplicate)
 
@@ -1460,15 +1460,18 @@ class CPMAnimationFrameAdd(Operator):
     bl_label = "Add Frame"
     bl_options = {'REGISTER', 'UNDO'}
 
+    empty: BoolProperty(name="Empty Frame", default=False)
+
     def execute(self, context):
         try:
             _path, text_block, data = _cpm_selected_animation_document(context.scene)
             frames = data['frames']
-            index = min(max(0, int(context.scene.cpm_animation_frame_index) + 1), len(frames))
-            frame = json.loads(json.dumps(frames[index - 1])) if index and frames else {'components': []}
-            frames.insert(index, frame)
+            current = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1) if frames else -1
+            frame = ({'components': []} if self.empty or current < 0
+                     else json.loads(json.dumps(frames[current])))
+            frames.append(frame)
             _cpm_write_animation_document(text_block, data)
-            context.scene.cpm_animation_frame_index = index
+            context.scene.cpm_animation_frame_index = len(frames) - 1
         except (TypeError, ValueError, IndexError) as exc:
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
@@ -1489,7 +1492,7 @@ class CPMAnimationFrameDelete(Operator):
             index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
             frames.pop(index)
             _cpm_write_animation_document(text_block, data)
-            context.scene.cpm_animation_frame_index = min(index, len(frames) - 1)
+            context.scene.cpm_animation_frame_index = (index - 1) % len(frames)
         except (TypeError, ValueError, IndexError) as exc:
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
@@ -1530,8 +1533,9 @@ class CPMAnimationFramePaste(Operator):
             if not frames:
                 raise ValueError("There are no frames to replace")
             index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
-            frames[index] = json.loads(json.dumps(clipboard))
+            frames.append(json.loads(json.dumps(clipboard)))
             _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = len(frames) - 1
         except (TypeError, ValueError, IndexError) as exc:
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
@@ -1749,8 +1753,8 @@ class CPMMirrorAnimationComponent(Operator):
             pos = component.setdefault('pos', {'x': 0.0, 'y': 0.0, 'z': 0.0})
             rot = component.setdefault('rotation', {'x': 0.0, 'y': 0.0, 'z': 0.0})
             pos['x'] = -float(pos.get('x', 0.0))
-            rot['y'] = (360.0 - float(rot.get('y', 0.0))) % 360.0
-            rot['z'] = (360.0 - float(rot.get('z', 0.0))) % 360.0
+            rot['y'] = 360.0 - float(rot.get('y', 0.0))
+            rot['z'] = 360.0 - float(rot.get('z', 0.0))
             _cpm_write_animation_document(text_block, data)
         except (TypeError, ValueError, KeyError) as exc:
             self.report({'ERROR'}, str(exc))
@@ -1789,10 +1793,12 @@ class CPMAnimationPanel(Panel):
             paste_all.all_frames = True
             row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
             row = layout.row(align=True)
-            row.prop(context.scene, "cpm_animation_frame_index", text="Frame")
+            row.prop(context.scene, "cpm_animation_frame_index", text="Frame", slider=True)
             row.label(text="/ {}".format(frame_count))
             row = layout.row(align=True)
             row.operator(CPMAnimationFrameAdd.bl_idname, text="", icon='ADD')
+            empty_frame = row.operator(CPMAnimationFrameAdd.bl_idname, text="Empty")
+            empty_frame.empty = True
             row.operator(CPMAnimationFrameDelete.bl_idname, text="", icon='REMOVE')
             row.operator(CPMAnimationFrameCopy.bl_idname, text="", icon='COPYDOWN')
             row.operator(CPMAnimationFramePaste.bl_idname, text="", icon='PASTEDOWN')
