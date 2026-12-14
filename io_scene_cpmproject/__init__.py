@@ -384,14 +384,24 @@ class CPMToggleElementVisibility(Operator):
 
     def execute(self, context):
         obj = context.active_object
-        hidden = not bool(obj.get('cpm_hidden', False))
-        obj['cpm_hidden'] = hidden
-        obj.hide_set(hidden)
-        obj.hide_render = hidden
+        is_root = 'cpm_root_index' in obj
+        if is_root:
+            visible = not bool(obj.get('cpm_root_show_in_editor', True))
+            obj['cpm_root_show_in_editor'] = visible
+            obj.hide_set(not visible)
+            json_key = 'showInEditor'
+            value = visible
+        else:
+            hidden = not bool(obj.get('cpm_hidden', False))
+            obj['cpm_hidden'] = hidden
+            obj.hide_set(hidden)
+            obj.hide_render = hidden
+            json_key = 'hidden'
+            value = hidden
         try:
             data = json.loads(obj.get('cpm_source_json', '{}'))
             if isinstance(data, dict):
-                data['hidden'] = hidden
+                data[json_key] = value
                 obj['cpm_source_json'] = json.dumps(data, separators=(',', ':'))
         except (TypeError, ValueError):
             pass
