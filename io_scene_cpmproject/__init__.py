@@ -1664,6 +1664,102 @@ def _cpm_component_color_hex(component):
     return "{:06X}".format(value & 0xFFFFFF)
 
 
+class CPMAddAnimationComponent(Operator):
+    """Add the active CPM element to the current animation frame."""
+    bl_idname = "minecraft.add_cpm_animation_component"
+    bl_label = "Add Selected Element to Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            components = frames[index].setdefault('components', [])
+            if any(str(item.get('storeID')) == str(store_id) for item in components if isinstance(item, dict)):
+                raise ValueError("Selected element already has animation data in this frame")
+            additive = bool(data.get('additive', False))
+            if additive:
+                pos = (0.0, 0.0, 0.0)
+                rot = (0.0, 0.0, 0.0)
+            else:
+                pos = (float(obj.location.x), -float(obj.location.z), float(obj.location.y))
+                rot = (math.degrees(float(obj.rotation_euler.x)),
+                       -math.degrees(float(obj.rotation_euler.z)),
+                       math.degrees(float(obj.rotation_euler.y)))
+            try:
+                source = json.loads(obj.get('cpm_source_json', '{}'))
+            except (TypeError, ValueError):
+                source = {}
+            color = str(source.get('color', '0')).strip().lstrip('#').lower() or '0'
+            component = {
+                'storeID': store_id,
+                'pos': {'x': pos[0], 'y': pos[1], 'z': pos[2]},
+                'rotation': {'x': rot[0], 'y': rot[1], 'z': rot[2]},
+                'scale': {'x': 1.0, 'y': 1.0, 'z': 1.0},
+                'color': color,
+                'show': not bool(source.get('hidden', False)),
+            }
+            components.append(component)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Added selected CPM element to animation frame")
+        return {'FINISHED'}
+
+
+class CPMDeleteAnimationComponent(Operator):
+    """Remove selected element animation data from one or all frames."""
+    bl_idname = "minecraft.delete_cpm_animation_component"
+    bl_label = "Delete Selected Element Animation Data"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    all_frames: BoolProperty(name="Delete from All Frames", default=False)
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            indices = range(len(frames)) if self.all_frames else [
+                min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)]
+            removed = 0
+            for index in indices:
+                components = frames[index].get('components', [])
+                before = len(components)
+                frames[index]['components'] = [
+                    item for item in components
+                    if not isinstance(item, dict) or str(item.get('storeID')) != str(store_id)
+                ]
+                removed += before - len(frames[index]['components'])
+            if not removed:
+                raise ValueError("Selected element has no animation data to delete")
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Removed {} component record(s)".format(removed))
+        return {'FINISHED'}
+
+
 class CPMEditAnimationComponent(Operator):
     """Edit the selected element's transform, visibility and color in the current frame."""
     bl_idname = "minecraft.edit_cpm_animation_component"
@@ -2627,7 +2723,13 @@ class CPMAnimationPanel(Panel):
         if frame_count:
             layout.separator()
             layout.label(text="Selected Element / Current Frame")
-            layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMAddAnimationComponent.bl_idname, text="Add", icon='ADD')
+            row.operator(CPMEditAnimationComponent.bl_idname, text="Edit", icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMDeleteAnimationComponent.bl_idname, text="Delete Current", icon='TRASH')
+            delete_all = row.operator(CPMDeleteAnimationComponent.bl_idname, text="Delete All")
+            delete_all.all_frames = True
             row = layout.row(align=True)
             row.operator(CPMCopyAnimationComponent.bl_idname, text="Copy Data", icon='COPYDOWN')
             row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste", icon='PASTEDOWN')
@@ -3000,6 +3102,8 @@ classes = [
     CPMRefreshAnimationTestControls,
     CPMApplyAnimationTestState,
     CPMEditAnimationEncoding,
+    CPMAddAnimationComponent,
+    CPMDeleteAnimationComponent,
     CPMEditAnimationComponent,
     CPMCopyAnimationComponent,
     CPMPasteAnimationComponent,
