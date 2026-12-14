@@ -1197,6 +1197,9 @@ class CPMEditAnimationMetadata(Operator):
             self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
             return {'CANCELLED'}
 
+        old_duration = max(1.0, float(data.get('duration', self.duration) or self.duration))
+        duration_ratio = float(self.duration) / old_duration
+        duration_changed = abs(duration_ratio - 1.0) > 1e-8
         values = {
             'name': self.name.strip(),
             'duration': int(self.duration),
@@ -1224,6 +1227,31 @@ class CPMEditAnimationMetadata(Operator):
                 continue
             if import_id and action.get('cpm_import_id', '') != import_id:
                 continue
+            if duration_changed:
+                for layer in action.layers:
+                    for action_strip in layer.strips:
+                        for slot in action.slots:
+                            channelbag = action_strip.channelbag(slot)
+                            if channelbag is None:
+                                continue
+                            for curve in channelbag.fcurves:
+                                for point in curve.keyframe_points:
+                                    point.co.x = 1.0 + (float(point.co.x) - 1.0) * duration_ratio
+                                    point.handle_left.x = 1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio
+                                    point.handle_right.x = 1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio
+                                curve.update()
+                action_fps = float(action.get('cpm_animation_fps', context.scene.render.fps) or context.scene.render.fps)
+                new_action_end = 1.0 + (float(self.duration) / 1000.0) * action_fps
+                for obj in context.scene.objects:
+                    if obj.animation_data is None:
+                        continue
+                    for track in obj.animation_data.nla_tracks:
+                        for strip in track.strips:
+                            if strip.action == action:
+                                try:
+                                    strip.action_frame_end = new_action_end
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
             action['cpm_animation_duration_ms'] = int(self.duration)
             for key, value in values.items():
                 action['cpm_meta_' + key] = value
