@@ -2495,6 +2495,7 @@ class CPMBakeExactInterpolation(Operator):
                         curve = channelbag.fcurves.new(data_path=data_path, index=0)
                     curve.keyframe_points.clear()
                     curves[(data_path, 0)] = curve
+                curve_values = {key: [] for key in curves}
 
                 for sample_frame in sample_frames:
                     elapsed_ms = max(0.0, (sample_frame - 1.0) / fps * 1000.0)
@@ -2526,9 +2527,7 @@ class CPMBakeExactInterpolation(Operator):
                             ('rotation_euler', rot_values[axis]),
                             ('scale', scale_values[axis]),
                         ):
-                            point = curves[(data_path, axis)].keyframe_points.insert(
-                                sample_frame, float(value), options={'FAST'})
-                            point.interpolation = 'LINEAR'
+                            curve_values[(data_path, axis)].append((sample_frame, float(value)))
                     rgb = 0
                     for channel_index, shift in enumerate((16, 8, 0)):
                         channel_value = _cpm_interpolate_channel(
@@ -2536,14 +2535,21 @@ class CPMBakeExactInterpolation(Operator):
                         rgb |= (int(round(max(0.0, min(255.0, channel_value)))) << shift)
                     show_index = min(int(math.floor(step)), len(component_frames) - 1)
                     show_value = 1.0 if component_frames[show_index]['show'] else 0.0
-                    point = curves[('["cpm_anim_visible"]', 0)].keyframe_points.insert(
-                        sample_frame, show_value, options={'FAST'})
-                    point.interpolation = 'CONSTANT'
-                    point = curves[('["cpm_anim_color_rgb"]', 0)].keyframe_points.insert(
-                        sample_frame, float(rgb), options={'FAST'})
-                    point.interpolation = 'CONSTANT'
+                    curve_values[('["cpm_anim_visible"]', 0)].append((sample_frame, show_value))
+                    curve_values[('["cpm_anim_color_rgb"]', 0)].append((sample_frame, float(rgb)))
 
-                for curve in curves.values():
+                for key, curve in curves.items():
+                    points = curve.keyframe_points
+                    values = curve_values[key]
+                    points.add(len(values))
+                    coordinates = []
+                    for frame_value, channel_value in values:
+                        coordinates.extend((frame_value, channel_value))
+                    points.foreach_set('co', coordinates)
+                    interpolation_value = 0 if key[0] in {
+                        '["cpm_anim_visible"]', '["cpm_anim_color_rgb"]'
+                    } else 1
+                    points.foreach_set('interpolation', [interpolation_value] * len(values))
                     curve.update()
                 action['cpm_animation_curve_signature'] = import_cpmproject._cpm_action_signature(channelbag)
                 action['cpm_animation_curve_signatures'] = json.dumps(
