@@ -11,10 +11,12 @@ from bpy.types import Operator, Panel
 
 from . import import_cpmproject
 from . import export_cpmproject
+from . import template_tools
 
 import importlib
 importlib.reload(import_cpmproject)
 importlib.reload(export_cpmproject)
+importlib.reload(template_tools)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -3372,6 +3374,7 @@ class CPMAnimationTestPanel(Panel):
 classes.append(CPMAnimationTestPanel)
 
 def register():
+    template_tools.register()
     import_cpmproject.ensure_cpm_texture_animation_handler()
     bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
         name="Preview CPM Animated Textures", default=False)
@@ -3392,6 +3395,7 @@ def register():
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    template_tools.unregister()
     try:
         import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
     except (AttributeError, TypeError, ValueError):
