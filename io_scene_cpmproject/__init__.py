@@ -3,6 +3,7 @@
 import bpy
 import json
 import math
+import re
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty, FloatProperty
 from bpy.types import Operator, Panel
@@ -978,6 +979,147 @@ class CPMDeleteElement(Operator):
         return {'FINISHED'}
 
 
+class CPMDuplicateAnimation(Operator):
+    """Create an independently editable copy of the selected CPM animation."""
+    bl_idname = "minecraft.duplicate_cpm_animation"
+    bl_label = "Duplicate CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="New Animation Name", default="New Animation", maxlen=128)
+
+    def invoke(self, context, event):
+        source_path = context.scene.get('cpm_animation_selected', '')
+        if source_path:
+            try:
+                mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+                text_name = mapping.get(source_path, '')
+                text_block = bpy.data.texts.get(text_name) if text_name else None
+                if text_block is not None:
+                    data = json.loads(text_block.as_string())
+                    self.name = str(data.get('name', 'Animation')) + " Copy"
+            except (TypeError, ValueError):
+                pass
+        return context.window_manager.invoke_props_dialog(self)
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        path = scene.get('cpm_animation_selected', '')
+        if not path:
+            return False
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        except (TypeError, ValueError):
+            return False
+        return path in mapping
+
+    def execute(self, context):
+        scene = context.scene
+        source_path = str(scene.get('cpm_animation_selected', ''))
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Animation name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            source_text_name = mapping[source_path]
+            source_text = bpy.data.texts.get(source_text_name)
+            source_data = json.loads(source_text.as_string()) if source_text else None
+        except (KeyError, TypeError, ValueError):
+            self.report({'ERROR'}, "Selected CPM animation document is unavailable or invalid")
+            return {'CANCELLED'}
+        if not isinstance(source_data, dict) or not isinstance(source_data.get('frames'), list):
+            self.report({'ERROR'}, "Selected CPM animation has an invalid frame document")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        new_path = 'animations/' + slug + '.json'
+        new_text_name = ('CPM_Animation_' + slug)[:63]
+
+        new_data = json.loads(json.dumps(source_data))
+        new_data['name'] = name
+        new_text = bpy.data.texts.new(new_text_name)
+        new_text.write(json.dumps(new_data, separators=(',', ':')))
+
+        import_id = str(scene.get('cpm_import_id', ''))
+        source_actions = [
+            action for action in bpy.data.actions
+            if action.get('cpm_animation_file') == source_path
+            and (not import_id or action.get('cpm_import_id', '') == import_id)
+        ]
+        action_map = {}
+        created_actions = []
+        created_tracks = []
+        try:
+            for source_action in source_actions:
+                duplicate = source_action.copy()
+                duplicate.name = (source_action.name + '_Copy')[:63]
+                duplicate['cpm_animation_file'] = new_path
+                duplicate['cpm_meta_name'] = name
+                action_map[source_action] = duplicate
+                created_actions.append(duplicate)
+
+            for obj in scene.objects:
+                animation_data = obj.animation_data
+                if animation_data is None:
+                    continue
+                for source_track in list(animation_data.nla_tracks):
+                    matching = [strip for strip in source_track.strips if strip.action in action_map]
+                    if not matching:
+                        continue
+                    new_track = animation_data.nla_tracks.new()
+                    new_track.name = (source_track.name + ' Copy')[:63]
+                    new_track.mute = True
+                    new_track.is_solo = False
+                    new_track.lock = source_track.lock
+                    created_tracks.append((animation_data, new_track))
+                    for source_strip in matching:
+                        duplicate_action = action_map[source_strip.action]
+                        new_strip = new_track.strips.new(
+                            new_track.name, float(source_strip.frame_start), duplicate_action)
+                        source_slot = getattr(source_strip, 'action_slot', None)
+                        if source_slot is not None and len(duplicate_action.slots):
+                            new_slot = duplicate_action.slots.get(source_slot.identifier)
+                            if new_slot is not None:
+                                new_strip.action_slot = new_slot
+                        for attr in (
+                            'action_frame_start', 'action_frame_end', 'scale', 'repeat',
+                            'blend_type', 'extrapolation', 'use_reverse', 'use_auto_blend',
+                            'blend_in', 'blend_out', 'use_animated_influence', 'influence',
+                            'use_animated_time', 'use_animated_time_cyclic', 'strip_time',
+                        ):
+                            if hasattr(source_strip, attr) and hasattr(new_strip, attr):
+                                try:
+                                    setattr(new_strip, attr, getattr(source_strip, attr))
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+
+            mapping[new_path] = new_text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = new_path
+        except Exception as exc:
+            for animation_data, track in reversed(created_tracks):
+                try:
+                    animation_data.nla_tracks.remove(track)
+                except (ReferenceError, RuntimeError):
+                    pass
+            for action in created_actions:
+                if action.users == 0:
+                    bpy.data.actions.remove(action)
+            if new_text.users == 0:
+                bpy.data.texts.remove(new_text)
+            self.report({'ERROR'}, "Could not duplicate CPM animation: " + str(exc))
+            return {'CANCELLED'}
+
+        self.report({'INFO'}, "Created {} with {} editable action(s)".format(name, len(created_actions)))
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -989,6 +1131,7 @@ class CPMAnimationPanel(Panel):
     def draw(self, context):
         layout = self.layout
         layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
         try:
             validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
         except (TypeError, ValueError):
@@ -1077,6 +1220,7 @@ classes = [
     CPMRenameElement,
     CPMDeleteElement,
     CPMElementPropertiesPanel,
+    CPMDuplicateAnimation,
     CPMAnimationPanel,
     CPMToggleTextureAnimationPreview,
 ]
