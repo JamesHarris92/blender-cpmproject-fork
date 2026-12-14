@@ -45,3 +45,28 @@ Branch: `rebuild/six-batch`.
 - These are Blender 5.3.0 desktop/headless tests, not Android validation.
 - Creating a document with empty component arrays establishes the archive/document workflow; it does not yet provide keyframe/component authoring.
 - Do not mark Batch 9 complete until frame editing, interpolation, staged/layer behavior and the test environment meet the roadmap acceptance criteria.
+
+## Batch 9D — frame editing foundation — 2026-12-14
+
+- Commit: `dca569969a4313b4151996ef5902d582508dcee2`
+- CI run 49251295555 passed; exact branch source packaged.
+- Artifact: `cpmproject-addon-batch9d-frame-tools.zip`
+- SHA-256: `7330783183279378fc5421a7f283bcb3e71d0e08f79f33dcaceb2c52ba448d73`
+
+Added:
+- Frame index navigation in the animation panel.
+- Add frame after current frame, duplicating the current frame's component data.
+- Delete selected frame, with a guard preventing an animation from reaching zero frames.
+- Copy/paste complete frame component data using a scene-level clipboard.
+- Reverse frame order while keeping the selected frame mapped to its new index.
+- Clear the selected frame's component list.
+
+Blender 5.3.0 Death Claw tests:
+- Imported 173 objects and 223 Actions.
+- Exercised add, copy, clear, paste, reverse and delete against a synthetic four-frame animation document.
+- Verified last-frame deletion is rejected.
+- Exported and fresh-process re-imported; frame order/content survived.
+- Fresh-process result: 173 objects and 219 Actions after the fixture's test component list was reduced.
+- Verified Blender 5.3.0 recognizes all UI icons used by the frame controls.
+
+Still outstanding: component-level editing/copy/paste, paste-to-all, mirror, frame scrubbing/playback integration, exact interpolation and CPM test environment. This is a frame-list editing foundation, not complete animation authoring.
