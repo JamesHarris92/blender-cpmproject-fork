@@ -1486,6 +1486,189 @@ class CPMAnimationFrameClear(Operator):
         return {'FINISHED'}
 
 
+def _cpm_selected_component(scene, data):
+    obj = bpy.context.view_layer.objects.active
+    if obj is None or not obj.get('cpm_import_id'):
+        raise ValueError("Select an imported CPM element")
+    raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+    if raw_id is None:
+        raise ValueError("Selected object has no CPM store ID")
+    store_id = int(raw_id)
+    frames = data.get('frames', [])
+    if not frames:
+        raise ValueError("Selected animation has no frames")
+    index = min(max(0, int(scene.cpm_animation_frame_index)), len(frames) - 1)
+    components = frames[index].setdefault('components', [])
+    for component in components:
+        try:
+            if int(component.get('storeID')) == store_id:
+                return obj, store_id, index, component
+        except (TypeError, ValueError):
+            continue
+    raise ValueError("Selected element has no component data in this frame")
+
+
+def _cpm_component_color_hex(component):
+    raw = component.get('color', '0')
+    try:
+        value = int(str(raw), 0)
+    except (TypeError, ValueError):
+        try:
+            value = int(str(raw), 10)
+        except (TypeError, ValueError):
+            value = 0
+    return "{:06X}".format(value & 0xFFFFFF)
+
+
+class CPMEditAnimationComponent(Operator):
+    """Edit the selected element's transform, visibility and color in the current frame."""
+    bl_idname = "minecraft.edit_cpm_animation_component"
+    bl_label = "Edit Selected Animation Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    px: FloatProperty(name="Position X", precision=4)
+    py: FloatProperty(name="Position Y", precision=4)
+    pz: FloatProperty(name="Position Z", precision=4)
+    rx: FloatProperty(name="Rotation X", precision=3)
+    ry: FloatProperty(name="Rotation Y", precision=3)
+    rz: FloatProperty(name="Rotation Z", precision=3)
+    sx: FloatProperty(name="Scale X", default=1.0, precision=4)
+    sy: FloatProperty(name="Scale Y", default=1.0, precision=4)
+    sz: FloatProperty(name="Scale Z", default=1.0, precision=4)
+    color_hex: StringProperty(name="RGB Hex", default="000000", maxlen=6)
+    show: BoolProperty(name="Visible", default=True)
+
+    def invoke(self, context, event):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.get('pos', {})
+            rot = component.get('rotation', {})
+            scale = component.get('scale', {})
+            self.px, self.py, self.pz = (float(pos.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.rx, self.ry, self.rz = (float(rot.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.sx, self.sy, self.sz = (float(scale.get(k, 1.0)) for k in ('x', 'y', 'z'))
+            self.color_hex = _cpm_component_color_hex(component)
+            self.show = bool(component.get('show', True))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        layout = self.layout
+        for label, values in (("Position", ("px", "py", "pz")),
+                              ("Rotation", ("rx", "ry", "rz")),
+                              ("Render Scale", ("sx", "sy", "sz"))):
+            box = layout.box()
+            box.label(text=label)
+            row = box.row(align=True)
+            for prop in values:
+                row.prop(self, prop)
+        layout.prop(self, "color_hex")
+        layout.prop(self, "show")
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            color = self.color_hex.strip().lstrip('#')
+            if len(color) != 6:
+                raise ValueError("RGB Hex must contain exactly six hexadecimal digits")
+            color_value = int(color, 16)
+            component['pos'] = {'x': self.px, 'y': self.py, 'z': self.pz}
+            component['rotation'] = {'x': self.rx, 'y': self.ry, 'z': self.rz}
+            component['scale'] = {'x': self.sx, 'y': self.sy, 'z': self.sz}
+            component['color'] = str(color_value)
+            component['show'] = bool(self.show)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMCopyAnimationComponent(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_component"
+    bl_label = "Copy Selected Component"
+
+    def execute(self, context):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            context.scene['cpm_animation_component_clipboard'] = json.dumps(
+                component, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied selected element animation data")
+        return {'FINISHED'}
+
+
+class CPMPasteAnimationComponent(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_component"
+    bl_label = "Paste Component Data"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    all_frames: BoolProperty(name="Paste to All Frames", default=False)
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            clipboard = json.loads(context.scene.get('cpm_animation_component_clipboard', 'null'))
+            if not isinstance(clipboard, dict):
+                raise ValueError("Component clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            indices = range(len(frames)) if self.all_frames else [
+                min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)]
+            for index in indices:
+                components = frames[index].setdefault('components', [])
+                target = next((item for item in components
+                               if str(item.get('storeID')) == str(store_id)), None)
+                replacement = json.loads(json.dumps(clipboard))
+                replacement['storeID'] = store_id
+                if target is None:
+                    components.append(replacement)
+                else:
+                    target.clear()
+                    target.update(replacement)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMMirrorAnimationComponent(Operator):
+    bl_idname = "minecraft.mirror_cpm_animation_component"
+    bl_label = "Mirror Selected Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.setdefault('pos', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            rot = component.setdefault('rotation', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            pos['x'] = -float(pos.get('x', 0.0))
+            rot['y'] = (360.0 - float(rot.get('y', 0.0))) % 360.0
+            rot['z'] = (360.0 - float(rot.get('z', 0.0))) % 360.0
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -1500,6 +1683,16 @@ class CPMAnimationPanel(Panel):
         layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
         layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+            layout.separator()
+            layout.label(text="Selected Element / Current Frame")
+            layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMCopyAnimationComponent.bl_idname, text="Copy Data", icon='COPYDOWN')
+            row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste", icon='PASTEDOWN')
+            row = layout.row(align=True)
+            paste_all = row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste to All")
+            paste_all.all_frames = True
+            row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
         try:
             _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
             frame_count = len(animation_doc['frames'])
@@ -1605,6 +1798,10 @@ classes = [
     CPMDeleteElement,
     CPMElementPropertiesPanel,
     CPMCreateAnimation,
+    CPMEditAnimationComponent,
+    CPMCopyAnimationComponent,
+    CPMPasteAnimationComponent,
+    CPMMirrorAnimationComponent,
     CPMAnimationFrameAdd,
     CPMAnimationFrameDelete,
     CPMAnimationFrameCopy,
