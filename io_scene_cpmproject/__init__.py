@@ -355,6 +355,7 @@ class CPMElementPropertiesPanel(Panel):
 
         box = layout.box()
         box.label(text="Geometry and Rendering")
+        box.operator(CPMCommitBoxGeometry.bl_idname, icon='MESH_CUBE')
         for key, label in (
             ('cpm_mesh_scale', 'Mesh Scale'),
             ('cpm_rscale', 'Render Scale'),
@@ -467,6 +468,8 @@ class CPMAddCubeElement(Operator):
             cube['cpm_extrude'] = False
             cube['cpm_locked'] = False
             cube['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(cube.data)
+            cube['cpm_face_topology_baseline'] = json.dumps(
+                [list(poly.vertices) for poly in cube.data.polygons], separators=(',', ':'))
             cube['cpm_import_location'] = list(cube.location)
             cube['cpm_import_rotation'] = list(cube.rotation_euler)
             cube['cpm_import_scale'] = list(cube.scale)
@@ -489,6 +492,103 @@ class CPMAddCubeElement(Operator):
         cube.select_set(True)
         context.view_layer.objects.active = cube
         self.report({'INFO'}, "Created CPM cube with storeID {}".format(store_id))
+        return {'FINISHED'}
+
+
+class CPMCommitBoxGeometry(Operator):
+    """Convert an edited axis-aligned CPM cube mesh into CPM size and offset values."""
+    bl_idname = "minecraft.commit_cpm_box_geometry"
+    bl_label = "Commit Box Geometry"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == 'MESH' and obj.get('cpm_import_id')
+                    and 'cpm_source_json' in obj and 'cpm_root_index' not in obj)
+
+    def execute(self, context):
+        obj = context.active_object
+        obj.update_from_editmode()
+        mesh = obj.data
+        try:
+            source = json.loads(obj.get('cpm_source_json', '{}'))
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "CPM source JSON is invalid")
+            return {'CANCELLED'}
+        if not isinstance(source, dict):
+            self.report({'ERROR'}, "CPM source JSON must be an object")
+            return {'CANCELLED'}
+
+        topology = json.dumps([list(poly.vertices) for poly in mesh.polygons], separators=(',', ':'))
+        baseline_topology = obj.get('cpm_face_topology_baseline', '')
+        if not baseline_topology or topology != baseline_topology:
+            self.report({'ERROR'}, "Face topology changed; only vertex reshaping of the original CPM cube is supported")
+            return {'CANCELLED'}
+        if len(mesh.vertices) != 8 or len(mesh.polygons) != 6 or any(len(poly.vertices) != 4 for poly in mesh.polygons):
+            self.report({'ERROR'}, "CPM box geometry requires 8 vertices and 6 quad faces")
+            return {'CANCELLED'}
+
+        coordinates = [[float(vertex.co[axis]) for axis in range(3)] for vertex in mesh.vertices]
+        levels = []
+        for axis in range(3):
+            values = sorted(set(round(point[axis], 6) for point in coordinates))
+            if len(values) != 2 or values[1] - values[0] <= 1e-6:
+                self.report({'ERROR'}, "The edited mesh must remain an axis-aligned rectangular box")
+                return {'CANCELLED'}
+            levels.append(values)
+
+        expected_corners = {
+            (x, y, z)
+            for x in levels[0] for y in levels[1] for z in levels[2]
+        }
+        actual_corners = {
+            tuple(round(point[axis], 6) for axis in range(3))
+            for point in coordinates
+        }
+        if actual_corners != expected_corners:
+            self.report({'ERROR'}, "All 8 vertices must occupy the corners of one rectangular box")
+            return {'CANCELLED'}
+
+        widths = [levels[axis][1] - levels[axis][0] for axis in range(3)]
+        centers = [(levels[axis][1] + levels[axis][0]) / 2.0 for axis in range(3)]
+        try:
+            mc_scale = float(source.get('mcScale', 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            self.report({'ERROR'}, "Invalid CPM mcScale value")
+            return {'CANCELLED'}
+
+        # CPM coordinates map to Blender local axes as X, Z, -Y. CPM mcScale
+        # expands all three box dimensions symmetrically.
+        size_x = widths[0] - mc_scale
+        size_z = widths[1] - mc_scale
+        size_y = widths[2] - mc_scale
+        if min(size_x, size_y, size_z) <= 1e-6:
+            self.report({'ERROR'}, "The edited box is too small for its CPM mcScale")
+            return {'CANCELLED'}
+
+        # CPM offset is the lower corner in CPM coordinates, not the box center.
+        offset_blender = (
+            centers[0] - size_x / 2.0,
+            centers[1] - size_z / 2.0,
+            centers[2] + size_y / 2.0,
+        )
+        source['size'] = {
+            'x': round(size_x, 6),
+            'y': round(size_y, 6),
+            'z': round(size_z, 6),
+        }
+        source['offset'] = {
+            'x': round(offset_blender[0], 6),
+            'y': round(-offset_blender[2], 6),
+            'z': round(offset_blender[1], 6),
+        }
+        obj['cpm_source_json'] = json.dumps(source, separators=(',', ':'))
+        obj['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(mesh)
+        obj['cpm_geometry_edit_summary'] = json.dumps({
+            'size': source['size'], 'offset': source['offset']
+        }, separators=(',', ':'))
+        self.report({'INFO'}, "Committed CPM box size and offset")
         return {'FINISHED'}
 
 
@@ -758,6 +858,7 @@ classes = [
     CPMStopAnimationPreview,
     CPMDuplicateElement,
     CPMAddCubeElement,
+    CPMCommitBoxGeometry,
     CPMToggleElementVisibility,
     CPMToggleElementLock,
     CPMReparentElement,
