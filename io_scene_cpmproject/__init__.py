@@ -332,7 +332,8 @@ class CPMElementPropertiesPanel(Panel):
             return
 
         row = layout.row(align=True)
-        row.operator(CPMAddCubeElement.bl_idname, icon='MESH_CUBE', text='Add Cube')\n        row.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE', text='')
+        row.operator(CPMAddCubeElement.bl_idname, icon='MESH_CUBE', text='Add Cube')
+        row.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE', text='')
         row.operator(CPMDeleteElement.bl_idname, icon='TRASH', text='')
         row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text='')
         row.operator(CPMToggleElementLock.bl_idname, icon='DECORATE_LOCKED', text='')
