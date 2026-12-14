@@ -2367,6 +2367,185 @@ class CPMBakeExactInterpolation(Operator):
         return {'FINISHED'}
 
 
+def _cpm_animation_link_key(path, data):
+    filename = path.rsplit('/', 1)[-1]
+    if filename.startswith('v_'):
+        pose = _cpm_vanilla_pose_from_filename(filename)
+        return 'p:' + pose.lower() if pose else None
+    if filename.startswith('c_'):
+        return 'c:' + str(data.get('name', ''))
+    if filename.startswith('g_'):
+        family, visible = _cpm_animation_family(data)
+        if family in {'SETUP', 'FINISH'}:
+            return None
+        link_id = visible.split('#', 1)[0]
+        return 'g:' + link_id if link_id else None
+    return None
+
+
+def _cpm_sync_animation_action_name(scene, path, encoded_name):
+    import_id = str(scene.get('cpm_import_id', ''))
+    for action in bpy.data.actions:
+        if action.get('cpm_animation_file') != path:
+            continue
+        if import_id and action.get('cpm_import_id', '') != import_id:
+            continue
+        action['cpm_meta_name'] = encoded_name
+
+
+class CPMRenameAnimation(Operator):
+    """Rename an animation while preserving its CPM family and staged links."""
+    bl_idname = "minecraft.rename_cpm_animation"
+    bl_label = "Rename CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="New Animation Name", default="Animation", maxlen=128)
+
+    def invoke(self, context, event):
+        try:
+            path, _text, data = _cpm_selected_animation_document(context.scene)
+            family, visible = _cpm_animation_family(data)
+            if family in {'SETUP', 'FINISH'}:
+                self.report({'ERROR'}, "Rename the linked base animation instead of a setup/finish stage")
+                return {'CANCELLED'}
+            self.name = visible
+        except (TypeError, ValueError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Animation name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            path, text_block, data = _cpm_selected_animation_document(context.scene)
+            family, old_visible = _cpm_animation_family(data)
+            if family in {'SETUP', 'FINISH'}:
+                raise ValueError("Setup/finish names are their linked animation identifiers")
+            old_link = _cpm_animation_link_key(path, data)
+            filename = path.rsplit('/', 1)[-1]
+            new_encoded = (_cpm_encode_animation_name(name, family)
+                           if filename.startswith('g_') else name)
+            data['name'] = new_encoded
+            _cpm_write_animation_document(text_block, data)
+            _cpm_sync_animation_action_name(context.scene, path, new_encoded)
+
+            if old_link and filename.startswith(('g_', 'c_')):
+                if filename.startswith('g_'):
+                    new_link = 'g:' + name.split('#', 1)[0]
+                else:
+                    new_link = 'c:' + name
+                mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+                for stage_path, text_name in mapping.items():
+                    if not stage_path.startswith('animations/g_'):
+                        continue
+                    stage_text = bpy.data.texts.get(text_name)
+                    if stage_text is None:
+                        continue
+                    try:
+                        stage_data = json.loads(stage_text.as_string())
+                        stage_family, stage_visible = _cpm_animation_family(stage_data)
+                        if stage_family not in {'SETUP', 'FINISH'} or stage_visible != old_link:
+                            continue
+                        stage_data['name'] = _cpm_encode_animation_name(new_link, stage_family)
+                        _cpm_write_animation_document(stage_text, stage_data)
+                        _cpm_sync_animation_action_name(context.scene, stage_path, stage_data['name'])
+                    except (TypeError, ValueError):
+                        continue
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, "Could not rename CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Renamed CPM animation to " + name)
+        return {'FINISHED'}
+
+
+class CPMDeleteAnimation(Operator):
+    """Safely delete an animation and its Blender Actions/NLA tracks."""
+    bl_idname = "minecraft.delete_cpm_animation"
+    bl_label = "Delete CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path, _text, _data = _cpm_selected_animation_document(context.scene)
+            return bool(path)
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def execute(self, context):
+        scene = context.scene
+        try:
+            path, text_block, data = _cpm_selected_animation_document(scene)
+            link_key = _cpm_animation_link_key(path, data)
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if link_key:
+                for stage_path, text_name in mapping.items():
+                    if not stage_path.startswith('animations/g_') or stage_path == path:
+                        continue
+                    stage_text = bpy.data.texts.get(text_name)
+                    if stage_text is None:
+                        continue
+                    try:
+                        stage_data = json.loads(stage_text.as_string())
+                        stage_family, stage_visible = _cpm_animation_family(stage_data)
+                        if stage_family in {'SETUP', 'FINISH'} and stage_visible == link_key:
+                            raise ValueError("Delete or relink the setup/finish stages before deleting their base animation")
+                    except (TypeError, ValueError) as exc:
+                        if isinstance(exc, ValueError) and str(exc).startswith("Delete or relink"):
+                            raise
+
+            import_id = str(scene.get('cpm_import_id', ''))
+            doomed = [a for a in bpy.data.actions
+                      if a.get('cpm_animation_file') == path
+                      and (not import_id or a.get('cpm_import_id', '') == import_id)]
+            for obj in scene.objects:
+                animation_data = obj.animation_data
+                if animation_data is None:
+                    continue
+                for track in list(animation_data.nla_tracks):
+                    for strip in list(track.strips):
+                        if strip.action in doomed:
+                            track.strips.remove(strip)
+                    if len(track.strips) == 0:
+                        animation_data.nla_tracks.remove(track)
+            for action in doomed:
+                if action.users == 0:
+                    bpy.data.actions.remove(action)
+
+            text_name = mapping.pop(path, '')
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            if text_name and not any(v == text_name for v in mapping.values()):
+                candidate = bpy.data.texts.get(text_name)
+                if candidate is not None and candidate.users == 0:
+                    bpy.data.texts.remove(candidate)
+
+            layer_map = json.loads(scene.get('cpm_test_layer_map', '{}'))
+            layer_key = layer_map.pop(path, None)
+            scene['cpm_test_layer_map'] = json.dumps(layer_map, separators=(',', ':'))
+            if layer_key and layer_key in scene:
+                del scene[layer_key]
+            if scene.get('cpm_animation_bake_summary'):
+                try:
+                    summary = json.loads(scene['cpm_animation_bake_summary'])
+                    if summary.get('file') == path:
+                        del scene['cpm_animation_bake_summary']
+                except (TypeError, ValueError):
+                    pass
+            if getattr(scene, 'cpm_animation_selected', '') == path:
+                remaining = sorted(k for k in mapping if k.startswith('animations/') and k.endswith('.json'))
+                if remaining:
+                    scene.cpm_animation_selected = remaining[0]
+            scene.cpm_animation_frame_index = 0
+        except (TypeError, ValueError, KeyError, RuntimeError) as exc:
+            self.report({'ERROR'}, "Could not delete CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Deleted CPM animation " + path)
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -2380,6 +2559,9 @@ class CPMAnimationPanel(Panel):
         layout.prop(context.scene, "cpm_animation_selected", text="Animation")
         layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
+        row = layout.row(align=True)
+        row.operator(CPMRenameAnimation.bl_idname, text="Rename", icon='GREASEPENCIL')
+        row.operator(CPMDeleteAnimation.bl_idname, text="Delete", icon='TRASH')
         layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
         layout.operator(CPMEditAnimationEncoding.bl_idname, icon='MOD_DATA_TRANSFER')
         layout.operator(CPMBakeExactInterpolation.bl_idname, icon='ACTION')
@@ -2784,6 +2966,8 @@ classes = [
     CPMDuplicateAnimation,
     CPMEditAnimationMetadata,
     CPMAnimationPanel,
+    CPMRenameAnimation,
+    CPMDeleteAnimation,
     CPMToggleTextureAnimationPreview,
 ]
 
