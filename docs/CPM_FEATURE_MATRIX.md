@@ -276,3 +276,13 @@ For each feature group:
 - [x] Death Claw test: create a four-frame animation document, edit metadata, export and fresh-process re-import.
 - [~] Empty-frame document creation is not component/keyframe authoring; frame editor, exact interpolation, staged relationships, property/command channels and CPM test environment remain outstanding.
 - [ ] Android usability/performance validation remains deferred to user device testing.
+
+## Batch 9D acceptance progress — frame-list editing
+- [x] Frame index navigation for selected CPM animation.
+- [x] Add a frame after the current frame, copying its component data.
+- [x] Delete selected frame while preserving at least one frame.
+- [x] Copy/paste complete frame data through a scene clipboard.
+- [x] Reverse frame order and preserve selected-frame identity.
+- [x] Clear selected frame components.
+- [x] Blender 5.3.0 Death Claw synthetic frame-list regression, export and fresh-process re-import.
+- [~] Component-level editing, paste-to-all, mirror, frame scrubbing, exact interpolation and CPM test environment remain outstanding.
