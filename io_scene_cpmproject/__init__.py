@@ -542,6 +542,8 @@ class CPMCenterElementPivot(Operator):
             return {'CANCELLED'}
 
         imported_location = list(obj.get('cpm_import_location', obj.location))
+        old_location = list(obj.location)
+        user_move_delta = [old_location[i] - float(imported_location[i]) for i in range(3)]
         with bpy.context.temp_override(
                 object=obj, active_object=obj,
                 selected_objects=[obj], selected_editable_objects=[obj]):
@@ -550,15 +552,18 @@ class CPMCenterElementPivot(Operator):
             self.report({'ERROR'}, "Blender could not move the element origin")
             return {'CANCELLED'}
         new_location = list(obj.location)
-        total_delta = [new_location[i] - float(imported_location[i]) for i in range(3)]
 
         pos = source.get('pos', {})
         if not isinstance(pos, dict):
             pos = {}
         pos_values = [float(pos.get(axis, 0.0)) for axis in ('x', 'y', 'z')]
-        pos_delta = (total_delta[0], total_delta[2], -total_delta[1])
+        # Preserve any pre-existing user translation, then move the CPM pivot
+        # by the inverse local-center offset. The offset moves oppositely so
+        # pos + offset still places the same geometry in world space.
+        user_pos_delta = (user_move_delta[0], user_move_delta[2], -user_move_delta[1])
+        pivot_delta = (center[0], center[2], -center[1])
         source['pos'] = {
-            axis: round(pos_values[i] + pos_delta[i], 6)
+            axis: round(pos_values[i] + user_pos_delta[i] - pivot_delta[i], 6)
             for i, axis in enumerate(('x', 'y', 'z'))
         }
 
@@ -566,9 +571,8 @@ class CPMCenterElementPivot(Operator):
         if not isinstance(offset, dict):
             offset = {}
         offset_values = [float(offset.get(axis, 0.0)) for axis in ('x', 'y', 'z')]
-        offset_delta = (center[0], center[2], -center[1])
         source['offset'] = {
-            axis: round(offset_values[i] - offset_delta[i], 6)
+            axis: round(offset_values[i] + pivot_delta[i], 6)
             for i, axis in enumerate(('x', 'y', 'z'))
         }
 
