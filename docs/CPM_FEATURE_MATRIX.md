@@ -242,3 +242,11 @@ For each feature group:
 - [x] Verify mcScale=0.5 box edit survives export and fresh-process re-import.
 - [x] Reject changed face topology instead of silently exporting invalid geometry.
 - [~] Arbitrary topology, bevels, non-box geometry, and pivot/origin editing remain unsupported.
+
+## Batch 7F acceptance — CPM scale authoring (Blender 5.3.0)
+- [x] Apply CPM mesh scale and render scale to the Blender viewport.
+- [x] Update import-scale baseline to prevent duplicate scaling during export.
+- [x] Export newly authored non-default scale/rscale keys even if absent in original element JSON.
+- [x] Verify scale/rscale JSON export without modifying base cube dimensions.
+- [x] Verify fresh-process re-import restores the combined scale vector.
+- [~] Parent scaling with descendants remains guarded pending correct nested-transform semantics.
