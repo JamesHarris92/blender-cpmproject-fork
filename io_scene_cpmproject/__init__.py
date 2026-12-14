@@ -1372,7 +1372,7 @@ class CPMAnimationFrameAdd(Operator):
         try:
             _path, text_block, data = _cpm_selected_animation_document(context.scene)
             frames = data['frames']
-            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames))
+            index = min(max(0, int(context.scene.cpm_animation_frame_index) + 1), len(frames))
             frame = json.loads(json.dumps(frames[index - 1])) if index and frames else {'components': []}
             frames.insert(index, frame)
             _cpm_write_animation_document(text_block, data)
