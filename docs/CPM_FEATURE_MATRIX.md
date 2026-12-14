@@ -265,3 +265,14 @@ For each feature group:
 - [x] Verify standard, faceUV, and synthetic singleTex paths in Blender 5.3.0.
 - [x] Verify export and fresh-process re-import of Death Claw after UV restoration.
 - [~] UV painting, texture sheet authoring, and animation baking remain outstanding.
+
+## Batch 9A–9C acceptance progress — animation document authoring (Blender 5.3.0)
+- [x] Create a new animation document with unique path, metadata defaults, and configurable initial frame count.
+- [x] Include editable Text-only animation documents in the animation browser.
+- [x] Duplicate animation JSON with independent Action copies and NLA tracks.
+- [x] Edit animation metadata including group and synchronize imported Action metadata.
+- [x] Scale keyframe/handle timing and NLA strip endpoints when animation duration changes.
+- [x] Death Claw test: duplicate a five-Action animation; edit duration and group; export and fresh-process re-import.
+- [x] Death Claw test: create a four-frame animation document, edit metadata, export and fresh-process re-import.
+- [~] Empty-frame document creation is not component/keyframe authoring; frame editor, exact interpolation, staged relationships, property/command channels and CPM test environment remain outstanding.
+- [ ] Android usability/performance validation remains deferred to user device testing.
