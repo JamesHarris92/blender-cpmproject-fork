@@ -156,3 +156,31 @@ Remaining Batch 7 work:
 - More complex rotated/deep hierarchy regression fixtures.
 
 Android validation is intentionally deferred to the user's own device testing.
+
+## Batch 7E — safe box geometry authoring — 2026-12-14
+
+Implementation commits:
+- 56852c701c68cc2806a9d46b0d6206059815ceed — store original child face topology.
+- b50c5182642c494495fea4bd6b31451d9341688a — add Commit Box Geometry operator and inspector control.
+- CI run 367 passed; exact CI artifact tested.
+
+Added:
+- Commit Box Geometry converts vertex edits on an original CPM cube into CPM size and offset values.
+- Accepts only the original six-quad topology and an axis-aligned rectangular box with exactly eight corner vertices.
+- Preserves face order and UV mapping; refuses topology changes and non-box geometry rather than exporting lossy data.
+- Converts CPM axes correctly (Blender local X/Z/-Y) and accounts for mcScale.
+- Updates source JSON and mesh baseline together so export recognizes the intentional geometry edit.
+
+Exact CI artifact:
+- `cpmproject-addon-batch7e-geometry-commit.zip`
+- SHA-256: `2d7f1add4c37c84ed5266813c170868a0e3ea8894c3dffe194b815f0627e4268`
+
+Blender 5.3.0 desktop/headless tests against exact artifact:
+- Preferences install and add-on enable passed.
+- Death Claw body.001 geometry reshaped to width 12 and shifted locally; operator wrote size.x=12 and offset.x=-3.
+- Exported config contained the updated geometry values; a fresh Blender process re-imported the archive and reproduced width 12.
+- mcScale fixture belly_upper (mcScale 0.5) reshaped; size.x=16.375 and offset.x=-7.1875 exported correctly; fresh re-import reproduced the expected 16.875 Blender-space width (including mcScale).
+- Removing a face from the original topology was rejected with the expected guard message.
+- CI Python compilation and exact-source ZIP packaging passed.
+
+Scope remains deliberately limited to axis-aligned rectangular CPM cube geometry with unchanged face topology. Arbitrary mesh topology, bevels, non-box shapes, and pivot/origin editing remain outstanding. Android testing is deferred to the user.
