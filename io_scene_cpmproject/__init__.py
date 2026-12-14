@@ -2,6 +2,7 @@
 # invoke() function which calls the file selector.
 import bpy
 import json
+import math
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty, FloatProperty
 from bpy.types import Operator, Panel
@@ -356,6 +357,7 @@ class CPMElementPropertiesPanel(Panel):
         box = layout.box()
         box.label(text="Geometry and Rendering")
         box.operator(CPMCommitBoxGeometry.bl_idname, icon='MESH_CUBE')
+        box.operator(CPMApplyScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
         for key, label in (
             ('cpm_mesh_scale', 'Mesh Scale'),
             ('cpm_rscale', 'Render Scale'),
@@ -492,6 +494,43 @@ class CPMAddCubeElement(Operator):
         cube.select_set(True)
         context.view_layer.objects.active = cube
         self.report({'INFO'}, "Created CPM cube with storeID {}".format(store_id))
+        return {'FINISHED'}
+
+
+class CPMApplyScaleProperties(Operator):
+    """Apply the editable CPM mesh and render scale properties to the viewport."""
+    bl_idname = "minecraft.apply_cpm_scale_properties"
+    bl_label = "Apply CPM Scale Properties"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == 'MESH' and obj.get('cpm_import_id')
+                    and 'cpm_source_json' in obj and 'cpm_mesh_scale' in obj
+                    and 'cpm_rscale' in obj and not len(obj.children))
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            mesh_scale = [float(value) for value in obj.get('cpm_mesh_scale', (1.0, 1.0, 1.0))]
+            render_scale = [float(value) for value in obj.get('cpm_rscale', (1.0, 1.0, 1.0))]
+        except (TypeError, ValueError, OverflowError):
+            self.report({'ERROR'}, "CPM scale properties must be numeric three-component vectors")
+            return {'CANCELLED'}
+        if len(mesh_scale) != 3 or len(render_scale) != 3:
+            self.report({'ERROR'}, "CPM scale properties must each contain three values")
+            return {'CANCELLED'}
+        combined = [mesh_scale[i] * render_scale[i] for i in range(3)]
+        if any(not math.isfinite(value) or value <= 1e-6 or value > 1024.0 for value in combined):
+            self.report({'ERROR'}, "Combined CPM scale must be finite and between 0.000001 and 1024")
+            return {'CANCELLED'}
+
+        obj.scale = combined
+        # Mark the new product as the import baseline. The exporter will write
+        # CPM scale/rscale fields, not accidentally bake the same change into size.
+        obj['cpm_import_scale'] = list(obj.scale)
+        self.report({'INFO'}, "Applied CPM mesh and render scale")
         return {'FINISHED'}
 
 
@@ -859,6 +898,7 @@ classes = [
     CPMDuplicateElement,
     CPMAddCubeElement,
     CPMCommitBoxGeometry,
+    CPMApplyScaleProperties,
     CPMToggleElementVisibility,
     CPMToggleElementLock,
     CPMReparentElement,
