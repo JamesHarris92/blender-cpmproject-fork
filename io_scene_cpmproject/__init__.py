@@ -2078,9 +2078,34 @@ def _cpm_interpolate_channel(values, step, interpolator, rotation=False):
             y = [setup(values[(j + n - 2) % n]) for j in range(n + 5)]
             x = [j - 2 for j in range(n + 5)]
             return _cpm_natural_spline(x, y, step)
-        setup(values[-2 % n])
+        setup(values[(n - 2) % n])
         setup(values[-1])
         values = [setup(v) for v in values]
+    elif rotation:
+        previous = None
+        offset = 0.0
+        full = 2.0 * math.pi
+        unwrapped = []
+        for value in values:
+            if previous is None:
+                previous = value
+                unwrapped.append(value)
+                continue
+            d1 = abs(value - previous)
+            d2 = abs(full - previous + value)
+            d3 = abs(full + previous - value)
+            previous = value
+            if d1 < d2 and d1 < d3:
+                unwrapped.append(value + offset)
+            elif d1 > d2 and d2 < d3:
+                offset += full
+                unwrapped.append(value + offset)
+            elif d1 > d3 and d2 > d3:
+                offset -= full
+                unwrapped.append(value + offset)
+            else:
+                unwrapped.append(value)
+        values = unwrapped
     if n == 1:
         return float(values[0])
     if kind == 'no_interpolate':
@@ -2141,6 +2166,8 @@ class CPMBakeExactInterpolation(Operator):
                 frame += sample_step
             if not sample_frames or abs(sample_frames[-1] - end_frame) > 1e-6:
                 sample_frames.append(end_frame)
+            if len(sample_frames) > 50000:
+                raise ValueError("Exact preview bake would exceed 50,000 samples; reduce scene FPS or duration")
             additive = bool(animation.get('additive', False))
             import_id = str(context.scene.get('cpm_import_id', ''))
             actions = [a for a in bpy.data.actions
@@ -2214,11 +2241,7 @@ class CPMBakeExactInterpolation(Operator):
                     [-v['pos'][1] for v in component_frames],
                 ]
                 rot_cpm = [[v['rot'][i] for v in component_frames] for i in range(3)]
-                rot_channels = [
-                    _cpm_rotation_unwrap(rot_cpm[0], interpolator.endswith('_loop')),
-                    _cpm_rotation_unwrap(rot_cpm[2], interpolator.endswith('_loop')),
-                    [-v for v in _cpm_rotation_unwrap(rot_cpm[1], interpolator.endswith('_loop'))],
-                ]
+                rot_channels = [rot_cpm[0], rot_cpm[2], rot_cpm[1]]
                 scale_channels = [[v['scale'][i] for v in component_frames] for i in range(3)]
                 color_channels = [[float((v['rgb'] >> shift) & 255) for v in component_frames]
                                   for shift in (16, 8, 0)]
@@ -2239,13 +2262,17 @@ class CPMBakeExactInterpolation(Operator):
 
                 for sample_frame in sample_frames:
                     elapsed_ms = max(0.0, (sample_frame - 1.0) / fps * 1000.0)
-                    step = min(float(len(frames)), elapsed_ms / duration * len(frames))
+                    step = elapsed_ms / duration * len(frames)
                     if bool(animation.get('loop', False)):
                         step = (elapsed_ms % duration) / duration * len(frames)
+                    else:
+                        step = min(step, max(0.0, len(frames) - 1e-8))
                     values = []
                     for axis in range(3):
                         p = _cpm_interpolate_channel(pos_channels[axis], step, interpolator)
-                        r = _cpm_interpolate_channel(rot_channels[axis], step, interpolator)
+                        r = _cpm_interpolate_channel(rot_channels[axis], step, interpolator, rotation=True)
+                        if axis == 2:
+                            r = -r
                         sc = _cpm_interpolate_channel(scale_channels[axis], step, interpolator)
                         values.append((p, r, sc))
                     loc_values = (base_loc[0] + values[0][0],
