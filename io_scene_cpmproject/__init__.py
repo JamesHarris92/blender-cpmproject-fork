@@ -131,8 +131,8 @@ class CPMPreviewAnimation(Operator):
                     action = strip.action
                     if action and action.get("cpm_animation_file"):
                         is_selected = action.get("cpm_animation_file") == selected
-                        track.mute = not is_selected
                         if is_selected:
+                            track.mute = False
                             matched += 1
                             frame_range = action.frame_range
                             start = frame_range[0] if start is None else min(start, frame_range[0])
