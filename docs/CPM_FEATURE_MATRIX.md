@@ -208,3 +208,15 @@ For each feature group:
 - [x] Exact installable ZIP tested through Blender Preferences; Death Claw import/export and 147-element subtree duplication round-trip passed on Blender 5.3.0.
 - [ ] Create-element workflow, rename/reparent/lock/visibility operations, full property inventory, root/nested scale parity, and geometry fixtures remain outstanding.
 - [ ] Android installation/UI/performance validation remains outstanding.
+
+
+## Batch 7B progress — hierarchy operations acceptance (2026-12-13)
+- [x] CPM visibility toggle writes root `showInEditor` and child `hidden` to the correct source JSON fields.
+- [x] CPM lock toggle updates CPM metadata and Blender selection locking.
+- [x] Reparent operator preserves world transform and rejects ancestor/descendant cycles.
+- [x] Rename operator synchronizes Blender object name, `cpm_name`, and source JSON.
+- [x] Delete operator removes a selected CPM subtree and compacts sibling indices.
+- [x] Exact CI-produced installable artifact installs/enables in Blender 5.3.0 Preferences.
+- [x] Death Claw runtime checks passed for visibility, lock, reparent, rename, subtree duplicate, subtree delete, export and re-import.
+- [ ] Create-element authoring, complete geometry/pivot tools, and root/nested scale parity remain open.
+- [ ] Android install, UI and performance validation remain open.
