@@ -220,3 +220,5 @@ For each feature group:
 - [x] Death Claw runtime checks passed for visibility, lock, reparent, rename, subtree duplicate, subtree delete, export and re-import.
 - [ ] Create-element authoring, complete geometry/pivot tools, and root/nested scale parity remain open.
 - [ ] Android install, UI and performance validation remain open.
+
+- [x] Root Element Properties panel now exposes explicit visibility and lock controls; both were exercised against the Death Claw fixture and their CPM source JSON fields verified.
