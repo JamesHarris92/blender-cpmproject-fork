@@ -42,7 +42,7 @@ def _write_tags(scene, category, tags):
     scene["cpm_tags_" + category] = json.dumps(tags, ensure_ascii=False, separators=(",", ":"))
     selected = getattr(scene, "cpm_tag_selected", "")
     if selected and not any(t.get("id") == selected for t in tags):
-        scene["cpm_tag_selected"] = ""
+        scene.cpm_tag_selected = ""
 
 
 def _valid_identifier(value):
