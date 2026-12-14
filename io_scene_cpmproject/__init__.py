@@ -357,6 +357,7 @@ class CPMElementPropertiesPanel(Panel):
         box = layout.box()
         box.label(text="Geometry and Rendering")
         box.operator(CPMCommitBoxGeometry.bl_idname, icon='MESH_CUBE')
+        box.operator(CPMRestoreElementUVs.bl_idname, icon='UV')
         box.operator(CPMCenterElementPivot.bl_idname, icon='PIVOT_CURSOR')
         box.operator(CPMApplyScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
         for key, label in (
@@ -495,6 +496,79 @@ class CPMAddCubeElement(Operator):
         cube.select_set(True)
         context.view_layer.objects.active = cube
         self.report({'INFO'}, "Created CPM cube with storeID {}".format(store_id))
+        return {'FINISHED'}
+
+
+class CPMRestoreElementUVs(Operator):
+    """Restore the selected CPM cube's original CPM UV layout and face visibility."""
+    bl_idname = "minecraft.restore_cpm_element_uvs"
+    bl_label = "Restore CPM UVs"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == 'MESH' and obj.get('cpm_import_id')
+                    and 'cpm_source_json' in obj and 'cpm_root_index' not in obj)
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get('cpm_source_json', '{}'))
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "CPM source JSON is invalid")
+            return {'CANCELLED'}
+        if not isinstance(source, dict):
+            self.report({'ERROR'}, "CPM source JSON must be an object")
+            return {'CANCELLED'}
+        if len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in obj.data.polygons):
+            self.report({'ERROR'}, "UV restore requires an original six-face CPM cube")
+            return {'CANCELLED'}
+
+        raw_skin_size = context.scene.get('cpm_skin_size', (64, 64))
+        try:
+            skin_size = [int(raw_skin_size[0]), int(raw_skin_size[1])]
+            size = [float(source['size'][axis]) for axis in ('x', 'y', 'z')]
+            uv = [float(source.get('u', 0.0)), float(source.get('v', 0.0))]
+            texture_size = int(source.get('textureSize', 1) or 1)
+            mc_scale = float(source.get('mcScale', 0.0) or 0.0)
+            mirror = bool(source.get('mirror', False))
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError):
+            self.report({'ERROR'}, "CPM UV source data is incomplete or invalid")
+            return {'CANCELLED'}
+        if min(skin_size) <= 0 or texture_size <= 0:
+            self.report({'ERROR'}, "CPM skin dimensions and texture size must be positive")
+            return {'CANCELLED'}
+
+        mesh = obj.data
+        if mesh.uv_layers.active is None:
+            mesh.uv_layers.new(name="CPM_UV")
+        uv_layer = mesh.uv_layers.active.data
+        old_uv = [tuple(loop.uv) for loop in uv_layer]
+        old_hidden = [bool(face.hide) for face in mesh.polygons]
+        try:
+            if bool(source.get('singleTex', False)):
+                import_cpmproject.process_single_tex(obj, uv, size, skin_size, texture_size, mc_scale)
+            else:
+                import_cpmproject.process_uv(obj, uv, size, skin_size, mirror)
+            face_uv = source.get('faceUV')
+            if isinstance(face_uv, dict):
+                import_cpmproject.process_faceuv(obj, face_uv, skin_size)
+            mesh.update()
+        except Exception as exc:
+            for index, value in enumerate(old_uv):
+                uv_layer[index].uv = value
+            for index, hidden in enumerate(old_hidden):
+                mesh.polygons[index].hide = hidden
+            self.report({'ERROR'}, "Could not restore CPM UVs: " + str(exc))
+            return {'CANCELLED'}
+
+        obj['cpm_uv_baseline'] = json.dumps(
+            [[round(float(value), 8) for value in loop.uv] for loop in uv_layer],
+            separators=(',', ':'))
+        obj['cpm_face_visibility_baseline'] = json.dumps(
+            [not bool(face.hide) for face in mesh.polygons], separators=(',', ':'))
+        self.report({'INFO'}, "Restored CPM UVs and face visibility from source")
         return {'FINISHED'}
 
 
@@ -996,6 +1070,7 @@ classes = [
     CPMCommitBoxGeometry,
     CPMApplyScaleProperties,
     CPMCenterElementPivot,
+    CPMRestoreElementUVs,
     CPMToggleElementVisibility,
     CPMToggleElementLock,
     CPMReparentElement,
