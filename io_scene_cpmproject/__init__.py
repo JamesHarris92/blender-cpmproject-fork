@@ -329,7 +329,12 @@ class CPMElementPropertiesPanel(Panel):
             box.label(text="Viewport visibility is controlled by the eye icon in the Outliner.")
             return
 
-        layout.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE')
+        row = layout.row(align=True)
+        row.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE')
+        row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text='')
+        row.operator(CPMToggleElementLock.bl_idname, icon='DECORATE_LOCKED', text='')
+        layout.label(text='Select child, then parent last (active).')
+        layout.operator(CPMReparentElement.bl_idname, icon='CONSTRAINT')
 
         box = layout.box()
         box.label(text="Identity")
@@ -364,6 +369,86 @@ class CPMElementPropertiesPanel(Panel):
         _draw_cpm_idprop(box, obj, 'cpm_face_uv', 'Per-Face UV JSON')
         _draw_cpm_idprop(box, obj, 'cpm_copy_transform', 'Copy Transform JSON')
         box.label(text="JSON fields are preserved and validated on export.")
+
+
+
+class CPMToggleElementVisibility(Operator):
+    bl_idname = "minecraft.toggle_cpm_element_visibility"
+    bl_label = "Toggle CPM Visibility"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get('cpm_import_id') and ('cpm_source_json' in obj or 'cpm_root_index' in obj))
+
+    def execute(self, context):
+        obj = context.active_object
+        hidden = not bool(obj.get('cpm_hidden', False))
+        obj['cpm_hidden'] = hidden
+        obj.hide_set(hidden)
+        obj.hide_render = hidden
+        try:
+            data = json.loads(obj.get('cpm_source_json', '{}'))
+            if isinstance(data, dict):
+                data['hidden'] = hidden
+                obj['cpm_source_json'] = json.dumps(data, separators=(',', ':'))
+        except (TypeError, ValueError):
+            pass
+        return {'FINISHED'}
+
+
+class CPMToggleElementLock(Operator):
+    bl_idname = "minecraft.toggle_cpm_element_lock"
+    bl_label = "Toggle CPM Lock"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get('cpm_import_id') and ('cpm_source_json' in obj or 'cpm_root_index' in obj))
+
+    def execute(self, context):
+        obj = context.active_object
+        key = 'cpm_root_locked' if 'cpm_root_index' in obj else 'cpm_locked'
+        locked = not bool(obj.get(key, False))
+        obj[key] = locked
+        obj.hide_select = locked
+        try:
+            data = json.loads(obj.get('cpm_source_json', '{}'))
+            if isinstance(data, dict):
+                data['locked'] = locked
+                obj['cpm_source_json'] = json.dumps(data, separators=(',', ':'))
+        except (TypeError, ValueError):
+            pass
+        return {'FINISHED'}
+
+
+class CPMReparentElement(Operator):
+    bl_idname = "minecraft.reparent_cpm_element"
+    bl_label = "Parent to Active CPM Element"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        active = context.view_layer.objects.active
+        others = [o for o in context.selected_objects if o is not active]
+        return bool(active and active.get('cpm_import_id') and 'cpm_source_json' in active and len(others) == 1 and others[0].get('cpm_import_id') == active.get('cpm_import_id'))
+
+    def execute(self, context):
+        parent = context.view_layer.objects.active
+        child = next(o for o in context.selected_objects if o is not parent)
+        ancestor = parent
+        while ancestor is not None:
+            if ancestor is child:
+                self.report({'ERROR'}, "Hierarchy cycle rejected")
+                return {'CANCELLED'}
+            ancestor = ancestor.parent
+        world = child.matrix_world.copy()
+        child.parent = parent
+        child.matrix_world = world
+        child['cpm_index'] = len(parent.children) - 1
+        return {'FINISHED'}
 
 
 class CPMAnimationPanel(Panel):
@@ -454,6 +539,9 @@ classes = [
     CPMPreviewAnimation,
     CPMStopAnimationPreview,
     CPMDuplicateElement,
+    CPMToggleElementVisibility,
+    CPMToggleElementLock,
+    CPMReparentElement,
     CPMElementPropertiesPanel,
     CPMAnimationPanel,
     CPMToggleTextureAnimationPreview,
