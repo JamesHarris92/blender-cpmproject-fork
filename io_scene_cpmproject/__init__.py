@@ -2684,6 +2684,14 @@ class CPMDeleteAnimation(Operator):
     bl_label = "Delete CPM Animation"
     bl_options = {'REGISTER', 'UNDO'}
 
+    def invoke(self, context, event):
+        try:
+            path, _text, data = _cpm_selected_animation_document(context.scene)
+            self.report({'INFO'}, "Delete " + str(data.get('name', path)) + " and its imported Actions?")
+        except (TypeError, ValueError):
+            pass
+        return context.window_manager.invoke_confirm(self, event)
+
     @classmethod
     def poll(cls, context):
         try:
