@@ -2240,12 +2240,10 @@ def _cpm_rotation_unwrap(values, loop=False):
     return [apply(v) for v in values]
 
 
-def _cpm_natural_spline(x_values, y_values, x):
+def _cpm_prepare_spline(x_values, y_values):
     n = len(x_values)
-    if n == 0:
-        return 0.0
-    if n == 1:
-        return float(y_values[0])
+    if n <= 1:
+        return (list(x_values), list(y_values), [], [], [])
     h = [x_values[i + 1] - x_values[i] for i in range(n - 1)]
     alpha = [0.0] * n
     for i in range(1, n - 1):
@@ -2258,7 +2256,6 @@ def _cpm_natural_spline(x_values, y_values, x):
         lower[i] = 2.0 * (x_values[i + 1] - x_values[i - 1]) - h[i - 1] * upper[i - 1]
         upper[i] = h[i] / lower[i]
         z[i] = (alpha[i] - h[i - 1] * z[i - 1]) / lower[i]
-    lower[-1] = 1.0
     second = [0.0] * n
     b = [0.0] * (n - 1)
     d = [0.0] * (n - 1)
@@ -2267,111 +2264,119 @@ def _cpm_natural_spline(x_values, y_values, x):
         b[j] = ((y_values[j + 1] - y_values[j]) / h[j]
                 - h[j] * (second[j + 1] + 2.0 * second[j]) / 3.0)
         d[j] = (second[j + 1] - second[j]) / (3.0 * h[j])
+    return (list(x_values), list(y_values), b, second, d)
+
+
+def _cpm_evaluate_spline(prepared, x):
+    x_values, y_values, b, second, d = prepared
+    n = len(x_values)
+    if n <= 1:
+        return float(y_values[0]) if y_values else 0.0
     if x <= x_values[0]:
         index = 0
     elif x >= x_values[-1]:
         index = n - 2
     else:
-        index = 0
-        while index < n - 2 and x > x_values[index + 1]:
-            index += 1
+        index = min(n - 2, max(0, int(math.floor(x - x_values[0]))))
     dx = x - x_values[index]
     return (y_values[index] + b[index] * dx + second[index] * dx * dx
             + d[index] * dx * dx * dx)
 
 
-def _cpm_interpolate_channel(values, step, interpolator, rotation=False):
-    if not values:
-        return 0.0
-    n = len(values)
-    kind = str(interpolator).lower()
-    loop = kind.endswith('_loop')
-    if rotation and kind in {'poly_loop', 'linear_loop', 'trig_loop'}:
-        full = 2.0 * math.pi
-        previous = None
-        offset = 0.0
-        def setup(value):
-            nonlocal previous, offset
-            if previous is None:
-                previous = value
-                return value
-            d1 = abs(value - previous)
-            d2 = abs(full - previous + value)
-            d3 = abs(full + previous - value)
+def _cpm_unwrap_rotation(values, warmup=()):
+    full = 2.0 * math.pi
+    previous = None
+    offset = 0.0
+    def setup(value):
+        nonlocal previous, offset
+        if previous is None:
             previous = value
-            if d1 < d2 and d1 < d3:
-                return value + offset
-            if d1 > d2 and d2 < d3:
-                offset += full
-                return value + offset
-            if d1 > d3 and d2 > d3:
-                offset -= full
-                return value + offset
             return value
-        if kind == 'poly_loop':
-            setup(values[0])
-            setup(values[-1])
-            y = [setup(values[(j + n - 2) % n]) for j in range(n + 5)]
-            x = [j - 2 for j in range(n + 5)]
-            return _cpm_natural_spline(x, y, step)
-        setup(values[(n - 2) % n])
-        setup(values[-1])
-        values = [setup(v) for v in values]
+        d1 = abs(value - previous)
+        d2 = abs(full - previous + value)
+        d3 = abs(full + previous - value)
+        previous = value
+        if d1 < d2 and d1 < d3:
+            return value + offset
+        if d1 > d2 and d2 < d3:
+            offset += full
+            return value + offset
+        if d1 > d3 and d2 > d3:
+            offset -= full
+            return value + offset
+        return value
+    for value in warmup:
+        setup(value)
+    return [setup(value) for value in values], setup
+
+
+def _cpm_prepare_channel(values, interpolator, rotation=False):
+    kind = str(interpolator).lower()
+    supported = {'no_interpolate', 'linear_single', 'linear_loop',
+                 'trig_single', 'trig_loop', 'poly_single', 'poly_loop'}
+    if kind not in supported:
+        raise ValueError("Unsupported CPM interpolator: " + kind)
+    values = list(values)
+    n = len(values)
+    if not n:
+        return ('constant', 0.0)
+    if rotation and kind == 'poly_loop':
+        _unused, setup = _cpm_unwrap_rotation([], (values[0], values[-1]))
+        extended = [setup(values[(j + n - 2) % n]) for j in range(n + 5)]
+        x_values = [j - 2 for j in range(n + 5)]
+        return ('spline', _cpm_prepare_spline(x_values, extended))
+    if rotation and kind in {'linear_loop', 'trig_loop'}:
+        values, _setup = _cpm_unwrap_rotation(
+            values, (values[(n - 2) % n], values[-1]))
     elif rotation and kind != 'no_interpolate':
-        previous = None
-        offset = 0.0
-        full = 2.0 * math.pi
-        unwrapped = []
-        for value in values:
-            if previous is None:
-                previous = value
-                unwrapped.append(value)
-                continue
-            d1 = abs(value - previous)
-            d2 = abs(full - previous + value)
-            d3 = abs(full + previous - value)
-            previous = value
-            if d1 < d2 and d1 < d3:
-                unwrapped.append(value + offset)
-            elif d1 > d2 and d2 < d3:
-                offset += full
-                unwrapped.append(value + offset)
-            elif d1 > d3 and d2 > d3:
-                offset -= full
-                unwrapped.append(value + offset)
-            else:
-                unwrapped.append(value)
-        values = unwrapped
+        values, _setup = _cpm_unwrap_rotation(values)
     if n == 1:
-        return float(values[0])
-    if kind == 'no_interpolate':
+        return ('constant', float(values[0]))
+    if kind == 'poly_single':
+        x_values = [j - 1 for j in range(n + 2)]
+        y_values = [values[min(max(j - 1, 0), n - 1)] for j in range(n + 2)]
+        return ('spline', _cpm_prepare_spline(x_values, y_values))
+    if kind == 'poly_loop':
+        x_values = [j - 2 for j in range(n + 5)]
+        y_values = [values[(j + n - 2) % n] for j in range(n + 5)]
+        return ('spline', _cpm_prepare_spline(x_values, y_values))
+    return ('values', kind, values, n)
+
+
+def _cpm_evaluate_prepared(prepared, step):
+    kind = prepared[0]
+    if kind == 'constant':
+        return float(prepared[1])
+    if kind == 'spline':
+        return _cpm_evaluate_spline(prepared[1], step)
+    _kind, mode, values, n = prepared
+    if mode == 'no_interpolate':
         return float(values[int(math.floor(step)) % n])
-    if kind in {'linear_loop', 'trig_loop'}:
+    if mode in {'linear_loop', 'trig_loop'}:
         position = math.floor(step)
         fraction = step - position
         a = float(values[int(position) % n])
         b = float(values[(int(position) + 1) % n])
-        if kind == 'trig_loop':
+        if mode == 'trig_loop':
             fraction = math.sin(fraction * math.pi / 2.0)
         return a + fraction * (b - a)
-    if kind in {'linear_single', 'trig_single'}:
-        position = max(0.0, step) / n * (n - 1)
-        index = min(int(math.floor(position)), n - 1)
-        fraction = position - math.floor(position)
-        a = float(values[index])
-        b = float(values[min(index + 1, n - 1)])
-        if kind == 'trig_single':
-            fraction = math.sin(fraction * math.pi / 2.0)
-        return a + fraction * (b - a)
-    if kind == 'poly_single':
-        x = [j - 1 for j in range(n + 2)]
-        y = [values[min(max(j - 1, 0), n - 1)] for j in range(n + 2)]
-        return _cpm_natural_spline(x, y, step)
-    if kind == 'poly_loop':
-        x = [j - 2 for j in range(n + 5)]
-        y = [values[(j + n - 2) % n] for j in range(n + 5)]
-        return _cpm_natural_spline(x, y, step)
-    raise ValueError("Unsupported CPM interpolator: " + kind)
+    position = max(0.0, step) / n * (n - 1)
+    index = min(int(math.floor(position)), n - 1)
+    fraction = position - math.floor(position)
+    a = float(values[index])
+    b = float(values[min(index + 1, n - 1)])
+    if mode == 'trig_single':
+        fraction = math.sin(fraction * math.pi / 2.0)
+    return a + fraction * (b - a)
+
+
+def _cpm_natural_spline(x_values, y_values, x):
+    return _cpm_evaluate_spline(_cpm_prepare_spline(x_values, y_values), x)
+
+
+def _cpm_interpolate_channel(values, step, interpolator, rotation=False):
+    return _cpm_evaluate_prepared(
+        _cpm_prepare_channel(values, interpolator, rotation=rotation), step)
 
 
 class CPMBakeExactInterpolation(Operator):
@@ -2481,6 +2486,10 @@ class CPMBakeExactInterpolation(Operator):
                 scale_channels = [[v['scale'][i] for v in component_frames] for i in range(3)]
                 color_channels = [[float((v['rgb'] >> shift) & 255) for v in component_frames]
                                   for shift in (16, 8, 0)]
+                pos_prepared = [_cpm_prepare_channel(values, interpolator) for values in pos_channels]
+                rot_prepared = [_cpm_prepare_channel(values, interpolator, rotation=True) for values in rot_channels]
+                scale_prepared = [_cpm_prepare_channel(values, interpolator) for values in scale_channels]
+                color_prepared = [_cpm_prepare_channel(values, interpolator) for values in color_channels]
                 curves = {}
                 for data_path in ('location', 'rotation_euler', 'scale'):
                     for axis in range(3):
@@ -2506,11 +2515,11 @@ class CPMBakeExactInterpolation(Operator):
                         step = min(step, max(0.0, len(frames) - 1e-8))
                     values = []
                     for axis in range(3):
-                        p = _cpm_interpolate_channel(pos_channels[axis], step, interpolator)
-                        r = _cpm_interpolate_channel(rot_channels[axis], step, interpolator, rotation=True)
+                        p = _cpm_evaluate_prepared(pos_prepared[axis], step)
+                        r = _cpm_evaluate_prepared(rot_prepared[axis], step)
                         if axis == 2:
                             r = -r
-                        sc = _cpm_interpolate_channel(scale_channels[axis], step, interpolator)
+                        sc = _cpm_evaluate_prepared(scale_prepared[axis], step)
                         values.append((p, r, sc))
                     loc_values = (base_loc[0] + values[0][0],
                                   base_loc[1] + values[1][0],
@@ -2530,8 +2539,7 @@ class CPMBakeExactInterpolation(Operator):
                             curve_values[(data_path, axis)].append((sample_frame, float(value)))
                     rgb = 0
                     for channel_index, shift in enumerate((16, 8, 0)):
-                        channel_value = _cpm_interpolate_channel(
-                            color_channels[channel_index], step, interpolator)
+                        channel_value = _cpm_evaluate_prepared(color_prepared[channel_index], step)
                         rgb |= (int(round(max(0.0, min(255.0, channel_value)))) << shift)
                     show_index = min(int(math.floor(step)), len(component_frames) - 1)
                     show_value = 1.0 if component_frames[show_index]['show'] else 0.0
