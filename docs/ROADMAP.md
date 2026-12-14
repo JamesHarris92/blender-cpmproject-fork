@@ -69,3 +69,10 @@ Do not start by assuming the older feature matrix is authoritative: it contains 
 - [ ] Batch 11 — project/player settings, safety, complete workflow UI, optimization and release gates.
 
 Batch 9 final test details, installable artifact hash and explicit runtime-preview limitations are recorded in `BATCH9_HANDOFF.md`. Final tested source: `796f2a2beb9a4b6b246770eed44295ddc03eba64`. This is a Blender 5.3.0 desktop/headless result; Android install/performance validation remains an explicit release gate, not an inferred pass.
+
+
+## Batch 10 checkpoint — 2026-12-14
+
+- [x] 10A external HTTPS template loader, bounded asynchronous fetch, cancellation, 24-hour cache, CPM typed argument editor and `templates.json` persistence.
+- [ ] 10B template geometry application/generation, built-in model utilities, tag authoring, undo/regeneration and full round-trip regression.
+- CI compile/package and ZIP integrity passed for 10A. Blender runtime registration and Android behavior remain unverified; see `BATCH10_HANDOFF.md`.
