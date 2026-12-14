@@ -332,7 +332,7 @@ class CPMElementPropertiesPanel(Panel):
             return
 
         row = layout.row(align=True)
-        row.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE')
+        row.operator(CPMAddCubeElement.bl_idname, icon='MESH_CUBE', text='Add Cube')\n        row.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE', text='')
         row.operator(CPMDeleteElement.bl_idname, icon='TRASH', text='')
         row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text='')
         row.operator(CPMToggleElementLock.bl_idname, icon='DECORATE_LOCKED', text='')
@@ -374,6 +374,111 @@ class CPMElementPropertiesPanel(Panel):
         _draw_cpm_idprop(box, obj, 'cpm_copy_transform', 'Copy Transform JSON')
         box.label(text="JSON fields are preserved and validated on export.")
 
+
+
+class CPMAddCubeElement(Operator):
+    """Create a new editable CPM cube under the active CPM element."""
+    bl_idname = "minecraft.add_cpm_cube_element"
+    bl_label = "Add CPM Cube"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Element Name", default="New CPM Cube", maxlen=128)
+
+    @classmethod
+    def poll(cls, context):
+        parent = context.view_layer.objects.active
+        return bool(parent and parent.get('cpm_import_id') and
+                    ('cpm_source_json' in parent or 'cpm_root_index' in parent))
+
+    def execute(self, context):
+        parent = context.view_layer.objects.active
+        import_id = str(parent.get('cpm_import_id', ''))
+        if not import_id:
+            self.report({'ERROR'}, "Select an imported CPM root or element first")
+            return {'CANCELLED'}
+        used_ids = set()
+        for obj in context.scene.objects:
+            if obj.get('cpm_import_id') != import_id:
+                continue
+            raw = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            try:
+                if raw is not None:
+                    used_ids.add(int(raw))
+            except (TypeError, ValueError, OverflowError):
+                pass
+        store_id = 1
+        while store_id in used_ids:
+            store_id += 1
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Element name cannot be empty")
+            return {'CANCELLED'}
+
+        # Use the same cube builder as the importer so face order, origin and UV
+        # layout match the geometry expected by CPM's exporter.
+        cube = None
+        try:
+            cube = import_cpmproject.add_cube(
+                [0.0, 0.0, 0.0], [0.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], 0.0, name, False)
+            world = cube.matrix_world.copy()
+            cube.parent = parent
+            cube.matrix_world = world
+            cube['cpm_import_id'] = import_id
+            cube['cpm_name'] = name
+            cube['cpm_store_id'] = str(store_id)
+            cube['cpm_index'] = max(
+                [int(child.get('cpm_index', -1)) for child in parent.children if child is not cube] or [-1]
+            ) + 1
+            source = {
+                'name': name, 'storeID': store_id,
+                'pos': {'x': 0.0, 'y': 0.0, 'z': 0.0},
+                'offset': {'x': 0.0, 'y': 0.0, 'z': 0.0},
+                'rotation': {'x': 0.0, 'y': 0.0, 'z': 0.0},
+                'size': {'x': 1.0, 'y': 1.0, 'z': 1.0},
+                'u': 0, 'v': 0, 'mirror': False, 'mcScale': 0.0,
+                'show': True, 'texture': True, 'textureSize': 1,
+                'color': '0', 'glow': False, 'recolor': False,
+                'hidden': False, 'singleTex': False, 'extrude': False,
+                'locked': False
+            }
+            cube['cpm_source_json'] = json.dumps(source, separators=(',', ':'))
+            cube['cpm_show_in_editor'] = True
+            cube['cpm_texture'] = True
+            cube['cpm_texture_size'] = 1
+            cube['cpm_rscale'] = [1.0, 1.0, 1.0]
+            cube['cpm_mesh_scale'] = [1.0, 1.0, 1.0]
+            cube['cpm_color'] = '0'
+            cube['cpm_glow'] = False
+            cube['cpm_recolor'] = False
+            cube['cpm_hidden'] = False
+            cube['cpm_single_tex'] = False
+            cube['cpm_extrude'] = False
+            cube['cpm_locked'] = False
+            cube['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(cube.data)
+            cube['cpm_import_location'] = list(cube.location)
+            cube['cpm_import_rotation'] = list(cube.rotation_euler)
+            cube['cpm_import_scale'] = list(cube.scale)
+            if cube.data.uv_layers.active:
+                cube['cpm_uv_baseline'] = json.dumps(
+                    [[round(float(v), 8) for v in loop.uv]
+                     for loop in cube.data.uv_layers.active.data],
+                    separators=(',', ':'))
+            cube['cpm_face_visibility_baseline'] = json.dumps(
+                [not bool(poly.hide) for poly in cube.data.polygons],
+                separators=(',', ':'))
+        except Exception as exc:
+            if cube is not None:
+                bpy.data.objects.remove(cube, do_unlink=True)
+            self.report({'ERROR'}, "Could not create CPM cube: " + str(exc))
+            return {'CANCELLED'}
+
+        for obj in context.selected_objects:
+            obj.select_set(False)
+        cube.select_set(True)
+        context.view_layer.objects.active = cube
+        self.report({'INFO'}, "Created CPM cube with storeID {}".format(store_id))
+        return {'FINISHED'}
 
 
 class CPMToggleElementVisibility(Operator):
