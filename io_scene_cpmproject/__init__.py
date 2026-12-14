@@ -3165,14 +3165,6 @@ def _cpm_animation_frame_index_update(scene, context):
         actions = [a for a in bpy.data.actions if a.get('cpm_animation_file') == path]
         if not actions:
             return
-        for obj in scene.objects:
-            if obj.animation_data is None:
-                continue
-            for track in obj.animation_data.nla_tracks:
-                tagged = [strip.action for strip in track.strips
-                          if strip.action and strip.action.get('cpm_animation_file')]
-                if tagged:
-                    track.mute = not any(a.get('cpm_animation_file') == path for a in tagged)
         fps = float(actions[0].get('cpm_animation_fps', scene.render.fps))
         duration = max(1.0, float(animation.get('duration', 0) or 1))
         end_frame = 1.0 + duration / 1000.0 * fps
