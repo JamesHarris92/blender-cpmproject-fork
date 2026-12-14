@@ -1244,7 +1244,22 @@ class CPMEditAnimationMetadata(Operator):
     priority: IntProperty(name="Priority", default=0, min=-1000, max=1000)
     loop: BoolProperty(name="Loop", default=False)
     additive: BoolProperty(name="Additive", default=False)
-    interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    interpolator: EnumProperty(name="Interpolator", items=[
+        ('POLY_LOOP', "Polynomial Spline Loop", ""),
+        ('POLY_SINGLE', "Polynomial Spline", ""),
+        ('LINEAR_LOOP', "Linear Loop", ""),
+        ('LINEAR_SINGLE', "Linear", ""),
+        ('NO_INTERPOLATE', "Constant", ""),
+        ('TRIG_LOOP', "Trigonometric Loop", ""),
+        ('TRIG_SINGLE', "Trigonometric", ""),
+    ], default='POLY_LOOP')
+    family: EnumProperty(name="Animation Family", items=[
+        ('GESTURE', "Gesture", ""),
+        ('LAYER', "Layer", ""),
+        ('VALUE_LAYER', "Value Layer", ""),
+        ('SETUP', "Setup", ""),
+        ('FINISH', "Finish", ""),
+    ], default='GESTURE')
     group: StringProperty(name="Group", default="", maxlen=128)
     layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
     order: IntProperty(name="Order", default=0, min=-10000, max=10000)
@@ -1284,20 +1299,26 @@ class CPMEditAnimationMetadata(Operator):
         except (TypeError, ValueError, KeyError) as exc:
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
-        self.name = str(data.get('name', 'Animation'))
+        self.family, visible_name = _cpm_animation_family(data)
+        self.name = visible_name
+        if not path.startswith('g_'):
+            self.family = 'GESTURE'
+            self.name = str(data.get('name', 'Animation'))
         self.duration = max(1, int(data.get('duration', 1000) or 1000))
         self.priority = int(data.get('priority', 0) or 0)
         self.loop = bool(data.get('loop', False))
         self.additive = bool(data.get('additive', False))
-        self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.interpolator = str(data.get('interpolator', 'poly_loop')).upper()
+        if self.interpolator not in {'POLY_LOOP', 'POLY_SINGLE', 'LINEAR_LOOP', 'LINEAR_SINGLE', 'NO_INTERPOLATE', 'TRIG_LOOP', 'TRIG_SINGLE'}:
+            self.interpolator = 'POLY_LOOP'
         self.group = str(data.get('group', '') or '')
         self.layer_default = int(data.get('layerDefault', 0) or 0)
         self.order = int(data.get('order', 0) or 0)
         self.is_property = bool(data.get('isProperty', False))
         self.command = bool(data.get('command', False))
-        self.layer_controlled = bool(data.get('layerControlled', False))
+        self.layer_controlled = bool(data.get('layerControlled', True))
         self.max_value = int(data.get('maxValue', 100) or 0)
-        self.interpolate_val = bool(data.get('interpolateVal', False))
+        self.interpolate_val = bool(data.get('interpolateVal', True))
         self.must_finish = bool(data.get('mustFinish', False))
         self.hidden = bool(data.get('hidden', False))
         return context.window_manager.invoke_props_dialog(self, width=420)
@@ -1308,7 +1329,7 @@ class CPMEditAnimationMetadata(Operator):
         except (TypeError, ValueError, KeyError) as exc:
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
-        if not self.name.strip() or self.duration <= 0 or not self.interpolator.strip():
+        if not self.name.strip() or self.duration <= 0:
             self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
             return {'CANCELLED'}
 
@@ -1316,12 +1337,13 @@ class CPMEditAnimationMetadata(Operator):
         duration_ratio = float(self.duration) / old_duration
         duration_changed = abs(duration_ratio - 1.0) > 1e-8
         values = {
-            'name': self.name.strip(),
+            'name': (_cpm_encode_animation_name(self.name, self.family)
+                     if path.startswith('g_') else self.name.strip()),
             'duration': int(self.duration),
             'priority': int(self.priority),
             'loop': bool(self.loop),
             'additive': bool(self.additive),
-            'interpolator': self.interpolator.strip(),
+            'interpolator': self.interpolator.lower(),
             'group': self.group.strip(),
             'layerDefault': int(self.layer_default),
             'order': int(self.order),
