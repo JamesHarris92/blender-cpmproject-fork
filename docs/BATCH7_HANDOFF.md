@@ -68,3 +68,6 @@ Validation:
 - No Android test has been performed.
 
 Known caution: reparent currently updates Blender parenting and cpm_index while preserving the visual world transform. The source JSON transform conversion and CPM export hierarchy semantics still require a real-project round-trip test before this operation is considered fully parity-safe.
+
+
+Follow-up correction in 1034135fce7b56e1d9bab2e71f5f566c171a5bfb: root visibility now toggles CPM's `showInEditor` / `cpm_root_show_in_editor` field, while child visibility continues to toggle `hidden` / `cpm_hidden`. This avoids exporting a non-CPM hidden field for root elements. CI validation was queued at handoff update time; runtime verification remains outstanding.
