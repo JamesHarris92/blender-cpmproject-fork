@@ -232,3 +232,13 @@ For each feature group:
 - [x] Verify created element appears once in exported hierarchy and survives re-import under the selected parent.
 - [~] Arbitrary Edit Mode topology/vertex authoring, pivot editing, and full nested/root scale semantics remain unsupported.
 - [ ] Android install/runtime/performance tests are deferred to user device testing.
+
+## Batch 7E acceptance — rectangular CPM geometry editing (Blender 5.3.0)
+- [x] Store per-element face topology baselines at import and creation.
+- [x] Commit edited axis-aligned box vertices into CPM size and offset fields without changing face order or UV association.
+- [x] Correctly map Blender local X/Z/-Y to CPM coordinates.
+- [x] Account for mcScale when deriving CPM dimensions.
+- [x] Verify Death Claw box resizing/offset edits survive export and fresh-process re-import.
+- [x] Verify mcScale=0.5 box edit survives export and fresh-process re-import.
+- [x] Reject changed face topology instead of silently exporting invalid geometry.
+- [~] Arbitrary topology, bevels, non-box geometry, and pivot/origin editing remain unsupported.
