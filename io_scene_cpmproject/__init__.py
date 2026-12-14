@@ -1683,6 +1683,12 @@ class CPMAnimationPanel(Panel):
         layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
         layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+        try:
+            _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
+            frame_count = len(animation_doc['frames'])
+        except (TypeError, ValueError):
+            frame_count = 0
+        if frame_count:
             layout.separator()
             layout.label(text="Selected Element / Current Frame")
             layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
@@ -1693,12 +1699,6 @@ class CPMAnimationPanel(Panel):
             paste_all = row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste to All")
             paste_all.all_frames = True
             row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
-        try:
-            _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
-            frame_count = len(animation_doc['frames'])
-        except (TypeError, ValueError):
-            frame_count = 0
-        if frame_count:
             row = layout.row(align=True)
             row.prop(context.scene, "cpm_animation_frame_index", text="Frame")
             row.label(text="/ {}".format(frame_count))
