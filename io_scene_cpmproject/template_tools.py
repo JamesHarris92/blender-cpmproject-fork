@@ -141,6 +141,10 @@ def _store_loaded(scene, url, data):
     for arg in data.get("args", []):
         url_values.setdefault(arg["name"], _arg_default(arg))
     scene["cpm_template_argument_values"] = json.dumps(values, separators=(",", ":"))
+    templates = json.loads(scene.get("cpm_templates", "[]"))
+    if not any(isinstance(item, dict) and item.get("link") == url for item in templates):
+        templates.append({"link": url, "data": url_values})
+    scene["cpm_templates"] = json.dumps(templates, separators=(",", ":"))
     scene["cpm_template_status"] = "Loaded " + str(data.get("name", url))
 
 
@@ -234,6 +238,13 @@ class CPMTemplateSaveArguments(Operator):
                 elif kind == "COLOR":
                     target[name] = str(scene.get(key, "ffffff")).lstrip("#")
             scene["cpm_template_argument_values"] = json.dumps(values, separators=(",", ":"))
+            templates = json.loads(scene.get("cpm_templates", "[]"))
+            entry = next((item for item in templates if isinstance(item, dict) and item.get("link") == url), None)
+            if entry is None:
+                entry = {"link": url, "data": {}}
+                templates.append(entry)
+            entry["data"] = target
+            scene["cpm_templates"] = json.dumps(templates, separators=(",", ":"))
             scene["cpm_template_status"] = "Argument values saved"
         except Exception as exc:
             self.report({"ERROR"}, str(exc))
@@ -251,6 +262,8 @@ class CPMTemplatePanel(Panel):
 
     def draw(self, context):
         layout, scene = self.layout, context.scene
+        if "cpm_template_url" not in scene:
+            scene["cpm_template_url"] = ""
         layout.prop(scene, '["cpm_template_url"]', text="Template URL")
         layout.operator(CPMTemplateLoad.bl_idname, icon="IMPORT")
         layout.operator(CPMTemplateCancelLoad.bl_idname, text="Cancel Load", icon="CANCEL")
@@ -292,6 +305,12 @@ _CLASSES = (CPMTemplateLoad, CPMTemplateCancelLoad, CPMTemplateSaveArguments, CP
 
 
 def register():
+    for scene in bpy.data.scenes:
+        scene.setdefault("cpm_template_url", "")
+        scene.setdefault("cpm_template_loaded", "{}")
+        scene.setdefault("cpm_template_selected", "")
+        scene.setdefault("cpm_template_argument_values", "{}")
+        scene.setdefault("cpm_template_status", "No template loaded")
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
 
