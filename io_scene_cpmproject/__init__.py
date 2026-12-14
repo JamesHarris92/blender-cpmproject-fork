@@ -1236,9 +1236,15 @@ class CPMEditAnimationMetadata(Operator):
                                 continue
                             for curve in channelbag.fcurves:
                                 for point in curve.keyframe_points:
-                                    point.co.x = 1.0 + (float(point.co.x) - 1.0) * duration_ratio
-                                    point.handle_left.x = 1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio
-                                    point.handle_right.x = 1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio
+                                    point.co = (
+                                        1.0 + (float(point.co.x) - 1.0) * duration_ratio,
+                                        float(point.co.y))
+                                    point.handle_left = (
+                                        1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio,
+                                        float(point.handle_left.y))
+                                    point.handle_right = (
+                                        1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio,
+                                        float(point.handle_right.y))
                                 curve.update()
                 action_fps = float(action.get('cpm_animation_fps', context.scene.render.fps) or context.scene.render.fps)
                 new_action_end = 1.0 + (float(self.duration) / 1000.0) * action_fps
