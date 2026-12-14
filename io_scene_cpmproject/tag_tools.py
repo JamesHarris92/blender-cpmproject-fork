@@ -142,7 +142,7 @@ class CPMTagAddEntry(Operator):
             return {"CANCELLED"}
         try:
             category, tags = _read_tags(context.scene)
-            selected = context.scene.get("cpm_tag_selected", "")
+            selected = getattr(context.scene, "cpm_tag_selected", "")
             tag = next((t for t in tags if t.get("id") == selected), None)
             if tag is None:
                 raise ValueError("Select a tag first")
@@ -168,7 +168,7 @@ class CPMTagRemoveEntry(Operator):
     def execute(self, context):
         try:
             category, tags = _read_tags(context.scene)
-            selected = context.scene.get("cpm_tag_selected", "")
+            selected = getattr(context.scene, "cpm_tag_selected", "")
             tag = next((t for t in tags if t.get("id") == selected), None)
             if tag is None or not isinstance(tag.get("elements"), list):
                 raise ValueError("Select a valid tag first")
