@@ -1087,12 +1087,12 @@ class CPMCreateAnimation(Operator):
             'duration': int(self.duration),
             'priority': 0,
             'loop': False,
-            'additive': False,
+            'additive': True,
             'interpolator': 'poly_loop',
             'layerDefault': 0,
             'order': 0,
             'isProperty': False,
-            'group': '',
+            'group': None,
             'command': False,
             'layerControlled': True,
             'maxValue': 100,
@@ -1436,7 +1436,7 @@ class CPMEditAnimationMetadata(Operator):
             'loop': bool(self.loop),
             'additive': bool(self.additive),
             'interpolator': self.interpolator.lower(),
-            'group': self.group.strip(),
+            'group': self.group.strip() or None,
             'layerDefault': float(self.layer_default),
             'order': int(self.order),
             'isProperty': bool(self.is_property),
@@ -1448,6 +1448,8 @@ class CPMEditAnimationMetadata(Operator):
             'hidden': bool(self.hidden),
         }
         data.update(values)
+        if values['group'] is None:
+            data.pop('group', None)
         new_link_key = _cpm_animation_link_key(path, data)
         if old_link_key and not new_link_key:
             self.report({'ERROR'}, "This animation has linked stages; preserve its base animation family")
@@ -1496,7 +1498,11 @@ class CPMEditAnimationMetadata(Operator):
                                     pass
             action['cpm_animation_duration_ms'] = int(self.duration)
             for key, value in values.items():
-                action['cpm_meta_' + key] = value
+                if value is None:
+                    if 'cpm_meta_' + key in action:
+                        del action['cpm_meta_' + key]
+                else:
+                    action['cpm_meta_' + key] = value
         self.report({'INFO'}, "Updated metadata for " + self.name.strip())
         return {'FINISHED'}
 
