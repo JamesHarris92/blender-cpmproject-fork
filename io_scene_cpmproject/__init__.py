@@ -3,6 +3,7 @@
 import bpy
 import json
 import math
+import hashlib
 import re
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty, FloatProperty
@@ -2516,8 +2517,9 @@ _CPM_TEST_EFFECT_ITEMS = [
 
 def _cpm_test_layer_key(path):
     stem = path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
-    slug = re.sub(r'[^a-zA-Z0-9_]+', '_', stem).strip('_')
-    return ('cpm_test_layer_' + slug)[-120:]
+    slug = re.sub(r'[^a-zA-Z0-9_]+', '_', stem).strip('_')[:35]
+    digest = hashlib.sha1(path.encode('utf-8')).hexdigest()[:8]
+    return 'cpm_test_layer_' + slug + '_' + digest
 
 
 class CPMRefreshAnimationTestControls(Operator):
