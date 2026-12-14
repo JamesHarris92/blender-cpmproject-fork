@@ -3376,8 +3376,6 @@ class CPMAnimationTestPanel(Panel):
 classes.append(CPMAnimationTestPanel)
 
 def register():
-    template_tools.register()
-    tag_tools.register()
     import_cpmproject.ensure_cpm_texture_animation_handler()
     bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
         name="Preview CPM Animated Textures", default=False)
@@ -3393,6 +3391,9 @@ def register():
     bpy.types.Scene.cpm_test_parrot_right = BoolProperty(name="Right Parrot", default=False)
     for cls in classes:
         bpy.utils.register_class(cls)
+    # Child panels require their parent CPM tools panel to be registered first.
+    template_tools.register()
+    tag_tools.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
