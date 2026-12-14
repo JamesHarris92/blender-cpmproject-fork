@@ -2025,8 +2025,8 @@ class CPMEditAnimationEncoding(Operator):
             data = json.loads(text_block.as_string()) if text_block else {}
             if not isinstance(data, dict):
                 raise ValueError("anim_enc.json must contain a JSON object")
-            free_layers = json.loads(scene.get('cpm_anim_free_layers', json.dumps(data.get('freeLayers', []))))
-            default_values = json.loads(scene.get('cpm_anim_default_values', json.dumps(data.get('defaultValues', {}))))
+            free_layers = data.get('freeLayers', json.loads(scene.get('cpm_anim_free_layers', '[]')))
+            default_values = data.get('defaultValues', json.loads(scene.get('cpm_anim_default_values', '{}')))
             if not isinstance(free_layers, list) or not isinstance(default_values, dict):
                 raise ValueError("Animation layer encoding has invalid data types")
             self.unknown_free_layers = json.dumps([v for v in free_layers if v not in _CPM_SKIN_LAYERS])
