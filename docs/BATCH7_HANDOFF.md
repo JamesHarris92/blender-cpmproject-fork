@@ -107,3 +107,17 @@ Limitations:
 - Reparent has been exercised and round-tripped on Death Claw, but broader fixtures for custom roots, deep rotated hierarchies, and parent scale remain outstanding.
 - Root/nested scaling and full geometry/pivot authoring are still open Batch 7 work.
 - Batch 8–11 parity is not yet complete.
+
+
+## Root inspector controls — 2026-12-13
+
+Implementation commit: 49b5ae0275203af11e5be060e22e72abfd99f2c8
+CI run 360 passed.
+
+The root Element Properties panel now exposes explicit Toggle Visibility and Toggle Lock controls, matching the child-element controls. Root visibility writes CPM `showInEditor`; root lock writes CPM `locked`.
+
+Exact CI artifact:
+- `cpmproject-addon-batch7b-root-controls.zip`
+- SHA-256: `8212d8b299e298411dd0c50a15d30f5f596f33f7d4db0a24f3a5290e84a529a1`
+
+The exact artifact was installed/enabled through Blender 5.3.0 Preferences. Root visibility and lock were toggled and restored, with source JSON assertions. The full child visibility/lock/reparent/rename/duplicate/delete test suite and Death Claw export/re-import were rerun and passed. No Android test.
