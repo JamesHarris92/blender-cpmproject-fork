@@ -987,6 +987,3514 @@ class CPMDeleteElement(Operator):
         return {'FINISHED'}
 
 
+_CPM_ANIMATION_FAMILY_PREFIXES = {
+    'GESTURE': '', 'LAYER': '$layer
+    """Create a new editable CPM animation document."""
+    bl_idname = "minecraft.create_cpm_animation"
+    bl_label = "Create CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Animation Name", default="New Animation", maxlen=128)
+    family: EnumProperty(name="Animation Family", items=[
+        ('GESTURE', "Gesture", "General animation or gesture"),
+        ('LAYER', "Layer", "Custom toggle layer"),
+        ('VALUE_LAYER', "Value Layer", "Custom numeric layer"),
+        ('SETUP', "Setup", "Setup stage"),
+        ('FINISH', "Finish", "Finish stage"),
+        ('CUSTOM_POSE', "Custom Pose", "Custom pose animation"),
+        ('VANILLA_POSE', "Vanilla Pose", "Built-in CPM pose animation"),
+    ], default='GESTURE')
+    vanilla_pose: EnumProperty(name="Vanilla Pose",
+        items=[(v, v.replace('_', ' ').title(), "") for v in _CPM_VANILLA_POSES],
+        default='STANDING')
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=1000)
+
+    def draw(self, context):
+        self.layout.prop(self, "family")
+        if self.family == 'VANILLA_POSE':
+            self.layout.prop(self, "vanilla_pose")
+        self.layout.prop(self, "name")
+        self.layout.prop(self, "duration")
+        self.layout.prop(self, "frame_count")
+
+    def execute(self, context):
+        scene = context.scene
+        name = self.name.strip()
+        if not name or self.duration <= 0 or self.frame_count <= 0:
+            self.report({'ERROR'}, "Animation name, duration, and frame count must be valid")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if not isinstance(mapping, dict):
+                raise ValueError("Animation document map is invalid")
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Animation document map is invalid")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9.-]+', '', name.lower()) or 'animation'
+        prefix = 'g_'
+        encoded_name = _cpm_encode_animation_name(name, self.family)
+        if self.family == 'VANILLA_POSE':
+            prefix = 'v_' + self.vanilla_pose.lower() + '_'
+        elif self.family == 'CUSTOM_POSE':
+            prefix = 'c_'
+        suffix = 1
+        while True:
+            path_slug = slug + '_' + str(suffix)
+            path = 'animations/' + prefix + path_slug + '.json'
+            text_name = ('CPM_Animation_' + path_slug)[:63]
+            if path not in mapping and bpy.data.texts.get(text_name) is None:
+                break
+            suffix += 1
+        document = {
+            'name': name if self.family in {'VANILLA_POSE', 'CUSTOM_POSE'} else encoded_name,
+            'duration': int(self.duration),
+            'priority': 0,
+            'loop': False,
+            'additive': False,
+            'interpolator': 'poly_loop',
+            'layerDefault': 0,
+            'order': 0,
+            'isProperty': False,
+            'group': '',
+            'command': False,
+            'layerControlled': True,
+            'maxValue': 100,
+            'interpolateVal': True,
+            'mustFinish': False,
+            'hidden': False,
+            'frames': [{'components': []} for _ in range(int(self.frame_count))],
+        }
+        text_block = bpy.data.texts.new(text_name)
+        try:
+            text_block.write(json.dumps(document, separators=(',', ':')))
+            mapping[path] = text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = path
+        except Exception as exc:
+            if text_block.users == 0:
+                bpy.data.texts.remove(text_block)
+            self.report({'ERROR'}, "Could not create CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Created CPM animation document " + name)
+        return {'FINISHED'}
+
+
+class CPMDuplicateAnimation(Operator):
+    """Create an independently editable copy of the selected CPM animation."""
+    bl_idname = "minecraft.duplicate_cpm_animation"
+    bl_label = "Duplicate CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="New Animation Name", default="New Animation", maxlen=128)
+
+    def invoke(self, context, event):
+        source_path = getattr(context.scene, 'cpm_animation_selected', '')
+        if source_path:
+            try:
+                mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+                text_name = mapping.get(source_path, '')
+                text_block = bpy.data.texts.get(text_name) if text_name else None
+                if text_block is not None:
+                    data = json.loads(text_block.as_string())
+                    self.name = str(data.get('name', 'Animation')) + " Copy"
+            except (TypeError, ValueError):
+                pass
+        return context.window_manager.invoke_props_dialog(self)
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        path = getattr(scene, 'cpm_animation_selected', '')
+        if not path:
+            return False
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        except (TypeError, ValueError):
+            return False
+        return path in mapping
+
+    def execute(self, context):
+        scene = context.scene
+        source_path = str(getattr(scene, 'cpm_animation_selected', '') or '')
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Animation name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            source_text_name = mapping[source_path]
+            source_text = bpy.data.texts.get(source_text_name)
+            source_data = json.loads(source_text.as_string()) if source_text else None
+        except (KeyError, TypeError, ValueError):
+            self.report({'ERROR'}, "Selected CPM animation document is unavailable or invalid")
+            return {'CANCELLED'}
+        if not isinstance(source_data, dict) or not isinstance(source_data.get('frames'), list):
+            self.report({'ERROR'}, "Selected CPM animation has an invalid frame document")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9.-]+', '', name.lower()) or 'animation'
+        source_filename = source_path.rsplit('/', 1)[-1]
+        if source_filename.startswith('v_'):
+            filename_parts = source_filename.split('_', 2)
+            filename_prefix = 'v_' + (filename_parts[1] if len(filename_parts) > 1 else 'standing') + '_'
+        elif source_filename.startswith('c_'):
+            filename_prefix = 'c_'
+        else:
+            filename_prefix = 'g_'
+        suffix = 1
+        while True:
+            path_slug = slug + '_' + str(suffix)
+            new_path = 'animations/' + filename_prefix + path_slug + '.json'
+            new_text_name = ('CPM_Animation_' + path_slug)[:63]
+            if new_path not in mapping and bpy.data.texts.get(new_text_name) is None:
+                break
+            suffix += 1
+
+        new_data = json.loads(json.dumps(source_data))
+        family, _visible_name = _cpm_animation_family(source_data)
+        new_data['name'] = (name if filename_prefix.startswith(('v_', 'c_'))
+                            else _cpm_encode_animation_name(name, family))
+        new_text = bpy.data.texts.new(new_text_name)
+        new_text.write(json.dumps(new_data, separators=(',', ':')))
+
+        import_id = str(scene.get('cpm_import_id', ''))
+        source_actions = [
+            action for action in bpy.data.actions
+            if action.get('cpm_animation_file') == source_path
+            and (not import_id or action.get('cpm_import_id', '') == import_id)
+        ]
+        action_map = {}
+        created_actions = []
+        created_tracks = []
+        try:
+            for source_action in source_actions:
+                duplicate = source_action.copy()
+                duplicate.name = (source_action.name + '_Copy')[:63]
+                duplicate['cpm_animation_file'] = new_path
+                duplicate['cpm_meta_name'] = name
+                action_map[source_action] = duplicate
+                created_actions.append(duplicate)
+
+            for obj in scene.objects:
+                animation_data = obj.animation_data
+                if animation_data is None:
+                    continue
+                for source_track in list(animation_data.nla_tracks):
+                    matching = [strip for strip in source_track.strips if strip.action in action_map]
+                    if not matching:
+                        continue
+                    new_track = animation_data.nla_tracks.new()
+                    new_track.name = (source_track.name + ' Copy')[:63]
+                    new_track.mute = True
+                    new_track.is_solo = False
+                    new_track.lock = source_track.lock
+                    created_tracks.append((animation_data, new_track))
+                    for source_strip in matching:
+                        duplicate_action = action_map[source_strip.action]
+                        new_strip = new_track.strips.new(
+                            new_track.name, int(round(float(source_strip.frame_start))), duplicate_action)
+                        source_slot = getattr(source_strip, 'action_slot', None)
+                        if source_slot is not None and len(duplicate_action.slots):
+                            new_slot = duplicate_action.slots.get(source_slot.identifier)
+                            if new_slot is not None:
+                                new_strip.action_slot = new_slot
+                        for attr in (
+                            'action_frame_start', 'action_frame_end', 'scale', 'repeat',
+                            'blend_type', 'extrapolation', 'use_reverse', 'use_auto_blend',
+                            'blend_in', 'blend_out', 'use_animated_influence', 'influence',
+                            'use_animated_time', 'use_animated_time_cyclic', 'strip_time',
+                        ):
+                            if hasattr(source_strip, attr) and hasattr(new_strip, attr):
+                                try:
+                                    setattr(new_strip, attr, getattr(source_strip, attr))
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+
+            mapping[new_path] = new_text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = new_path
+        except Exception as exc:
+            for animation_data, track in reversed(created_tracks):
+                try:
+                    animation_data.nla_tracks.remove(track)
+                except (ReferenceError, RuntimeError):
+                    pass
+            for action in created_actions:
+                if action.users == 0:
+                    bpy.data.actions.remove(action)
+            if new_text.users == 0:
+                bpy.data.texts.remove(new_text)
+            self.report({'ERROR'}, "Could not duplicate CPM animation: " + str(exc))
+            return {'CANCELLED'}
+
+        self.report({'INFO'}, "Created {} with {} editable action(s)".format(name, len(created_actions)))
+        return {'FINISHED'}
+
+
+class CPMEditAnimationMetadata(Operator):
+    """Edit CPM animation document metadata and synchronize its imported Actions."""
+    bl_idname = "minecraft.edit_cpm_animation_metadata"
+    bl_label = "Edit CPM Animation Metadata"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Name", default="Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    priority: IntProperty(name="Priority", default=0, min=-1000, max=1000)
+    loop: BoolProperty(name="Loop", default=False)
+    additive: BoolProperty(name="Additive", default=False)
+    interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    group: StringProperty(name="Group", default="", maxlen=128)
+    layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
+    order: IntProperty(name="Order", default=0, min=-10000, max=10000)
+    is_property: BoolProperty(name="Property Animation", default=False)
+    command: BoolProperty(name="Command", default=False)
+    layer_controlled: BoolProperty(name="Layer Controlled", default=False)
+    max_value: IntProperty(name="Maximum Value", default=100, min=-1000000, max=1000000)
+    interpolate_val: BoolProperty(name="Interpolate Value", default=False)
+    must_finish: BoolProperty(name="Must Finish", default=False)
+    hidden: BoolProperty(name="Hidden", default=False)
+
+    def _read_document(self, scene):
+        path = getattr(scene, 'cpm_animation_selected', '')
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Selected CPM animation document is unavailable")
+        data = json.loads(text_block.as_string())
+        if not isinstance(data, dict):
+            raise ValueError("Selected CPM animation document must be an object")
+        return path, text_block, data
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path = getattr(context.scene, 'cpm_animation_selected', '')
+            mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+            text_name = mapping.get(path, '')
+            return bool(path and text_name and bpy.data.texts.get(text_name))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def invoke(self, context, event):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.name = str(data.get('name', 'Animation'))
+        self.duration = max(1, int(data.get('duration', 1000) or 1000))
+        self.priority = int(data.get('priority', 0) or 0)
+        self.loop = bool(data.get('loop', False))
+        self.additive = bool(data.get('additive', False))
+        self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.group = str(data.get('group', '') or '')
+        self.layer_default = int(data.get('layerDefault', 0) or 0)
+        self.order = int(data.get('order', 0) or 0)
+        self.is_property = bool(data.get('isProperty', False))
+        self.command = bool(data.get('command', False))
+        self.layer_controlled = bool(data.get('layerControlled', False))
+        self.max_value = int(data.get('maxValue', 100) or 0)
+        self.interpolate_val = bool(data.get('interpolateVal', False))
+        self.must_finish = bool(data.get('mustFinish', False))
+        self.hidden = bool(data.get('hidden', False))
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def execute(self, context):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        if not self.name.strip() or self.duration <= 0 or not self.interpolator.strip():
+            self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
+            return {'CANCELLED'}
+
+        old_duration = max(1.0, float(data.get('duration', self.duration) or self.duration))
+        duration_ratio = float(self.duration) / old_duration
+        duration_changed = abs(duration_ratio - 1.0) > 1e-8
+        values = {
+            'name': self.name.strip(),
+            'duration': int(self.duration),
+            'priority': int(self.priority),
+            'loop': bool(self.loop),
+            'additive': bool(self.additive),
+            'interpolator': self.interpolator.strip(),
+            'group': self.group.strip(),
+            'layerDefault': int(self.layer_default),
+            'order': int(self.order),
+            'isProperty': bool(self.is_property),
+            'command': bool(self.command),
+            'layerControlled': bool(self.layer_controlled),
+            'maxValue': int(self.max_value),
+            'interpolateVal': bool(self.interpolate_val),
+            'mustFinish': bool(self.must_finish),
+            'hidden': bool(self.hidden),
+        }
+        data.update(values)
+        text_block.clear()
+        text_block.write(json.dumps(data, separators=(',', ':')))
+
+        import_id = str(context.scene.get('cpm_import_id', ''))
+        for action in bpy.data.actions:
+            if action.get('cpm_animation_file') != path:
+                continue
+            if import_id and action.get('cpm_import_id', '') != import_id:
+                continue
+            if duration_changed:
+                for layer in action.layers:
+                    for action_strip in layer.strips:
+                        for slot in action.slots:
+                            channelbag = action_strip.channelbag(slot)
+                            if channelbag is None:
+                                continue
+                            for curve in channelbag.fcurves:
+                                for point in curve.keyframe_points:
+                                    point.co = (
+                                        1.0 + (float(point.co.x) - 1.0) * duration_ratio,
+                                        float(point.co.y))
+                                    point.handle_left = (
+                                        1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio,
+                                        float(point.handle_left.y))
+                                    point.handle_right = (
+                                        1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio,
+                                        float(point.handle_right.y))
+                                curve.update()
+                action_fps = float(action.get('cpm_animation_fps', context.scene.render.fps) or context.scene.render.fps)
+                new_action_end = 1.0 + (float(self.duration) / 1000.0) * action_fps
+                for obj in context.scene.objects:
+                    if obj.animation_data is None:
+                        continue
+                    for track in obj.animation_data.nla_tracks:
+                        for strip in track.strips:
+                            if strip.action == action:
+                                try:
+                                    strip.action_frame_end = new_action_end
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+            action['cpm_animation_duration_ms'] = int(self.duration)
+            for key, value in values.items():
+                action['cpm_meta_' + key] = value
+        self.report({'INFO'}, "Updated metadata for " + self.name.strip())
+        return {'FINISHED'}
+
+
+def _cpm_selected_animation_document(scene):
+    path = getattr(scene, 'cpm_animation_selected', '')
+    try:
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Select an editable CPM animation document")
+        data = json.loads(text_block.as_string())
+    except (TypeError, ValueError, KeyError) as exc:
+        raise ValueError("Selected CPM animation document is invalid: " + str(exc))
+    if not isinstance(data, dict) or not isinstance(data.get('frames'), list):
+        raise ValueError("Selected CPM animation has no valid frame list")
+    return path, text_block, data
+
+
+def _cpm_write_animation_document(text_block, data):
+    text_block.clear()
+    text_block.write(json.dumps(data, separators=(',', ':')))
+
+
+class CPMAnimationFrameAdd(Operator):
+    bl_idname = "minecraft.add_cpm_animation_frame"
+    bl_label = "Add Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            index = min(max(0, int(context.scene.cpm_animation_frame_index) + 1), len(frames))
+            frame = json.loads(json.dumps(frames[index - 1])) if index and frames else {'components': []}
+            frames.insert(index, frame)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = index
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameDelete(Operator):
+    bl_idname = "minecraft.delete_cpm_animation_frame"
+    bl_label = "Delete Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if len(frames) <= 1:
+                raise ValueError("An animation must retain at least one frame")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames.pop(index)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = min(index, len(frames) - 1)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameCopy(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_frame"
+    bl_label = "Copy Frame"
+
+    def execute(self, context):
+        try:
+            _path, _text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to copy")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            context.scene['cpm_animation_frame_clipboard'] = json.dumps(frames[index], separators=(',', ':'))
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied animation frame")
+        return {'FINISHED'}
+
+
+class CPMAnimationFramePaste(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_frame"
+    bl_label = "Paste Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            clipboard = json.loads(context.scene.get('cpm_animation_frame_clipboard', 'null'))
+            if not isinstance(clipboard, dict) or not isinstance(clipboard.get('components'), list):
+                raise ValueError("Frame clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to replace")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index] = json.loads(json.dumps(clipboard))
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameReverse(Operator):
+    bl_idname = "minecraft.reverse_cpm_animation_frames"
+    bl_label = "Reverse Frames"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            frames.reverse()
+            _cpm_write_animation_document(text_block, data)
+            if frames:
+                context.scene.cpm_animation_frame_index = len(frames) - 1 - min(
+                    max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+        except (TypeError, ValueError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameClear(Operator):
+    bl_idname = "minecraft.clear_cpm_animation_frame"
+    bl_label = "Clear Frame Components"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to clear")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index]['components'] = []
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+def _cpm_selected_component(scene, data):
+    obj = bpy.context.view_layer.objects.active
+    if obj is None or not obj.get('cpm_import_id'):
+        raise ValueError("Select an imported CPM element")
+    raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+    if raw_id is None:
+        raise ValueError("Selected object has no CPM store ID")
+    store_id = int(raw_id)
+    frames = data.get('frames', [])
+    if not frames:
+        raise ValueError("Selected animation has no frames")
+    index = min(max(0, int(scene.cpm_animation_frame_index)), len(frames) - 1)
+    components = frames[index].setdefault('components', [])
+    for component in components:
+        try:
+            if int(component.get('storeID')) == store_id:
+                return obj, store_id, index, component
+        except (TypeError, ValueError):
+            continue
+    raise ValueError("Selected element has no component data in this frame")
+
+
+def _cpm_component_color_hex(component):
+    raw = component.get('color', '0')
+    try:
+        value = int(str(raw), 16)
+    except (TypeError, ValueError):
+        value = 0
+    return "{:06X}".format(value & 0xFFFFFF)
+
+
+class CPMEditAnimationComponent(Operator):
+    """Edit the selected element's transform, visibility and color in the current frame."""
+    bl_idname = "minecraft.edit_cpm_animation_component"
+    bl_label = "Edit Selected Animation Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    px: FloatProperty(name="Position X", precision=4)
+    py: FloatProperty(name="Position Y", precision=4)
+    pz: FloatProperty(name="Position Z", precision=4)
+    rx: FloatProperty(name="Rotation X", precision=3)
+    ry: FloatProperty(name="Rotation Y", precision=3)
+    rz: FloatProperty(name="Rotation Z", precision=3)
+    sx: FloatProperty(name="Scale X", default=1.0, precision=4)
+    sy: FloatProperty(name="Scale Y", default=1.0, precision=4)
+    sz: FloatProperty(name="Scale Z", default=1.0, precision=4)
+    color_hex: StringProperty(name="RGB Hex", default="000000", maxlen=6)
+    show: BoolProperty(name="Visible", default=True)
+
+    def invoke(self, context, event):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.get('pos', {})
+            rot = component.get('rotation', {})
+            scale = component.get('scale', {})
+            self.px, self.py, self.pz = (float(pos.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.rx, self.ry, self.rz = (float(rot.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.sx, self.sy, self.sz = (float(scale.get(k, 1.0)) for k in ('x', 'y', 'z'))
+            self.color_hex = _cpm_component_color_hex(component)
+            self.show = bool(component.get('show', True))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        layout = self.layout
+        for label, values in (("Position", ("px", "py", "pz")),
+                              ("Rotation", ("rx", "ry", "rz")),
+                              ("Render Scale", ("sx", "sy", "sz"))):
+            box = layout.box()
+            box.label(text=label)
+            row = box.row(align=True)
+            for prop in values:
+                row.prop(self, prop)
+        layout.prop(self, "color_hex")
+        layout.prop(self, "show")
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            color = self.color_hex.strip().lstrip('#')
+            if len(color) != 6:
+                raise ValueError("RGB Hex must contain exactly six hexadecimal digits")
+            color_value = int(color, 16)
+            component['pos'] = {'x': self.px, 'y': self.py, 'z': self.pz}
+            component['rotation'] = {'x': self.rx, 'y': self.ry, 'z': self.rz}
+            component['scale'] = {'x': self.sx, 'y': self.sy, 'z': self.sz}
+            component['color'] = format(color_value, 'x')
+            component['show'] = bool(self.show)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMCopyAnimationComponent(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_component"
+    bl_label = "Copy Selected Component"
+
+    def execute(self, context):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            context.scene['cpm_animation_component_clipboard'] = json.dumps(
+                component, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied selected element animation data")
+        return {'FINISHED'}
+
+
+class CPMPasteAnimationComponent(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_component"
+    bl_label = "Paste Component Data"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    all_frames: BoolProperty(name="Paste to All Frames", default=False)
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            clipboard = json.loads(context.scene.get('cpm_animation_component_clipboard', 'null'))
+            if not isinstance(clipboard, dict):
+                raise ValueError("Component clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            indices = range(len(frames)) if self.all_frames else [
+                min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)]
+            for index in indices:
+                components = frames[index].setdefault('components', [])
+                target = next((item for item in components
+                               if str(item.get('storeID')) == str(store_id)), None)
+                replacement = json.loads(json.dumps(clipboard))
+                replacement['storeID'] = store_id
+                if target is None:
+                    components.append(replacement)
+                else:
+                    target.clear()
+                    target.update(replacement)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMMirrorAnimationComponent(Operator):
+    bl_idname = "minecraft.mirror_cpm_animation_component"
+    bl_label = "Mirror Selected Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.setdefault('pos', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            rot = component.setdefault('rotation', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            pos['x'] = -float(pos.get('x', 0.0))
+            rot['y'] = (360.0 - float(rot.get('y', 0.0))) % 360.0
+            rot['z'] = (360.0 - float(rot.get('z', 0.0))) % 360.0
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationPanel(Panel):
+    bl_label = "Animation"
+    bl_idname = "VIEW3D_PT_cpmproject_animation"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
+        layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
+        layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+        try:
+            _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
+            frame_count = len(animation_doc['frames'])
+        except (TypeError, ValueError):
+            frame_count = 0
+        if frame_count:
+            layout.separator()
+            layout.label(text="Selected Element / Current Frame")
+            layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMCopyAnimationComponent.bl_idname, text="Copy Data", icon='COPYDOWN')
+            row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste", icon='PASTEDOWN')
+            row = layout.row(align=True)
+            paste_all = row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste to All")
+            paste_all.all_frames = True
+            row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
+            row = layout.row(align=True)
+            row.prop(context.scene, "cpm_animation_frame_index", text="Frame")
+            row.label(text="/ {}".format(frame_count))
+            row = layout.row(align=True)
+            row.operator(CPMAnimationFrameAdd.bl_idname, text="", icon='ADD')
+            row.operator(CPMAnimationFrameDelete.bl_idname, text="", icon='REMOVE')
+            row.operator(CPMAnimationFrameCopy.bl_idname, text="", icon='COPYDOWN')
+            row.operator(CPMAnimationFramePaste.bl_idname, text="", icon='PASTEDOWN')
+            row.operator(CPMAnimationFrameReverse.bl_idname, text="Reverse", icon='SORT_DESC')
+            layout.operator(CPMAnimationFrameClear.bl_idname, icon='X')
+        try:
+            validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
+        except (TypeError, ValueError):
+            validation = {}
+        unresolved = int(validation.get("unresolved_component_records", 0))
+        duplicates = len(validation.get("duplicate_store_ids", []))
+        malformed = int(validation.get("malformed_component_records", 0))
+        if unresolved or duplicates or malformed:
+            warning = layout.row()
+            warning.alert = True
+            warning.label(text="Animation ID issues: {} unresolved, {} duplicate, {} malformed".format(
+                unresolved, duplicates, malformed), icon='ERROR')
+        elif validation:
+            layout.label(text="Animation IDs: all resolved", icon='CHECKMARK')
+        row = layout.row(align=True)
+        row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
+        row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
+        try:
+            texture_sheets = json.loads(context.scene.get("cpm_texture_animation_previews", "[]"))
+        except (TypeError, ValueError):
+            texture_sheets = []
+        if texture_sheets:
+            layout.separator()
+            layout.label(text="Animated texture sheets: {}".format(len(texture_sheets)))
+            layout.operator(CPMToggleTextureAnimationPreview.bl_idname,
+                            text=("Disable Texture Preview" if context.scene.cpm_texture_animation_preview else "Preview Animated Textures"),
+                            icon='IMAGE_DATA')
+
+
+
+class CPMToggleTextureAnimationPreview(Operator):
+    """Enable or disable non-destructive CPM animated texture preview"""
+    bl_idname = "minecraft.toggle_cpm_texture_animation_preview"
+    bl_label = "Toggle Texture Animation Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        enabled = not bool(context.scene.cpm_texture_animation_preview)
+        import_cpmproject.set_cpm_texture_animation_preview(context.scene, enabled)
+        self.report({'INFO'}, "Animated texture preview " + ("enabled" if enabled else "disabled"))
+        return {'FINISHED'}
+
+class ExportCPMProject(Operator, ExportHelper):
+    """Export Minecraft .cpmproject file"""
+    bl_idname = "minecraft.export_cpmproject"
+    bl_label = "Export a Minecraft .cpmproject model"
+    bl_options = {"REGISTER", "UNDO"}
+
+    # ImportHelper mixin class uses this
+    filename_ext = ".cpmproject"
+
+    filter_glob: StringProperty(
+        default="*.cpmproject",
+        options={"HIDDEN"},
+        maxlen=255,  # Max internal buffer length, longer would be clamped.
+    )
+
+    def execute(self, context):
+        args = self.as_keywords()
+        return export_cpmproject.load(context, **args)
+
+# add io to menu
+def menu_func_import(self, context):
+    self.layout.operator(ImportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+def menu_func_export(self, context):
+    self.layout.operator(ExportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+
+classes = [
+    ImportCPMProject,
+    ExportCPMProject,
+    RefreshCPMMaterialPreview,
+    CPMProjectPanel,
+    CPMPreviewAnimation,
+    CPMStopAnimationPreview,
+    CPMDuplicateElement,
+    CPMAddCubeElement,
+    CPMCommitBoxGeometry,
+    CPMApplyScaleProperties,
+    CPMCenterElementPivot,
+    CPMRestoreElementUVs,
+    CPMToggleElementVisibility,
+    CPMToggleElementLock,
+    CPMReparentElement,
+    CPMRenameElement,
+    CPMDeleteElement,
+    CPMElementPropertiesPanel,
+    CPMCreateAnimation,
+    CPMEditAnimationComponent,
+    CPMCopyAnimationComponent,
+    CPMPasteAnimationComponent,
+    CPMMirrorAnimationComponent,
+    CPMAnimationFrameAdd,
+    CPMAnimationFrameDelete,
+    CPMAnimationFrameCopy,
+    CPMAnimationFramePaste,
+    CPMAnimationFrameReverse,
+    CPMAnimationFrameClear,
+    CPMDuplicateAnimation,
+    CPMEditAnimationMetadata,
+    CPMAnimationPanel,
+    CPMToggleTextureAnimationPreview,
+]
+
+def register():
+    import_cpmproject.ensure_cpm_texture_animation_handler()
+    bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
+        name="Preview CPM Animated Textures", default=False)
+    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999)
+    bpy.types.Scene.cpm_animation_selected = EnumProperty(
+        name="CPM Animation", description="Animation imported from the CPM project",
+        items=_cpm_animation_items)
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
+
+def unregister():
+    try:
+        import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    import_cpmproject.remove_cpm_texture_animation_handler()
+    import_cpmproject.remove_cpm_visibility_copy_handler()
+    if hasattr(bpy.types.Scene, "cpm_animation_frame_index"):
+        del bpy.types.Scene.cpm_animation_frame_index
+    if hasattr(bpy.types.Scene, "cpm_animation_selected"):
+        del bpy.types.Scene.cpm_animation_selected
+    if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
+        del bpy.types.Scene.cpm_texture_animation_preview
+    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
+
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+
+if __name__ == "__main__":
+    register(), 'VALUE_LAYER': '$value
+    """Create a new editable CPM animation document."""
+    bl_idname = "minecraft.create_cpm_animation"
+    bl_label = "Create CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Animation Name", default="New Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=1000)
+
+    def execute(self, context):
+        scene = context.scene
+        name = self.name.strip()
+        if not name or self.duration <= 0 or self.frame_count <= 0:
+            self.report({'ERROR'}, "Animation name, duration, and frame count must be valid")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if not isinstance(mapping, dict):
+                raise ValueError("Animation document map is invalid")
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Animation document map is invalid")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        path = 'animations/' + slug + '.json'
+        text_name = ('CPM_Animation_' + slug)[:63]
+        document = {
+            'name': name,
+            'duration': int(self.duration),
+            'priority': 0,
+            'loop': False,
+            'additive': False,
+            'interpolator': 'linear_single',
+            'layerDefault': 0,
+            'order': 0,
+            'isProperty': False,
+            'group': '',
+            'command': False,
+            'layerControlled': False,
+            'maxValue': 100,
+            'interpolateVal': False,
+            'mustFinish': False,
+            'hidden': False,
+            'frames': [{'components': []} for _ in range(int(self.frame_count))],
+        }
+        text_block = bpy.data.texts.new(text_name)
+        try:
+            text_block.write(json.dumps(document, separators=(',', ':')))
+            mapping[path] = text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = path
+        except Exception as exc:
+            if text_block.users == 0:
+                bpy.data.texts.remove(text_block)
+            self.report({'ERROR'}, "Could not create CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Created CPM animation document " + name)
+        return {'FINISHED'}
+
+
+class CPMDuplicateAnimation(Operator):
+    """Create an independently editable copy of the selected CPM animation."""
+    bl_idname = "minecraft.duplicate_cpm_animation"
+    bl_label = "Duplicate CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="New Animation Name", default="New Animation", maxlen=128)
+
+    def invoke(self, context, event):
+        source_path = getattr(context.scene, 'cpm_animation_selected', '')
+        if source_path:
+            try:
+                mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+                text_name = mapping.get(source_path, '')
+                text_block = bpy.data.texts.get(text_name) if text_name else None
+                if text_block is not None:
+                    data = json.loads(text_block.as_string())
+                    self.name = str(data.get('name', 'Animation')) + " Copy"
+            except (TypeError, ValueError):
+                pass
+        return context.window_manager.invoke_props_dialog(self)
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        path = getattr(scene, 'cpm_animation_selected', '')
+        if not path:
+            return False
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        except (TypeError, ValueError):
+            return False
+        return path in mapping
+
+    def execute(self, context):
+        scene = context.scene
+        source_path = str(getattr(scene, 'cpm_animation_selected', '') or '')
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Animation name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            source_text_name = mapping[source_path]
+            source_text = bpy.data.texts.get(source_text_name)
+            source_data = json.loads(source_text.as_string()) if source_text else None
+        except (KeyError, TypeError, ValueError):
+            self.report({'ERROR'}, "Selected CPM animation document is unavailable or invalid")
+            return {'CANCELLED'}
+        if not isinstance(source_data, dict) or not isinstance(source_data.get('frames'), list):
+            self.report({'ERROR'}, "Selected CPM animation has an invalid frame document")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        new_path = 'animations/' + slug + '.json'
+        new_text_name = ('CPM_Animation_' + slug)[:63]
+
+        new_data = json.loads(json.dumps(source_data))
+        new_data['name'] = name
+        new_text = bpy.data.texts.new(new_text_name)
+        new_text.write(json.dumps(new_data, separators=(',', ':')))
+
+        import_id = str(scene.get('cpm_import_id', ''))
+        source_actions = [
+            action for action in bpy.data.actions
+            if action.get('cpm_animation_file') == source_path
+            and (not import_id or action.get('cpm_import_id', '') == import_id)
+        ]
+        action_map = {}
+        created_actions = []
+        created_tracks = []
+        try:
+            for source_action in source_actions:
+                duplicate = source_action.copy()
+                duplicate.name = (source_action.name + '_Copy')[:63]
+                duplicate['cpm_animation_file'] = new_path
+                duplicate['cpm_meta_name'] = name
+                action_map[source_action] = duplicate
+                created_actions.append(duplicate)
+
+            for obj in scene.objects:
+                animation_data = obj.animation_data
+                if animation_data is None:
+                    continue
+                for source_track in list(animation_data.nla_tracks):
+                    matching = [strip for strip in source_track.strips if strip.action in action_map]
+                    if not matching:
+                        continue
+                    new_track = animation_data.nla_tracks.new()
+                    new_track.name = (source_track.name + ' Copy')[:63]
+                    new_track.mute = True
+                    new_track.is_solo = False
+                    new_track.lock = source_track.lock
+                    created_tracks.append((animation_data, new_track))
+                    for source_strip in matching:
+                        duplicate_action = action_map[source_strip.action]
+                        new_strip = new_track.strips.new(
+                            new_track.name, int(round(float(source_strip.frame_start))), duplicate_action)
+                        source_slot = getattr(source_strip, 'action_slot', None)
+                        if source_slot is not None and len(duplicate_action.slots):
+                            new_slot = duplicate_action.slots.get(source_slot.identifier)
+                            if new_slot is not None:
+                                new_strip.action_slot = new_slot
+                        for attr in (
+                            'action_frame_start', 'action_frame_end', 'scale', 'repeat',
+                            'blend_type', 'extrapolation', 'use_reverse', 'use_auto_blend',
+                            'blend_in', 'blend_out', 'use_animated_influence', 'influence',
+                            'use_animated_time', 'use_animated_time_cyclic', 'strip_time',
+                        ):
+                            if hasattr(source_strip, attr) and hasattr(new_strip, attr):
+                                try:
+                                    setattr(new_strip, attr, getattr(source_strip, attr))
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+
+            mapping[new_path] = new_text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = new_path
+        except Exception as exc:
+            for animation_data, track in reversed(created_tracks):
+                try:
+                    animation_data.nla_tracks.remove(track)
+                except (ReferenceError, RuntimeError):
+                    pass
+            for action in created_actions:
+                if action.users == 0:
+                    bpy.data.actions.remove(action)
+            if new_text.users == 0:
+                bpy.data.texts.remove(new_text)
+            self.report({'ERROR'}, "Could not duplicate CPM animation: " + str(exc))
+            return {'CANCELLED'}
+
+        self.report({'INFO'}, "Created {} with {} editable action(s)".format(name, len(created_actions)))
+        return {'FINISHED'}
+
+
+class CPMEditAnimationMetadata(Operator):
+    """Edit CPM animation document metadata and synchronize its imported Actions."""
+    bl_idname = "minecraft.edit_cpm_animation_metadata"
+    bl_label = "Edit CPM Animation Metadata"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Name", default="Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    priority: IntProperty(name="Priority", default=0, min=-1000, max=1000)
+    loop: BoolProperty(name="Loop", default=False)
+    additive: BoolProperty(name="Additive", default=False)
+    interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    group: StringProperty(name="Group", default="", maxlen=128)
+    layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
+    order: IntProperty(name="Order", default=0, min=-10000, max=10000)
+    is_property: BoolProperty(name="Property Animation", default=False)
+    command: BoolProperty(name="Command", default=False)
+    layer_controlled: BoolProperty(name="Layer Controlled", default=False)
+    max_value: IntProperty(name="Maximum Value", default=100, min=-1000000, max=1000000)
+    interpolate_val: BoolProperty(name="Interpolate Value", default=False)
+    must_finish: BoolProperty(name="Must Finish", default=False)
+    hidden: BoolProperty(name="Hidden", default=False)
+
+    def _read_document(self, scene):
+        path = getattr(scene, 'cpm_animation_selected', '')
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Selected CPM animation document is unavailable")
+        data = json.loads(text_block.as_string())
+        if not isinstance(data, dict):
+            raise ValueError("Selected CPM animation document must be an object")
+        return path, text_block, data
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path = getattr(context.scene, 'cpm_animation_selected', '')
+            mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+            text_name = mapping.get(path, '')
+            return bool(path and text_name and bpy.data.texts.get(text_name))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def invoke(self, context, event):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.name = str(data.get('name', 'Animation'))
+        self.duration = max(1, int(data.get('duration', 1000) or 1000))
+        self.priority = int(data.get('priority', 0) or 0)
+        self.loop = bool(data.get('loop', False))
+        self.additive = bool(data.get('additive', False))
+        self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.group = str(data.get('group', '') or '')
+        self.layer_default = int(data.get('layerDefault', 0) or 0)
+        self.order = int(data.get('order', 0) or 0)
+        self.is_property = bool(data.get('isProperty', False))
+        self.command = bool(data.get('command', False))
+        self.layer_controlled = bool(data.get('layerControlled', False))
+        self.max_value = int(data.get('maxValue', 100) or 0)
+        self.interpolate_val = bool(data.get('interpolateVal', False))
+        self.must_finish = bool(data.get('mustFinish', False))
+        self.hidden = bool(data.get('hidden', False))
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def execute(self, context):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        if not self.name.strip() or self.duration <= 0 or not self.interpolator.strip():
+            self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
+            return {'CANCELLED'}
+
+        old_duration = max(1.0, float(data.get('duration', self.duration) or self.duration))
+        duration_ratio = float(self.duration) / old_duration
+        duration_changed = abs(duration_ratio - 1.0) > 1e-8
+        values = {
+            'name': self.name.strip(),
+            'duration': int(self.duration),
+            'priority': int(self.priority),
+            'loop': bool(self.loop),
+            'additive': bool(self.additive),
+            'interpolator': self.interpolator.strip(),
+            'group': self.group.strip(),
+            'layerDefault': int(self.layer_default),
+            'order': int(self.order),
+            'isProperty': bool(self.is_property),
+            'command': bool(self.command),
+            'layerControlled': bool(self.layer_controlled),
+            'maxValue': int(self.max_value),
+            'interpolateVal': bool(self.interpolate_val),
+            'mustFinish': bool(self.must_finish),
+            'hidden': bool(self.hidden),
+        }
+        data.update(values)
+        text_block.clear()
+        text_block.write(json.dumps(data, separators=(',', ':')))
+
+        import_id = str(context.scene.get('cpm_import_id', ''))
+        for action in bpy.data.actions:
+            if action.get('cpm_animation_file') != path:
+                continue
+            if import_id and action.get('cpm_import_id', '') != import_id:
+                continue
+            if duration_changed:
+                for layer in action.layers:
+                    for action_strip in layer.strips:
+                        for slot in action.slots:
+                            channelbag = action_strip.channelbag(slot)
+                            if channelbag is None:
+                                continue
+                            for curve in channelbag.fcurves:
+                                for point in curve.keyframe_points:
+                                    point.co = (
+                                        1.0 + (float(point.co.x) - 1.0) * duration_ratio,
+                                        float(point.co.y))
+                                    point.handle_left = (
+                                        1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio,
+                                        float(point.handle_left.y))
+                                    point.handle_right = (
+                                        1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio,
+                                        float(point.handle_right.y))
+                                curve.update()
+                action_fps = float(action.get('cpm_animation_fps', context.scene.render.fps) or context.scene.render.fps)
+                new_action_end = 1.0 + (float(self.duration) / 1000.0) * action_fps
+                for obj in context.scene.objects:
+                    if obj.animation_data is None:
+                        continue
+                    for track in obj.animation_data.nla_tracks:
+                        for strip in track.strips:
+                            if strip.action == action:
+                                try:
+                                    strip.action_frame_end = new_action_end
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+            action['cpm_animation_duration_ms'] = int(self.duration)
+            for key, value in values.items():
+                action['cpm_meta_' + key] = value
+        self.report({'INFO'}, "Updated metadata for " + self.name.strip())
+        return {'FINISHED'}
+
+
+def _cpm_selected_animation_document(scene):
+    path = getattr(scene, 'cpm_animation_selected', '')
+    try:
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Select an editable CPM animation document")
+        data = json.loads(text_block.as_string())
+    except (TypeError, ValueError, KeyError) as exc:
+        raise ValueError("Selected CPM animation document is invalid: " + str(exc))
+    if not isinstance(data, dict) or not isinstance(data.get('frames'), list):
+        raise ValueError("Selected CPM animation has no valid frame list")
+    return path, text_block, data
+
+
+def _cpm_write_animation_document(text_block, data):
+    text_block.clear()
+    text_block.write(json.dumps(data, separators=(',', ':')))
+
+
+class CPMAnimationFrameAdd(Operator):
+    bl_idname = "minecraft.add_cpm_animation_frame"
+    bl_label = "Add Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            index = min(max(0, int(context.scene.cpm_animation_frame_index) + 1), len(frames))
+            frame = json.loads(json.dumps(frames[index - 1])) if index and frames else {'components': []}
+            frames.insert(index, frame)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = index
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameDelete(Operator):
+    bl_idname = "minecraft.delete_cpm_animation_frame"
+    bl_label = "Delete Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if len(frames) <= 1:
+                raise ValueError("An animation must retain at least one frame")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames.pop(index)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = min(index, len(frames) - 1)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameCopy(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_frame"
+    bl_label = "Copy Frame"
+
+    def execute(self, context):
+        try:
+            _path, _text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to copy")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            context.scene['cpm_animation_frame_clipboard'] = json.dumps(frames[index], separators=(',', ':'))
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied animation frame")
+        return {'FINISHED'}
+
+
+class CPMAnimationFramePaste(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_frame"
+    bl_label = "Paste Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            clipboard = json.loads(context.scene.get('cpm_animation_frame_clipboard', 'null'))
+            if not isinstance(clipboard, dict) or not isinstance(clipboard.get('components'), list):
+                raise ValueError("Frame clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to replace")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index] = json.loads(json.dumps(clipboard))
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameReverse(Operator):
+    bl_idname = "minecraft.reverse_cpm_animation_frames"
+    bl_label = "Reverse Frames"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            frames.reverse()
+            _cpm_write_animation_document(text_block, data)
+            if frames:
+                context.scene.cpm_animation_frame_index = len(frames) - 1 - min(
+                    max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+        except (TypeError, ValueError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameClear(Operator):
+    bl_idname = "minecraft.clear_cpm_animation_frame"
+    bl_label = "Clear Frame Components"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to clear")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index]['components'] = []
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+def _cpm_selected_component(scene, data):
+    obj = bpy.context.view_layer.objects.active
+    if obj is None or not obj.get('cpm_import_id'):
+        raise ValueError("Select an imported CPM element")
+    raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+    if raw_id is None:
+        raise ValueError("Selected object has no CPM store ID")
+    store_id = int(raw_id)
+    frames = data.get('frames', [])
+    if not frames:
+        raise ValueError("Selected animation has no frames")
+    index = min(max(0, int(scene.cpm_animation_frame_index)), len(frames) - 1)
+    components = frames[index].setdefault('components', [])
+    for component in components:
+        try:
+            if int(component.get('storeID')) == store_id:
+                return obj, store_id, index, component
+        except (TypeError, ValueError):
+            continue
+    raise ValueError("Selected element has no component data in this frame")
+
+
+def _cpm_component_color_hex(component):
+    raw = component.get('color', '0')
+    try:
+        value = int(str(raw), 0)
+    except (TypeError, ValueError):
+        try:
+            value = int(str(raw), 10)
+        except (TypeError, ValueError):
+            value = 0
+    return "{:06X}".format(value & 0xFFFFFF)
+
+
+class CPMEditAnimationComponent(Operator):
+    """Edit the selected element's transform, visibility and color in the current frame."""
+    bl_idname = "minecraft.edit_cpm_animation_component"
+    bl_label = "Edit Selected Animation Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    px: FloatProperty(name="Position X", precision=4)
+    py: FloatProperty(name="Position Y", precision=4)
+    pz: FloatProperty(name="Position Z", precision=4)
+    rx: FloatProperty(name="Rotation X", precision=3)
+    ry: FloatProperty(name="Rotation Y", precision=3)
+    rz: FloatProperty(name="Rotation Z", precision=3)
+    sx: FloatProperty(name="Scale X", default=1.0, precision=4)
+    sy: FloatProperty(name="Scale Y", default=1.0, precision=4)
+    sz: FloatProperty(name="Scale Z", default=1.0, precision=4)
+    color_hex: StringProperty(name="RGB Hex", default="000000", maxlen=6)
+    show: BoolProperty(name="Visible", default=True)
+
+    def invoke(self, context, event):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.get('pos', {})
+            rot = component.get('rotation', {})
+            scale = component.get('scale', {})
+            self.px, self.py, self.pz = (float(pos.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.rx, self.ry, self.rz = (float(rot.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.sx, self.sy, self.sz = (float(scale.get(k, 1.0)) for k in ('x', 'y', 'z'))
+            self.color_hex = _cpm_component_color_hex(component)
+            self.show = bool(component.get('show', True))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        layout = self.layout
+        for label, values in (("Position", ("px", "py", "pz")),
+                              ("Rotation", ("rx", "ry", "rz")),
+                              ("Render Scale", ("sx", "sy", "sz"))):
+            box = layout.box()
+            box.label(text=label)
+            row = box.row(align=True)
+            for prop in values:
+                row.prop(self, prop)
+        layout.prop(self, "color_hex")
+        layout.prop(self, "show")
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            color = self.color_hex.strip().lstrip('#')
+            if len(color) != 6:
+                raise ValueError("RGB Hex must contain exactly six hexadecimal digits")
+            color_value = int(color, 16)
+            component['pos'] = {'x': self.px, 'y': self.py, 'z': self.pz}
+            component['rotation'] = {'x': self.rx, 'y': self.ry, 'z': self.rz}
+            component['scale'] = {'x': self.sx, 'y': self.sy, 'z': self.sz}
+            component['color'] = str(color_value)
+            component['show'] = bool(self.show)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMCopyAnimationComponent(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_component"
+    bl_label = "Copy Selected Component"
+
+    def execute(self, context):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            context.scene['cpm_animation_component_clipboard'] = json.dumps(
+                component, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied selected element animation data")
+        return {'FINISHED'}
+
+
+class CPMPasteAnimationComponent(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_component"
+    bl_label = "Paste Component Data"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    all_frames: BoolProperty(name="Paste to All Frames", default=False)
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            clipboard = json.loads(context.scene.get('cpm_animation_component_clipboard', 'null'))
+            if not isinstance(clipboard, dict):
+                raise ValueError("Component clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            indices = range(len(frames)) if self.all_frames else [
+                min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)]
+            for index in indices:
+                components = frames[index].setdefault('components', [])
+                target = next((item for item in components
+                               if str(item.get('storeID')) == str(store_id)), None)
+                replacement = json.loads(json.dumps(clipboard))
+                replacement['storeID'] = store_id
+                if target is None:
+                    components.append(replacement)
+                else:
+                    target.clear()
+                    target.update(replacement)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMMirrorAnimationComponent(Operator):
+    bl_idname = "minecraft.mirror_cpm_animation_component"
+    bl_label = "Mirror Selected Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.setdefault('pos', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            rot = component.setdefault('rotation', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            pos['x'] = -float(pos.get('x', 0.0))
+            rot['y'] = (360.0 - float(rot.get('y', 0.0))) % 360.0
+            rot['z'] = (360.0 - float(rot.get('z', 0.0))) % 360.0
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationPanel(Panel):
+    bl_label = "Animation"
+    bl_idname = "VIEW3D_PT_cpmproject_animation"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
+        layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
+        layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+        try:
+            _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
+            frame_count = len(animation_doc['frames'])
+        except (TypeError, ValueError):
+            frame_count = 0
+        if frame_count:
+            layout.separator()
+            layout.label(text="Selected Element / Current Frame")
+            layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMCopyAnimationComponent.bl_idname, text="Copy Data", icon='COPYDOWN')
+            row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste", icon='PASTEDOWN')
+            row = layout.row(align=True)
+            paste_all = row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste to All")
+            paste_all.all_frames = True
+            row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
+            row = layout.row(align=True)
+            row.prop(context.scene, "cpm_animation_frame_index", text="Frame")
+            row.label(text="/ {}".format(frame_count))
+            row = layout.row(align=True)
+            row.operator(CPMAnimationFrameAdd.bl_idname, text="", icon='ADD')
+            row.operator(CPMAnimationFrameDelete.bl_idname, text="", icon='REMOVE')
+            row.operator(CPMAnimationFrameCopy.bl_idname, text="", icon='COPYDOWN')
+            row.operator(CPMAnimationFramePaste.bl_idname, text="", icon='PASTEDOWN')
+            row.operator(CPMAnimationFrameReverse.bl_idname, text="Reverse", icon='SORT_DESC')
+            layout.operator(CPMAnimationFrameClear.bl_idname, icon='X')
+        try:
+            validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
+        except (TypeError, ValueError):
+            validation = {}
+        unresolved = int(validation.get("unresolved_component_records", 0))
+        duplicates = len(validation.get("duplicate_store_ids", []))
+        malformed = int(validation.get("malformed_component_records", 0))
+        if unresolved or duplicates or malformed:
+            warning = layout.row()
+            warning.alert = True
+            warning.label(text="Animation ID issues: {} unresolved, {} duplicate, {} malformed".format(
+                unresolved, duplicates, malformed), icon='ERROR')
+        elif validation:
+            layout.label(text="Animation IDs: all resolved", icon='CHECKMARK')
+        row = layout.row(align=True)
+        row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
+        row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
+        try:
+            texture_sheets = json.loads(context.scene.get("cpm_texture_animation_previews", "[]"))
+        except (TypeError, ValueError):
+            texture_sheets = []
+        if texture_sheets:
+            layout.separator()
+            layout.label(text="Animated texture sheets: {}".format(len(texture_sheets)))
+            layout.operator(CPMToggleTextureAnimationPreview.bl_idname,
+                            text=("Disable Texture Preview" if context.scene.cpm_texture_animation_preview else "Preview Animated Textures"),
+                            icon='IMAGE_DATA')
+
+
+
+class CPMToggleTextureAnimationPreview(Operator):
+    """Enable or disable non-destructive CPM animated texture preview"""
+    bl_idname = "minecraft.toggle_cpm_texture_animation_preview"
+    bl_label = "Toggle Texture Animation Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        enabled = not bool(context.scene.cpm_texture_animation_preview)
+        import_cpmproject.set_cpm_texture_animation_preview(context.scene, enabled)
+        self.report({'INFO'}, "Animated texture preview " + ("enabled" if enabled else "disabled"))
+        return {'FINISHED'}
+
+class ExportCPMProject(Operator, ExportHelper):
+    """Export Minecraft .cpmproject file"""
+    bl_idname = "minecraft.export_cpmproject"
+    bl_label = "Export a Minecraft .cpmproject model"
+    bl_options = {"REGISTER", "UNDO"}
+
+    # ImportHelper mixin class uses this
+    filename_ext = ".cpmproject"
+
+    filter_glob: StringProperty(
+        default="*.cpmproject",
+        options={"HIDDEN"},
+        maxlen=255,  # Max internal buffer length, longer would be clamped.
+    )
+
+    def execute(self, context):
+        args = self.as_keywords()
+        return export_cpmproject.load(context, **args)
+
+# add io to menu
+def menu_func_import(self, context):
+    self.layout.operator(ImportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+def menu_func_export(self, context):
+    self.layout.operator(ExportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+
+classes = [
+    ImportCPMProject,
+    ExportCPMProject,
+    RefreshCPMMaterialPreview,
+    CPMProjectPanel,
+    CPMPreviewAnimation,
+    CPMStopAnimationPreview,
+    CPMDuplicateElement,
+    CPMAddCubeElement,
+    CPMCommitBoxGeometry,
+    CPMApplyScaleProperties,
+    CPMCenterElementPivot,
+    CPMRestoreElementUVs,
+    CPMToggleElementVisibility,
+    CPMToggleElementLock,
+    CPMReparentElement,
+    CPMRenameElement,
+    CPMDeleteElement,
+    CPMElementPropertiesPanel,
+    CPMCreateAnimation,
+    CPMEditAnimationComponent,
+    CPMCopyAnimationComponent,
+    CPMPasteAnimationComponent,
+    CPMMirrorAnimationComponent,
+    CPMAnimationFrameAdd,
+    CPMAnimationFrameDelete,
+    CPMAnimationFrameCopy,
+    CPMAnimationFramePaste,
+    CPMAnimationFrameReverse,
+    CPMAnimationFrameClear,
+    CPMDuplicateAnimation,
+    CPMEditAnimationMetadata,
+    CPMAnimationPanel,
+    CPMToggleTextureAnimationPreview,
+]
+
+def register():
+    import_cpmproject.ensure_cpm_texture_animation_handler()
+    bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
+        name="Preview CPM Animated Textures", default=False)
+    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999)
+    bpy.types.Scene.cpm_animation_selected = EnumProperty(
+        name="CPM Animation", description="Animation imported from the CPM project",
+        items=_cpm_animation_items)
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
+
+def unregister():
+    try:
+        import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    import_cpmproject.remove_cpm_texture_animation_handler()
+    import_cpmproject.remove_cpm_visibility_copy_handler()
+    if hasattr(bpy.types.Scene, "cpm_animation_frame_index"):
+        del bpy.types.Scene.cpm_animation_frame_index
+    if hasattr(bpy.types.Scene, "cpm_animation_selected"):
+        del bpy.types.Scene.cpm_animation_selected
+    if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
+        del bpy.types.Scene.cpm_texture_animation_preview
+    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
+
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+
+if __name__ == "__main__":
+    register(),
+    'SETUP': '$pre
+    """Create a new editable CPM animation document."""
+    bl_idname = "minecraft.create_cpm_animation"
+    bl_label = "Create CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Animation Name", default="New Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=1000)
+
+    def execute(self, context):
+        scene = context.scene
+        name = self.name.strip()
+        if not name or self.duration <= 0 or self.frame_count <= 0:
+            self.report({'ERROR'}, "Animation name, duration, and frame count must be valid")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if not isinstance(mapping, dict):
+                raise ValueError("Animation document map is invalid")
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Animation document map is invalid")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        path = 'animations/' + slug + '.json'
+        text_name = ('CPM_Animation_' + slug)[:63]
+        document = {
+            'name': name,
+            'duration': int(self.duration),
+            'priority': 0,
+            'loop': False,
+            'additive': False,
+            'interpolator': 'linear_single',
+            'layerDefault': 0,
+            'order': 0,
+            'isProperty': False,
+            'group': '',
+            'command': False,
+            'layerControlled': False,
+            'maxValue': 100,
+            'interpolateVal': False,
+            'mustFinish': False,
+            'hidden': False,
+            'frames': [{'components': []} for _ in range(int(self.frame_count))],
+        }
+        text_block = bpy.data.texts.new(text_name)
+        try:
+            text_block.write(json.dumps(document, separators=(',', ':')))
+            mapping[path] = text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = path
+        except Exception as exc:
+            if text_block.users == 0:
+                bpy.data.texts.remove(text_block)
+            self.report({'ERROR'}, "Could not create CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Created CPM animation document " + name)
+        return {'FINISHED'}
+
+
+class CPMDuplicateAnimation(Operator):
+    """Create an independently editable copy of the selected CPM animation."""
+    bl_idname = "minecraft.duplicate_cpm_animation"
+    bl_label = "Duplicate CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="New Animation Name", default="New Animation", maxlen=128)
+
+    def invoke(self, context, event):
+        source_path = getattr(context.scene, 'cpm_animation_selected', '')
+        if source_path:
+            try:
+                mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+                text_name = mapping.get(source_path, '')
+                text_block = bpy.data.texts.get(text_name) if text_name else None
+                if text_block is not None:
+                    data = json.loads(text_block.as_string())
+                    self.name = str(data.get('name', 'Animation')) + " Copy"
+            except (TypeError, ValueError):
+                pass
+        return context.window_manager.invoke_props_dialog(self)
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        path = getattr(scene, 'cpm_animation_selected', '')
+        if not path:
+            return False
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        except (TypeError, ValueError):
+            return False
+        return path in mapping
+
+    def execute(self, context):
+        scene = context.scene
+        source_path = str(getattr(scene, 'cpm_animation_selected', '') or '')
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Animation name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            source_text_name = mapping[source_path]
+            source_text = bpy.data.texts.get(source_text_name)
+            source_data = json.loads(source_text.as_string()) if source_text else None
+        except (KeyError, TypeError, ValueError):
+            self.report({'ERROR'}, "Selected CPM animation document is unavailable or invalid")
+            return {'CANCELLED'}
+        if not isinstance(source_data, dict) or not isinstance(source_data.get('frames'), list):
+            self.report({'ERROR'}, "Selected CPM animation has an invalid frame document")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        new_path = 'animations/' + slug + '.json'
+        new_text_name = ('CPM_Animation_' + slug)[:63]
+
+        new_data = json.loads(json.dumps(source_data))
+        new_data['name'] = name
+        new_text = bpy.data.texts.new(new_text_name)
+        new_text.write(json.dumps(new_data, separators=(',', ':')))
+
+        import_id = str(scene.get('cpm_import_id', ''))
+        source_actions = [
+            action for action in bpy.data.actions
+            if action.get('cpm_animation_file') == source_path
+            and (not import_id or action.get('cpm_import_id', '') == import_id)
+        ]
+        action_map = {}
+        created_actions = []
+        created_tracks = []
+        try:
+            for source_action in source_actions:
+                duplicate = source_action.copy()
+                duplicate.name = (source_action.name + '_Copy')[:63]
+                duplicate['cpm_animation_file'] = new_path
+                duplicate['cpm_meta_name'] = name
+                action_map[source_action] = duplicate
+                created_actions.append(duplicate)
+
+            for obj in scene.objects:
+                animation_data = obj.animation_data
+                if animation_data is None:
+                    continue
+                for source_track in list(animation_data.nla_tracks):
+                    matching = [strip for strip in source_track.strips if strip.action in action_map]
+                    if not matching:
+                        continue
+                    new_track = animation_data.nla_tracks.new()
+                    new_track.name = (source_track.name + ' Copy')[:63]
+                    new_track.mute = True
+                    new_track.is_solo = False
+                    new_track.lock = source_track.lock
+                    created_tracks.append((animation_data, new_track))
+                    for source_strip in matching:
+                        duplicate_action = action_map[source_strip.action]
+                        new_strip = new_track.strips.new(
+                            new_track.name, int(round(float(source_strip.frame_start))), duplicate_action)
+                        source_slot = getattr(source_strip, 'action_slot', None)
+                        if source_slot is not None and len(duplicate_action.slots):
+                            new_slot = duplicate_action.slots.get(source_slot.identifier)
+                            if new_slot is not None:
+                                new_strip.action_slot = new_slot
+                        for attr in (
+                            'action_frame_start', 'action_frame_end', 'scale', 'repeat',
+                            'blend_type', 'extrapolation', 'use_reverse', 'use_auto_blend',
+                            'blend_in', 'blend_out', 'use_animated_influence', 'influence',
+                            'use_animated_time', 'use_animated_time_cyclic', 'strip_time',
+                        ):
+                            if hasattr(source_strip, attr) and hasattr(new_strip, attr):
+                                try:
+                                    setattr(new_strip, attr, getattr(source_strip, attr))
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+
+            mapping[new_path] = new_text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = new_path
+        except Exception as exc:
+            for animation_data, track in reversed(created_tracks):
+                try:
+                    animation_data.nla_tracks.remove(track)
+                except (ReferenceError, RuntimeError):
+                    pass
+            for action in created_actions:
+                if action.users == 0:
+                    bpy.data.actions.remove(action)
+            if new_text.users == 0:
+                bpy.data.texts.remove(new_text)
+            self.report({'ERROR'}, "Could not duplicate CPM animation: " + str(exc))
+            return {'CANCELLED'}
+
+        self.report({'INFO'}, "Created {} with {} editable action(s)".format(name, len(created_actions)))
+        return {'FINISHED'}
+
+
+class CPMEditAnimationMetadata(Operator):
+    """Edit CPM animation document metadata and synchronize its imported Actions."""
+    bl_idname = "minecraft.edit_cpm_animation_metadata"
+    bl_label = "Edit CPM Animation Metadata"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Name", default="Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    priority: IntProperty(name="Priority", default=0, min=-1000, max=1000)
+    loop: BoolProperty(name="Loop", default=False)
+    additive: BoolProperty(name="Additive", default=False)
+    interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    group: StringProperty(name="Group", default="", maxlen=128)
+    layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
+    order: IntProperty(name="Order", default=0, min=-10000, max=10000)
+    is_property: BoolProperty(name="Property Animation", default=False)
+    command: BoolProperty(name="Command", default=False)
+    layer_controlled: BoolProperty(name="Layer Controlled", default=False)
+    max_value: IntProperty(name="Maximum Value", default=100, min=-1000000, max=1000000)
+    interpolate_val: BoolProperty(name="Interpolate Value", default=False)
+    must_finish: BoolProperty(name="Must Finish", default=False)
+    hidden: BoolProperty(name="Hidden", default=False)
+
+    def _read_document(self, scene):
+        path = getattr(scene, 'cpm_animation_selected', '')
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Selected CPM animation document is unavailable")
+        data = json.loads(text_block.as_string())
+        if not isinstance(data, dict):
+            raise ValueError("Selected CPM animation document must be an object")
+        return path, text_block, data
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path = getattr(context.scene, 'cpm_animation_selected', '')
+            mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+            text_name = mapping.get(path, '')
+            return bool(path and text_name and bpy.data.texts.get(text_name))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def invoke(self, context, event):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.name = str(data.get('name', 'Animation'))
+        self.duration = max(1, int(data.get('duration', 1000) or 1000))
+        self.priority = int(data.get('priority', 0) or 0)
+        self.loop = bool(data.get('loop', False))
+        self.additive = bool(data.get('additive', False))
+        self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.group = str(data.get('group', '') or '')
+        self.layer_default = int(data.get('layerDefault', 0) or 0)
+        self.order = int(data.get('order', 0) or 0)
+        self.is_property = bool(data.get('isProperty', False))
+        self.command = bool(data.get('command', False))
+        self.layer_controlled = bool(data.get('layerControlled', False))
+        self.max_value = int(data.get('maxValue', 100) or 0)
+        self.interpolate_val = bool(data.get('interpolateVal', False))
+        self.must_finish = bool(data.get('mustFinish', False))
+        self.hidden = bool(data.get('hidden', False))
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def execute(self, context):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        if not self.name.strip() or self.duration <= 0 or not self.interpolator.strip():
+            self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
+            return {'CANCELLED'}
+
+        old_duration = max(1.0, float(data.get('duration', self.duration) or self.duration))
+        duration_ratio = float(self.duration) / old_duration
+        duration_changed = abs(duration_ratio - 1.0) > 1e-8
+        values = {
+            'name': self.name.strip(),
+            'duration': int(self.duration),
+            'priority': int(self.priority),
+            'loop': bool(self.loop),
+            'additive': bool(self.additive),
+            'interpolator': self.interpolator.strip(),
+            'group': self.group.strip(),
+            'layerDefault': int(self.layer_default),
+            'order': int(self.order),
+            'isProperty': bool(self.is_property),
+            'command': bool(self.command),
+            'layerControlled': bool(self.layer_controlled),
+            'maxValue': int(self.max_value),
+            'interpolateVal': bool(self.interpolate_val),
+            'mustFinish': bool(self.must_finish),
+            'hidden': bool(self.hidden),
+        }
+        data.update(values)
+        text_block.clear()
+        text_block.write(json.dumps(data, separators=(',', ':')))
+
+        import_id = str(context.scene.get('cpm_import_id', ''))
+        for action in bpy.data.actions:
+            if action.get('cpm_animation_file') != path:
+                continue
+            if import_id and action.get('cpm_import_id', '') != import_id:
+                continue
+            if duration_changed:
+                for layer in action.layers:
+                    for action_strip in layer.strips:
+                        for slot in action.slots:
+                            channelbag = action_strip.channelbag(slot)
+                            if channelbag is None:
+                                continue
+                            for curve in channelbag.fcurves:
+                                for point in curve.keyframe_points:
+                                    point.co = (
+                                        1.0 + (float(point.co.x) - 1.0) * duration_ratio,
+                                        float(point.co.y))
+                                    point.handle_left = (
+                                        1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio,
+                                        float(point.handle_left.y))
+                                    point.handle_right = (
+                                        1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio,
+                                        float(point.handle_right.y))
+                                curve.update()
+                action_fps = float(action.get('cpm_animation_fps', context.scene.render.fps) or context.scene.render.fps)
+                new_action_end = 1.0 + (float(self.duration) / 1000.0) * action_fps
+                for obj in context.scene.objects:
+                    if obj.animation_data is None:
+                        continue
+                    for track in obj.animation_data.nla_tracks:
+                        for strip in track.strips:
+                            if strip.action == action:
+                                try:
+                                    strip.action_frame_end = new_action_end
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+            action['cpm_animation_duration_ms'] = int(self.duration)
+            for key, value in values.items():
+                action['cpm_meta_' + key] = value
+        self.report({'INFO'}, "Updated metadata for " + self.name.strip())
+        return {'FINISHED'}
+
+
+def _cpm_selected_animation_document(scene):
+    path = getattr(scene, 'cpm_animation_selected', '')
+    try:
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Select an editable CPM animation document")
+        data = json.loads(text_block.as_string())
+    except (TypeError, ValueError, KeyError) as exc:
+        raise ValueError("Selected CPM animation document is invalid: " + str(exc))
+    if not isinstance(data, dict) or not isinstance(data.get('frames'), list):
+        raise ValueError("Selected CPM animation has no valid frame list")
+    return path, text_block, data
+
+
+def _cpm_write_animation_document(text_block, data):
+    text_block.clear()
+    text_block.write(json.dumps(data, separators=(',', ':')))
+
+
+class CPMAnimationFrameAdd(Operator):
+    bl_idname = "minecraft.add_cpm_animation_frame"
+    bl_label = "Add Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            index = min(max(0, int(context.scene.cpm_animation_frame_index) + 1), len(frames))
+            frame = json.loads(json.dumps(frames[index - 1])) if index and frames else {'components': []}
+            frames.insert(index, frame)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = index
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameDelete(Operator):
+    bl_idname = "minecraft.delete_cpm_animation_frame"
+    bl_label = "Delete Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if len(frames) <= 1:
+                raise ValueError("An animation must retain at least one frame")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames.pop(index)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = min(index, len(frames) - 1)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameCopy(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_frame"
+    bl_label = "Copy Frame"
+
+    def execute(self, context):
+        try:
+            _path, _text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to copy")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            context.scene['cpm_animation_frame_clipboard'] = json.dumps(frames[index], separators=(',', ':'))
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied animation frame")
+        return {'FINISHED'}
+
+
+class CPMAnimationFramePaste(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_frame"
+    bl_label = "Paste Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            clipboard = json.loads(context.scene.get('cpm_animation_frame_clipboard', 'null'))
+            if not isinstance(clipboard, dict) or not isinstance(clipboard.get('components'), list):
+                raise ValueError("Frame clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to replace")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index] = json.loads(json.dumps(clipboard))
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameReverse(Operator):
+    bl_idname = "minecraft.reverse_cpm_animation_frames"
+    bl_label = "Reverse Frames"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            frames.reverse()
+            _cpm_write_animation_document(text_block, data)
+            if frames:
+                context.scene.cpm_animation_frame_index = len(frames) - 1 - min(
+                    max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+        except (TypeError, ValueError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameClear(Operator):
+    bl_idname = "minecraft.clear_cpm_animation_frame"
+    bl_label = "Clear Frame Components"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to clear")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index]['components'] = []
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+def _cpm_selected_component(scene, data):
+    obj = bpy.context.view_layer.objects.active
+    if obj is None or not obj.get('cpm_import_id'):
+        raise ValueError("Select an imported CPM element")
+    raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+    if raw_id is None:
+        raise ValueError("Selected object has no CPM store ID")
+    store_id = int(raw_id)
+    frames = data.get('frames', [])
+    if not frames:
+        raise ValueError("Selected animation has no frames")
+    index = min(max(0, int(scene.cpm_animation_frame_index)), len(frames) - 1)
+    components = frames[index].setdefault('components', [])
+    for component in components:
+        try:
+            if int(component.get('storeID')) == store_id:
+                return obj, store_id, index, component
+        except (TypeError, ValueError):
+            continue
+    raise ValueError("Selected element has no component data in this frame")
+
+
+def _cpm_component_color_hex(component):
+    raw = component.get('color', '0')
+    try:
+        value = int(str(raw), 0)
+    except (TypeError, ValueError):
+        try:
+            value = int(str(raw), 10)
+        except (TypeError, ValueError):
+            value = 0
+    return "{:06X}".format(value & 0xFFFFFF)
+
+
+class CPMEditAnimationComponent(Operator):
+    """Edit the selected element's transform, visibility and color in the current frame."""
+    bl_idname = "minecraft.edit_cpm_animation_component"
+    bl_label = "Edit Selected Animation Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    px: FloatProperty(name="Position X", precision=4)
+    py: FloatProperty(name="Position Y", precision=4)
+    pz: FloatProperty(name="Position Z", precision=4)
+    rx: FloatProperty(name="Rotation X", precision=3)
+    ry: FloatProperty(name="Rotation Y", precision=3)
+    rz: FloatProperty(name="Rotation Z", precision=3)
+    sx: FloatProperty(name="Scale X", default=1.0, precision=4)
+    sy: FloatProperty(name="Scale Y", default=1.0, precision=4)
+    sz: FloatProperty(name="Scale Z", default=1.0, precision=4)
+    color_hex: StringProperty(name="RGB Hex", default="000000", maxlen=6)
+    show: BoolProperty(name="Visible", default=True)
+
+    def invoke(self, context, event):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.get('pos', {})
+            rot = component.get('rotation', {})
+            scale = component.get('scale', {})
+            self.px, self.py, self.pz = (float(pos.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.rx, self.ry, self.rz = (float(rot.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.sx, self.sy, self.sz = (float(scale.get(k, 1.0)) for k in ('x', 'y', 'z'))
+            self.color_hex = _cpm_component_color_hex(component)
+            self.show = bool(component.get('show', True))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        layout = self.layout
+        for label, values in (("Position", ("px", "py", "pz")),
+                              ("Rotation", ("rx", "ry", "rz")),
+                              ("Render Scale", ("sx", "sy", "sz"))):
+            box = layout.box()
+            box.label(text=label)
+            row = box.row(align=True)
+            for prop in values:
+                row.prop(self, prop)
+        layout.prop(self, "color_hex")
+        layout.prop(self, "show")
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            color = self.color_hex.strip().lstrip('#')
+            if len(color) != 6:
+                raise ValueError("RGB Hex must contain exactly six hexadecimal digits")
+            color_value = int(color, 16)
+            component['pos'] = {'x': self.px, 'y': self.py, 'z': self.pz}
+            component['rotation'] = {'x': self.rx, 'y': self.ry, 'z': self.rz}
+            component['scale'] = {'x': self.sx, 'y': self.sy, 'z': self.sz}
+            component['color'] = str(color_value)
+            component['show'] = bool(self.show)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMCopyAnimationComponent(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_component"
+    bl_label = "Copy Selected Component"
+
+    def execute(self, context):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            context.scene['cpm_animation_component_clipboard'] = json.dumps(
+                component, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied selected element animation data")
+        return {'FINISHED'}
+
+
+class CPMPasteAnimationComponent(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_component"
+    bl_label = "Paste Component Data"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    all_frames: BoolProperty(name="Paste to All Frames", default=False)
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            clipboard = json.loads(context.scene.get('cpm_animation_component_clipboard', 'null'))
+            if not isinstance(clipboard, dict):
+                raise ValueError("Component clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            indices = range(len(frames)) if self.all_frames else [
+                min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)]
+            for index in indices:
+                components = frames[index].setdefault('components', [])
+                target = next((item for item in components
+                               if str(item.get('storeID')) == str(store_id)), None)
+                replacement = json.loads(json.dumps(clipboard))
+                replacement['storeID'] = store_id
+                if target is None:
+                    components.append(replacement)
+                else:
+                    target.clear()
+                    target.update(replacement)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMMirrorAnimationComponent(Operator):
+    bl_idname = "minecraft.mirror_cpm_animation_component"
+    bl_label = "Mirror Selected Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.setdefault('pos', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            rot = component.setdefault('rotation', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            pos['x'] = -float(pos.get('x', 0.0))
+            rot['y'] = (360.0 - float(rot.get('y', 0.0))) % 360.0
+            rot['z'] = (360.0 - float(rot.get('z', 0.0))) % 360.0
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationPanel(Panel):
+    bl_label = "Animation"
+    bl_idname = "VIEW3D_PT_cpmproject_animation"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
+        layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
+        layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+        try:
+            _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
+            frame_count = len(animation_doc['frames'])
+        except (TypeError, ValueError):
+            frame_count = 0
+        if frame_count:
+            layout.separator()
+            layout.label(text="Selected Element / Current Frame")
+            layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMCopyAnimationComponent.bl_idname, text="Copy Data", icon='COPYDOWN')
+            row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste", icon='PASTEDOWN')
+            row = layout.row(align=True)
+            paste_all = row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste to All")
+            paste_all.all_frames = True
+            row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
+            row = layout.row(align=True)
+            row.prop(context.scene, "cpm_animation_frame_index", text="Frame")
+            row.label(text="/ {}".format(frame_count))
+            row = layout.row(align=True)
+            row.operator(CPMAnimationFrameAdd.bl_idname, text="", icon='ADD')
+            row.operator(CPMAnimationFrameDelete.bl_idname, text="", icon='REMOVE')
+            row.operator(CPMAnimationFrameCopy.bl_idname, text="", icon='COPYDOWN')
+            row.operator(CPMAnimationFramePaste.bl_idname, text="", icon='PASTEDOWN')
+            row.operator(CPMAnimationFrameReverse.bl_idname, text="Reverse", icon='SORT_DESC')
+            layout.operator(CPMAnimationFrameClear.bl_idname, icon='X')
+        try:
+            validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
+        except (TypeError, ValueError):
+            validation = {}
+        unresolved = int(validation.get("unresolved_component_records", 0))
+        duplicates = len(validation.get("duplicate_store_ids", []))
+        malformed = int(validation.get("malformed_component_records", 0))
+        if unresolved or duplicates or malformed:
+            warning = layout.row()
+            warning.alert = True
+            warning.label(text="Animation ID issues: {} unresolved, {} duplicate, {} malformed".format(
+                unresolved, duplicates, malformed), icon='ERROR')
+        elif validation:
+            layout.label(text="Animation IDs: all resolved", icon='CHECKMARK')
+        row = layout.row(align=True)
+        row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
+        row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
+        try:
+            texture_sheets = json.loads(context.scene.get("cpm_texture_animation_previews", "[]"))
+        except (TypeError, ValueError):
+            texture_sheets = []
+        if texture_sheets:
+            layout.separator()
+            layout.label(text="Animated texture sheets: {}".format(len(texture_sheets)))
+            layout.operator(CPMToggleTextureAnimationPreview.bl_idname,
+                            text=("Disable Texture Preview" if context.scene.cpm_texture_animation_preview else "Preview Animated Textures"),
+                            icon='IMAGE_DATA')
+
+
+
+class CPMToggleTextureAnimationPreview(Operator):
+    """Enable or disable non-destructive CPM animated texture preview"""
+    bl_idname = "minecraft.toggle_cpm_texture_animation_preview"
+    bl_label = "Toggle Texture Animation Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        enabled = not bool(context.scene.cpm_texture_animation_preview)
+        import_cpmproject.set_cpm_texture_animation_preview(context.scene, enabled)
+        self.report({'INFO'}, "Animated texture preview " + ("enabled" if enabled else "disabled"))
+        return {'FINISHED'}
+
+class ExportCPMProject(Operator, ExportHelper):
+    """Export Minecraft .cpmproject file"""
+    bl_idname = "minecraft.export_cpmproject"
+    bl_label = "Export a Minecraft .cpmproject model"
+    bl_options = {"REGISTER", "UNDO"}
+
+    # ImportHelper mixin class uses this
+    filename_ext = ".cpmproject"
+
+    filter_glob: StringProperty(
+        default="*.cpmproject",
+        options={"HIDDEN"},
+        maxlen=255,  # Max internal buffer length, longer would be clamped.
+    )
+
+    def execute(self, context):
+        args = self.as_keywords()
+        return export_cpmproject.load(context, **args)
+
+# add io to menu
+def menu_func_import(self, context):
+    self.layout.operator(ImportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+def menu_func_export(self, context):
+    self.layout.operator(ExportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+
+classes = [
+    ImportCPMProject,
+    ExportCPMProject,
+    RefreshCPMMaterialPreview,
+    CPMProjectPanel,
+    CPMPreviewAnimation,
+    CPMStopAnimationPreview,
+    CPMDuplicateElement,
+    CPMAddCubeElement,
+    CPMCommitBoxGeometry,
+    CPMApplyScaleProperties,
+    CPMCenterElementPivot,
+    CPMRestoreElementUVs,
+    CPMToggleElementVisibility,
+    CPMToggleElementLock,
+    CPMReparentElement,
+    CPMRenameElement,
+    CPMDeleteElement,
+    CPMElementPropertiesPanel,
+    CPMCreateAnimation,
+    CPMEditAnimationComponent,
+    CPMCopyAnimationComponent,
+    CPMPasteAnimationComponent,
+    CPMMirrorAnimationComponent,
+    CPMAnimationFrameAdd,
+    CPMAnimationFrameDelete,
+    CPMAnimationFrameCopy,
+    CPMAnimationFramePaste,
+    CPMAnimationFrameReverse,
+    CPMAnimationFrameClear,
+    CPMDuplicateAnimation,
+    CPMEditAnimationMetadata,
+    CPMAnimationPanel,
+    CPMToggleTextureAnimationPreview,
+]
+
+def register():
+    import_cpmproject.ensure_cpm_texture_animation_handler()
+    bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
+        name="Preview CPM Animated Textures", default=False)
+    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999)
+    bpy.types.Scene.cpm_animation_selected = EnumProperty(
+        name="CPM Animation", description="Animation imported from the CPM project",
+        items=_cpm_animation_items)
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
+
+def unregister():
+    try:
+        import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    import_cpmproject.remove_cpm_texture_animation_handler()
+    import_cpmproject.remove_cpm_visibility_copy_handler()
+    if hasattr(bpy.types.Scene, "cpm_animation_frame_index"):
+        del bpy.types.Scene.cpm_animation_frame_index
+    if hasattr(bpy.types.Scene, "cpm_animation_selected"):
+        del bpy.types.Scene.cpm_animation_selected
+    if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
+        del bpy.types.Scene.cpm_texture_animation_preview
+    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
+
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+
+if __name__ == "__main__":
+    register(), 'FINISH': '$post
+    """Create a new editable CPM animation document."""
+    bl_idname = "minecraft.create_cpm_animation"
+    bl_label = "Create CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Animation Name", default="New Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=1000)
+
+    def execute(self, context):
+        scene = context.scene
+        name = self.name.strip()
+        if not name or self.duration <= 0 or self.frame_count <= 0:
+            self.report({'ERROR'}, "Animation name, duration, and frame count must be valid")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if not isinstance(mapping, dict):
+                raise ValueError("Animation document map is invalid")
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Animation document map is invalid")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        path = 'animations/' + slug + '.json'
+        text_name = ('CPM_Animation_' + slug)[:63]
+        document = {
+            'name': name,
+            'duration': int(self.duration),
+            'priority': 0,
+            'loop': False,
+            'additive': False,
+            'interpolator': 'linear_single',
+            'layerDefault': 0,
+            'order': 0,
+            'isProperty': False,
+            'group': '',
+            'command': False,
+            'layerControlled': False,
+            'maxValue': 100,
+            'interpolateVal': False,
+            'mustFinish': False,
+            'hidden': False,
+            'frames': [{'components': []} for _ in range(int(self.frame_count))],
+        }
+        text_block = bpy.data.texts.new(text_name)
+        try:
+            text_block.write(json.dumps(document, separators=(',', ':')))
+            mapping[path] = text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = path
+        except Exception as exc:
+            if text_block.users == 0:
+                bpy.data.texts.remove(text_block)
+            self.report({'ERROR'}, "Could not create CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Created CPM animation document " + name)
+        return {'FINISHED'}
+
+
+class CPMDuplicateAnimation(Operator):
+    """Create an independently editable copy of the selected CPM animation."""
+    bl_idname = "minecraft.duplicate_cpm_animation"
+    bl_label = "Duplicate CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="New Animation Name", default="New Animation", maxlen=128)
+
+    def invoke(self, context, event):
+        source_path = getattr(context.scene, 'cpm_animation_selected', '')
+        if source_path:
+            try:
+                mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+                text_name = mapping.get(source_path, '')
+                text_block = bpy.data.texts.get(text_name) if text_name else None
+                if text_block is not None:
+                    data = json.loads(text_block.as_string())
+                    self.name = str(data.get('name', 'Animation')) + " Copy"
+            except (TypeError, ValueError):
+                pass
+        return context.window_manager.invoke_props_dialog(self)
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        path = getattr(scene, 'cpm_animation_selected', '')
+        if not path:
+            return False
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        except (TypeError, ValueError):
+            return False
+        return path in mapping
+
+    def execute(self, context):
+        scene = context.scene
+        source_path = str(getattr(scene, 'cpm_animation_selected', '') or '')
+        name = self.name.strip()
+        if not name:
+            self.report({'ERROR'}, "Animation name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            source_text_name = mapping[source_path]
+            source_text = bpy.data.texts.get(source_text_name)
+            source_data = json.loads(source_text.as_string()) if source_text else None
+        except (KeyError, TypeError, ValueError):
+            self.report({'ERROR'}, "Selected CPM animation document is unavailable or invalid")
+            return {'CANCELLED'}
+        if not isinstance(source_data, dict) or not isinstance(source_data.get('frames'), list):
+            self.report({'ERROR'}, "Selected CPM animation has an invalid frame document")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        new_path = 'animations/' + slug + '.json'
+        new_text_name = ('CPM_Animation_' + slug)[:63]
+
+        new_data = json.loads(json.dumps(source_data))
+        new_data['name'] = name
+        new_text = bpy.data.texts.new(new_text_name)
+        new_text.write(json.dumps(new_data, separators=(',', ':')))
+
+        import_id = str(scene.get('cpm_import_id', ''))
+        source_actions = [
+            action for action in bpy.data.actions
+            if action.get('cpm_animation_file') == source_path
+            and (not import_id or action.get('cpm_import_id', '') == import_id)
+        ]
+        action_map = {}
+        created_actions = []
+        created_tracks = []
+        try:
+            for source_action in source_actions:
+                duplicate = source_action.copy()
+                duplicate.name = (source_action.name + '_Copy')[:63]
+                duplicate['cpm_animation_file'] = new_path
+                duplicate['cpm_meta_name'] = name
+                action_map[source_action] = duplicate
+                created_actions.append(duplicate)
+
+            for obj in scene.objects:
+                animation_data = obj.animation_data
+                if animation_data is None:
+                    continue
+                for source_track in list(animation_data.nla_tracks):
+                    matching = [strip for strip in source_track.strips if strip.action in action_map]
+                    if not matching:
+                        continue
+                    new_track = animation_data.nla_tracks.new()
+                    new_track.name = (source_track.name + ' Copy')[:63]
+                    new_track.mute = True
+                    new_track.is_solo = False
+                    new_track.lock = source_track.lock
+                    created_tracks.append((animation_data, new_track))
+                    for source_strip in matching:
+                        duplicate_action = action_map[source_strip.action]
+                        new_strip = new_track.strips.new(
+                            new_track.name, int(round(float(source_strip.frame_start))), duplicate_action)
+                        source_slot = getattr(source_strip, 'action_slot', None)
+                        if source_slot is not None and len(duplicate_action.slots):
+                            new_slot = duplicate_action.slots.get(source_slot.identifier)
+                            if new_slot is not None:
+                                new_strip.action_slot = new_slot
+                        for attr in (
+                            'action_frame_start', 'action_frame_end', 'scale', 'repeat',
+                            'blend_type', 'extrapolation', 'use_reverse', 'use_auto_blend',
+                            'blend_in', 'blend_out', 'use_animated_influence', 'influence',
+                            'use_animated_time', 'use_animated_time_cyclic', 'strip_time',
+                        ):
+                            if hasattr(source_strip, attr) and hasattr(new_strip, attr):
+                                try:
+                                    setattr(new_strip, attr, getattr(source_strip, attr))
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+
+            mapping[new_path] = new_text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = new_path
+        except Exception as exc:
+            for animation_data, track in reversed(created_tracks):
+                try:
+                    animation_data.nla_tracks.remove(track)
+                except (ReferenceError, RuntimeError):
+                    pass
+            for action in created_actions:
+                if action.users == 0:
+                    bpy.data.actions.remove(action)
+            if new_text.users == 0:
+                bpy.data.texts.remove(new_text)
+            self.report({'ERROR'}, "Could not duplicate CPM animation: " + str(exc))
+            return {'CANCELLED'}
+
+        self.report({'INFO'}, "Created {} with {} editable action(s)".format(name, len(created_actions)))
+        return {'FINISHED'}
+
+
+class CPMEditAnimationMetadata(Operator):
+    """Edit CPM animation document metadata and synchronize its imported Actions."""
+    bl_idname = "minecraft.edit_cpm_animation_metadata"
+    bl_label = "Edit CPM Animation Metadata"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Name", default="Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    priority: IntProperty(name="Priority", default=0, min=-1000, max=1000)
+    loop: BoolProperty(name="Loop", default=False)
+    additive: BoolProperty(name="Additive", default=False)
+    interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    group: StringProperty(name="Group", default="", maxlen=128)
+    layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
+    order: IntProperty(name="Order", default=0, min=-10000, max=10000)
+    is_property: BoolProperty(name="Property Animation", default=False)
+    command: BoolProperty(name="Command", default=False)
+    layer_controlled: BoolProperty(name="Layer Controlled", default=False)
+    max_value: IntProperty(name="Maximum Value", default=100, min=-1000000, max=1000000)
+    interpolate_val: BoolProperty(name="Interpolate Value", default=False)
+    must_finish: BoolProperty(name="Must Finish", default=False)
+    hidden: BoolProperty(name="Hidden", default=False)
+
+    def _read_document(self, scene):
+        path = getattr(scene, 'cpm_animation_selected', '')
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Selected CPM animation document is unavailable")
+        data = json.loads(text_block.as_string())
+        if not isinstance(data, dict):
+            raise ValueError("Selected CPM animation document must be an object")
+        return path, text_block, data
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path = getattr(context.scene, 'cpm_animation_selected', '')
+            mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+            text_name = mapping.get(path, '')
+            return bool(path and text_name and bpy.data.texts.get(text_name))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def invoke(self, context, event):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.name = str(data.get('name', 'Animation'))
+        self.duration = max(1, int(data.get('duration', 1000) or 1000))
+        self.priority = int(data.get('priority', 0) or 0)
+        self.loop = bool(data.get('loop', False))
+        self.additive = bool(data.get('additive', False))
+        self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.group = str(data.get('group', '') or '')
+        self.layer_default = int(data.get('layerDefault', 0) or 0)
+        self.order = int(data.get('order', 0) or 0)
+        self.is_property = bool(data.get('isProperty', False))
+        self.command = bool(data.get('command', False))
+        self.layer_controlled = bool(data.get('layerControlled', False))
+        self.max_value = int(data.get('maxValue', 100) or 0)
+        self.interpolate_val = bool(data.get('interpolateVal', False))
+        self.must_finish = bool(data.get('mustFinish', False))
+        self.hidden = bool(data.get('hidden', False))
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def execute(self, context):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        if not self.name.strip() or self.duration <= 0 or not self.interpolator.strip():
+            self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
+            return {'CANCELLED'}
+
+        old_duration = max(1.0, float(data.get('duration', self.duration) or self.duration))
+        duration_ratio = float(self.duration) / old_duration
+        duration_changed = abs(duration_ratio - 1.0) > 1e-8
+        values = {
+            'name': self.name.strip(),
+            'duration': int(self.duration),
+            'priority': int(self.priority),
+            'loop': bool(self.loop),
+            'additive': bool(self.additive),
+            'interpolator': self.interpolator.strip(),
+            'group': self.group.strip(),
+            'layerDefault': int(self.layer_default),
+            'order': int(self.order),
+            'isProperty': bool(self.is_property),
+            'command': bool(self.command),
+            'layerControlled': bool(self.layer_controlled),
+            'maxValue': int(self.max_value),
+            'interpolateVal': bool(self.interpolate_val),
+            'mustFinish': bool(self.must_finish),
+            'hidden': bool(self.hidden),
+        }
+        data.update(values)
+        text_block.clear()
+        text_block.write(json.dumps(data, separators=(',', ':')))
+
+        import_id = str(context.scene.get('cpm_import_id', ''))
+        for action in bpy.data.actions:
+            if action.get('cpm_animation_file') != path:
+                continue
+            if import_id and action.get('cpm_import_id', '') != import_id:
+                continue
+            if duration_changed:
+                for layer in action.layers:
+                    for action_strip in layer.strips:
+                        for slot in action.slots:
+                            channelbag = action_strip.channelbag(slot)
+                            if channelbag is None:
+                                continue
+                            for curve in channelbag.fcurves:
+                                for point in curve.keyframe_points:
+                                    point.co = (
+                                        1.0 + (float(point.co.x) - 1.0) * duration_ratio,
+                                        float(point.co.y))
+                                    point.handle_left = (
+                                        1.0 + (float(point.handle_left.x) - 1.0) * duration_ratio,
+                                        float(point.handle_left.y))
+                                    point.handle_right = (
+                                        1.0 + (float(point.handle_right.x) - 1.0) * duration_ratio,
+                                        float(point.handle_right.y))
+                                curve.update()
+                action_fps = float(action.get('cpm_animation_fps', context.scene.render.fps) or context.scene.render.fps)
+                new_action_end = 1.0 + (float(self.duration) / 1000.0) * action_fps
+                for obj in context.scene.objects:
+                    if obj.animation_data is None:
+                        continue
+                    for track in obj.animation_data.nla_tracks:
+                        for strip in track.strips:
+                            if strip.action == action:
+                                try:
+                                    strip.action_frame_end = new_action_end
+                                except (AttributeError, TypeError, ValueError, RuntimeError):
+                                    pass
+            action['cpm_animation_duration_ms'] = int(self.duration)
+            for key, value in values.items():
+                action['cpm_meta_' + key] = value
+        self.report({'INFO'}, "Updated metadata for " + self.name.strip())
+        return {'FINISHED'}
+
+
+def _cpm_selected_animation_document(scene):
+    path = getattr(scene, 'cpm_animation_selected', '')
+    try:
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Select an editable CPM animation document")
+        data = json.loads(text_block.as_string())
+    except (TypeError, ValueError, KeyError) as exc:
+        raise ValueError("Selected CPM animation document is invalid: " + str(exc))
+    if not isinstance(data, dict) or not isinstance(data.get('frames'), list):
+        raise ValueError("Selected CPM animation has no valid frame list")
+    return path, text_block, data
+
+
+def _cpm_write_animation_document(text_block, data):
+    text_block.clear()
+    text_block.write(json.dumps(data, separators=(',', ':')))
+
+
+class CPMAnimationFrameAdd(Operator):
+    bl_idname = "minecraft.add_cpm_animation_frame"
+    bl_label = "Add Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            index = min(max(0, int(context.scene.cpm_animation_frame_index) + 1), len(frames))
+            frame = json.loads(json.dumps(frames[index - 1])) if index and frames else {'components': []}
+            frames.insert(index, frame)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = index
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameDelete(Operator):
+    bl_idname = "minecraft.delete_cpm_animation_frame"
+    bl_label = "Delete Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if len(frames) <= 1:
+                raise ValueError("An animation must retain at least one frame")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames.pop(index)
+            _cpm_write_animation_document(text_block, data)
+            context.scene.cpm_animation_frame_index = min(index, len(frames) - 1)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameCopy(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_frame"
+    bl_label = "Copy Frame"
+
+    def execute(self, context):
+        try:
+            _path, _text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to copy")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            context.scene['cpm_animation_frame_clipboard'] = json.dumps(frames[index], separators=(',', ':'))
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied animation frame")
+        return {'FINISHED'}
+
+
+class CPMAnimationFramePaste(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_frame"
+    bl_label = "Paste Frame"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            clipboard = json.loads(context.scene.get('cpm_animation_frame_clipboard', 'null'))
+            if not isinstance(clipboard, dict) or not isinstance(clipboard.get('components'), list):
+                raise ValueError("Frame clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to replace")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index] = json.loads(json.dumps(clipboard))
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameReverse(Operator):
+    bl_idname = "minecraft.reverse_cpm_animation_frames"
+    bl_label = "Reverse Frames"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            frames.reverse()
+            _cpm_write_animation_document(text_block, data)
+            if frames:
+                context.scene.cpm_animation_frame_index = len(frames) - 1 - min(
+                    max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+        except (TypeError, ValueError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationFrameClear(Operator):
+    bl_idname = "minecraft.clear_cpm_animation_frame"
+    bl_label = "Clear Frame Components"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            frames = data['frames']
+            if not frames:
+                raise ValueError("There are no frames to clear")
+            index = min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)
+            frames[index]['components'] = []
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, IndexError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+def _cpm_selected_component(scene, data):
+    obj = bpy.context.view_layer.objects.active
+    if obj is None or not obj.get('cpm_import_id'):
+        raise ValueError("Select an imported CPM element")
+    raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+    if raw_id is None:
+        raise ValueError("Selected object has no CPM store ID")
+    store_id = int(raw_id)
+    frames = data.get('frames', [])
+    if not frames:
+        raise ValueError("Selected animation has no frames")
+    index = min(max(0, int(scene.cpm_animation_frame_index)), len(frames) - 1)
+    components = frames[index].setdefault('components', [])
+    for component in components:
+        try:
+            if int(component.get('storeID')) == store_id:
+                return obj, store_id, index, component
+        except (TypeError, ValueError):
+            continue
+    raise ValueError("Selected element has no component data in this frame")
+
+
+def _cpm_component_color_hex(component):
+    raw = component.get('color', '0')
+    try:
+        value = int(str(raw), 0)
+    except (TypeError, ValueError):
+        try:
+            value = int(str(raw), 10)
+        except (TypeError, ValueError):
+            value = 0
+    return "{:06X}".format(value & 0xFFFFFF)
+
+
+class CPMEditAnimationComponent(Operator):
+    """Edit the selected element's transform, visibility and color in the current frame."""
+    bl_idname = "minecraft.edit_cpm_animation_component"
+    bl_label = "Edit Selected Animation Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    px: FloatProperty(name="Position X", precision=4)
+    py: FloatProperty(name="Position Y", precision=4)
+    pz: FloatProperty(name="Position Z", precision=4)
+    rx: FloatProperty(name="Rotation X", precision=3)
+    ry: FloatProperty(name="Rotation Y", precision=3)
+    rz: FloatProperty(name="Rotation Z", precision=3)
+    sx: FloatProperty(name="Scale X", default=1.0, precision=4)
+    sy: FloatProperty(name="Scale Y", default=1.0, precision=4)
+    sz: FloatProperty(name="Scale Z", default=1.0, precision=4)
+    color_hex: StringProperty(name="RGB Hex", default="000000", maxlen=6)
+    show: BoolProperty(name="Visible", default=True)
+
+    def invoke(self, context, event):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.get('pos', {})
+            rot = component.get('rotation', {})
+            scale = component.get('scale', {})
+            self.px, self.py, self.pz = (float(pos.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.rx, self.ry, self.rz = (float(rot.get(k, 0.0)) for k in ('x', 'y', 'z'))
+            self.sx, self.sy, self.sz = (float(scale.get(k, 1.0)) for k in ('x', 'y', 'z'))
+            self.color_hex = _cpm_component_color_hex(component)
+            self.show = bool(component.get('show', True))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        layout = self.layout
+        for label, values in (("Position", ("px", "py", "pz")),
+                              ("Rotation", ("rx", "ry", "rz")),
+                              ("Render Scale", ("sx", "sy", "sz"))):
+            box = layout.box()
+            box.label(text=label)
+            row = box.row(align=True)
+            for prop in values:
+                row.prop(self, prop)
+        layout.prop(self, "color_hex")
+        layout.prop(self, "show")
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            color = self.color_hex.strip().lstrip('#')
+            if len(color) != 6:
+                raise ValueError("RGB Hex must contain exactly six hexadecimal digits")
+            color_value = int(color, 16)
+            component['pos'] = {'x': self.px, 'y': self.py, 'z': self.pz}
+            component['rotation'] = {'x': self.rx, 'y': self.ry, 'z': self.rz}
+            component['scale'] = {'x': self.sx, 'y': self.sy, 'z': self.sz}
+            component['color'] = str(color_value)
+            component['show'] = bool(self.show)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMCopyAnimationComponent(Operator):
+    bl_idname = "minecraft.copy_cpm_animation_component"
+    bl_label = "Copy Selected Component"
+
+    def execute(self, context):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            context.scene['cpm_animation_component_clipboard'] = json.dumps(
+                component, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Copied selected element animation data")
+        return {'FINISHED'}
+
+
+class CPMPasteAnimationComponent(Operator):
+    bl_idname = "minecraft.paste_cpm_animation_component"
+    bl_label = "Paste Component Data"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    all_frames: BoolProperty(name="Paste to All Frames", default=False)
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            obj = context.view_layer.objects.active
+            if obj is None or not obj.get('cpm_import_id'):
+                raise ValueError("Select an imported CPM element")
+            raw_id = obj.get('cpm_store_id', obj.get('cpm_root_store_id'))
+            if raw_id is None:
+                raise ValueError("Selected object has no CPM store ID")
+            store_id = int(raw_id)
+            clipboard = json.loads(context.scene.get('cpm_animation_component_clipboard', 'null'))
+            if not isinstance(clipboard, dict):
+                raise ValueError("Component clipboard is empty or invalid")
+            frames = data['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            indices = range(len(frames)) if self.all_frames else [
+                min(max(0, int(context.scene.cpm_animation_frame_index)), len(frames) - 1)]
+            for index in indices:
+                components = frames[index].setdefault('components', [])
+                target = next((item for item in components
+                               if str(item.get('storeID')) == str(store_id)), None)
+                replacement = json.loads(json.dumps(clipboard))
+                replacement['storeID'] = store_id
+                if target is None:
+                    components.append(replacement)
+                else:
+                    target.clear()
+                    target.update(replacement)
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMMirrorAnimationComponent(Operator):
+    bl_idname = "minecraft.mirror_cpm_animation_component"
+    bl_label = "Mirror Selected Component"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        try:
+            _path, text_block, data = _cpm_selected_animation_document(context.scene)
+            _obj, _store_id, _index, component = _cpm_selected_component(context.scene, data)
+            pos = component.setdefault('pos', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            rot = component.setdefault('rotation', {'x': 0.0, 'y': 0.0, 'z': 0.0})
+            pos['x'] = -float(pos.get('x', 0.0))
+            rot['y'] = (360.0 - float(rot.get('y', 0.0))) % 360.0
+            rot['z'] = (360.0 - float(rot.get('z', 0.0))) % 360.0
+            _cpm_write_animation_document(text_block, data)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class CPMAnimationPanel(Panel):
+    bl_label = "Animation"
+    bl_idname = "VIEW3D_PT_cpmproject_animation"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
+        layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
+        layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+        try:
+            _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
+            frame_count = len(animation_doc['frames'])
+        except (TypeError, ValueError):
+            frame_count = 0
+        if frame_count:
+            layout.separator()
+            layout.label(text="Selected Element / Current Frame")
+            layout.operator(CPMEditAnimationComponent.bl_idname, icon='PREFERENCES')
+            row = layout.row(align=True)
+            row.operator(CPMCopyAnimationComponent.bl_idname, text="Copy Data", icon='COPYDOWN')
+            row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste", icon='PASTEDOWN')
+            row = layout.row(align=True)
+            paste_all = row.operator(CPMPasteAnimationComponent.bl_idname, text="Paste to All")
+            paste_all.all_frames = True
+            row.operator(CPMMirrorAnimationComponent.bl_idname, text="Mirror", icon='MOD_MIRROR')
+            row = layout.row(align=True)
+            row.prop(context.scene, "cpm_animation_frame_index", text="Frame")
+            row.label(text="/ {}".format(frame_count))
+            row = layout.row(align=True)
+            row.operator(CPMAnimationFrameAdd.bl_idname, text="", icon='ADD')
+            row.operator(CPMAnimationFrameDelete.bl_idname, text="", icon='REMOVE')
+            row.operator(CPMAnimationFrameCopy.bl_idname, text="", icon='COPYDOWN')
+            row.operator(CPMAnimationFramePaste.bl_idname, text="", icon='PASTEDOWN')
+            row.operator(CPMAnimationFrameReverse.bl_idname, text="Reverse", icon='SORT_DESC')
+            layout.operator(CPMAnimationFrameClear.bl_idname, icon='X')
+        try:
+            validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
+        except (TypeError, ValueError):
+            validation = {}
+        unresolved = int(validation.get("unresolved_component_records", 0))
+        duplicates = len(validation.get("duplicate_store_ids", []))
+        malformed = int(validation.get("malformed_component_records", 0))
+        if unresolved or duplicates or malformed:
+            warning = layout.row()
+            warning.alert = True
+            warning.label(text="Animation ID issues: {} unresolved, {} duplicate, {} malformed".format(
+                unresolved, duplicates, malformed), icon='ERROR')
+        elif validation:
+            layout.label(text="Animation IDs: all resolved", icon='CHECKMARK')
+        row = layout.row(align=True)
+        row.operator(CPMPreviewAnimation.bl_idname, icon='PLAY')
+        row.operator(CPMStopAnimationPreview.bl_idname, text="", icon='PAUSE')
+        try:
+            texture_sheets = json.loads(context.scene.get("cpm_texture_animation_previews", "[]"))
+        except (TypeError, ValueError):
+            texture_sheets = []
+        if texture_sheets:
+            layout.separator()
+            layout.label(text="Animated texture sheets: {}".format(len(texture_sheets)))
+            layout.operator(CPMToggleTextureAnimationPreview.bl_idname,
+                            text=("Disable Texture Preview" if context.scene.cpm_texture_animation_preview else "Preview Animated Textures"),
+                            icon='IMAGE_DATA')
+
+
+
+class CPMToggleTextureAnimationPreview(Operator):
+    """Enable or disable non-destructive CPM animated texture preview"""
+    bl_idname = "minecraft.toggle_cpm_texture_animation_preview"
+    bl_label = "Toggle Texture Animation Preview"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        enabled = not bool(context.scene.cpm_texture_animation_preview)
+        import_cpmproject.set_cpm_texture_animation_preview(context.scene, enabled)
+        self.report({'INFO'}, "Animated texture preview " + ("enabled" if enabled else "disabled"))
+        return {'FINISHED'}
+
+class ExportCPMProject(Operator, ExportHelper):
+    """Export Minecraft .cpmproject file"""
+    bl_idname = "minecraft.export_cpmproject"
+    bl_label = "Export a Minecraft .cpmproject model"
+    bl_options = {"REGISTER", "UNDO"}
+
+    # ImportHelper mixin class uses this
+    filename_ext = ".cpmproject"
+
+    filter_glob: StringProperty(
+        default="*.cpmproject",
+        options={"HIDDEN"},
+        maxlen=255,  # Max internal buffer length, longer would be clamped.
+    )
+
+    def execute(self, context):
+        args = self.as_keywords()
+        return export_cpmproject.load(context, **args)
+
+# add io to menu
+def menu_func_import(self, context):
+    self.layout.operator(ImportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+def menu_func_export(self, context):
+    self.layout.operator(ExportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
+
+
+classes = [
+    ImportCPMProject,
+    ExportCPMProject,
+    RefreshCPMMaterialPreview,
+    CPMProjectPanel,
+    CPMPreviewAnimation,
+    CPMStopAnimationPreview,
+    CPMDuplicateElement,
+    CPMAddCubeElement,
+    CPMCommitBoxGeometry,
+    CPMApplyScaleProperties,
+    CPMCenterElementPivot,
+    CPMRestoreElementUVs,
+    CPMToggleElementVisibility,
+    CPMToggleElementLock,
+    CPMReparentElement,
+    CPMRenameElement,
+    CPMDeleteElement,
+    CPMElementPropertiesPanel,
+    CPMCreateAnimation,
+    CPMEditAnimationComponent,
+    CPMCopyAnimationComponent,
+    CPMPasteAnimationComponent,
+    CPMMirrorAnimationComponent,
+    CPMAnimationFrameAdd,
+    CPMAnimationFrameDelete,
+    CPMAnimationFrameCopy,
+    CPMAnimationFramePaste,
+    CPMAnimationFrameReverse,
+    CPMAnimationFrameClear,
+    CPMDuplicateAnimation,
+    CPMEditAnimationMetadata,
+    CPMAnimationPanel,
+    CPMToggleTextureAnimationPreview,
+]
+
+def register():
+    import_cpmproject.ensure_cpm_texture_animation_handler()
+    bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
+        name="Preview CPM Animated Textures", default=False)
+    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999)
+    bpy.types.Scene.cpm_animation_selected = EnumProperty(
+        name="CPM Animation", description="Animation imported from the CPM project",
+        items=_cpm_animation_items)
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
+
+def unregister():
+    try:
+        import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    import_cpmproject.remove_cpm_texture_animation_handler()
+    import_cpmproject.remove_cpm_visibility_copy_handler()
+    if hasattr(bpy.types.Scene, "cpm_animation_frame_index"):
+        del bpy.types.Scene.cpm_animation_frame_index
+    if hasattr(bpy.types.Scene, "cpm_animation_selected"):
+        del bpy.types.Scene.cpm_animation_selected
+    if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
+        del bpy.types.Scene.cpm_texture_animation_preview
+    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
+    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
+
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+
+if __name__ == "__main__":
+    register(),
+}
+_CPM_VANILLA_POSES = (
+    'STANDING', 'WALKING', 'RUNNING', 'SNEAKING', 'SWIMMING', 'FALLING',
+    'SLEEPING', 'RIDING', 'FLYING', 'DYING', 'CREATIVE_FLYING', 'JUMPING',
+    'SNEAK_WALK', 'PUNCH_LEFT', 'PUNCH_RIGHT', 'BOW_LEFT', 'BOW_RIGHT',
+    'CROSSBOW_LEFT', 'CROSSBOW_RIGHT', 'TRIDENT_LEFT', 'TRIDENT_RIGHT',
+    'HOLDING_LEFT', 'HOLDING_RIGHT', 'BLOCKING_LEFT', 'BLOCKING_RIGHT',
+    'PARROT_LEFT', 'PARROT_RIGHT', 'HURT', 'ON_FIRE', 'FREEZING',
+    'ON_LADDER', 'CLIMBING_ON_LADDER', 'SPEAKING', 'IN_GUI', 'HEALTH',
+    'HUNGER', 'AIR', 'LIGHT', 'HEAD_ROTATION_YAW', 'HEAD_ROTATION_PITCH',
+    'CRAWLING', 'SPEAR_LEFT', 'SPEAR_RIGHT',
+)
+
+
+def _cpm_animation_family(data):
+    name = str(data.get('name', ''))
+    for family, prefix in _CPM_ANIMATION_FAMILY_PREFIXES.items():
+        if prefix and name.startswith(prefix):
+            return family, name[len(prefix):]
+    return 'GESTURE', name
+
+
+def _cpm_encode_animation_name(name, family):
+    return _CPM_ANIMATION_FAMILY_PREFIXES.get(family, '') + name.strip()
+
+
 class CPMCreateAnimation(Operator):
     """Create a new editable CPM animation document."""
     bl_idname = "minecraft.create_cpm_animation"
