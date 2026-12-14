@@ -1762,6 +1762,119 @@ class CPMMirrorAnimationComponent(Operator):
         return {'FINISHED'}
 
 
+_CPM_SKIN_LAYERS = (
+    'hat', 'jacket', 'left_pants_leg', 'right_pants_leg',
+    'left_sleeve', 'right_sleeve',
+)
+
+
+class CPMEditAnimationEncoding(Operator):
+    """Edit CPM free skin layers and their default enabled states."""
+    bl_idname = "minecraft.edit_cpm_animation_encoding"
+    bl_label = "Edit Animation Layer Encoding"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    free_hat: BoolProperty(name="Hat", default=False)
+    free_jacket: BoolProperty(name="Jacket", default=False)
+    free_left_pants_leg: BoolProperty(name="Left Pants Leg", default=False)
+    free_right_pants_leg: BoolProperty(name="Right Pants Leg", default=False)
+    free_left_sleeve: BoolProperty(name="Left Sleeve", default=False)
+    free_right_sleeve: BoolProperty(name="Right Sleeve", default=False)
+    has_default_hat: BoolProperty(name="Configure Hat Default", default=False)
+    has_default_jacket: BoolProperty(name="Configure Jacket Default", default=False)
+    has_default_left_pants_leg: BoolProperty(name="Configure Left Pants Default", default=False)
+    has_default_right_pants_leg: BoolProperty(name="Configure Right Pants Default", default=False)
+    has_default_left_sleeve: BoolProperty(name="Configure Left Sleeve Default", default=False)
+    has_default_right_sleeve: BoolProperty(name="Configure Right Sleeve Default", default=False)
+    default_hat: BoolProperty(name="Hat Enabled", default=False)
+    default_jacket: BoolProperty(name="Jacket Enabled", default=False)
+    default_left_pants_leg: BoolProperty(name="Left Pants Enabled", default=False)
+    default_right_pants_leg: BoolProperty(name="Right Pants Enabled", default=False)
+    default_left_sleeve: BoolProperty(name="Left Sleeve Enabled", default=False)
+    default_right_sleeve: BoolProperty(name="Right Sleeve Enabled", default=False)
+    unknown_free_layers: StringProperty(name="Other Free Layers (JSON)", default="[]")
+    unknown_default_values: StringProperty(name="Other Defaults (JSON)", default="{}")
+
+    def invoke(self, context, event):
+        scene = context.scene
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            text_name = mapping.get('anim_enc.json', '')
+            text_block = bpy.data.texts.get(text_name) if text_name else None
+            data = json.loads(text_block.as_string()) if text_block else {}
+            if not isinstance(data, dict):
+                raise ValueError("anim_enc.json must contain a JSON object")
+            free_layers = json.loads(scene.get('cpm_anim_free_layers', json.dumps(data.get('freeLayers', []))))
+            default_values = json.loads(scene.get('cpm_anim_default_values', json.dumps(data.get('defaultValues', {}))))
+            if not isinstance(free_layers, list) or not isinstance(default_values, dict):
+                raise ValueError("Animation layer encoding has invalid data types")
+            self.unknown_free_layers = json.dumps([v for v in free_layers if v not in _CPM_SKIN_LAYERS])
+            self.unknown_default_values = json.dumps({k: v for k, v in default_values.items() if k not in _CPM_SKIN_LAYERS})
+            for layer in _CPM_SKIN_LAYERS:
+                setattr(self, 'free_' + layer, layer in free_layers)
+                setattr(self, 'has_default_' + layer, layer in default_values)
+                setattr(self, 'default_' + layer, bool(default_values.get(layer, False)))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, "Could not read anim_enc.json: " + str(exc))
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def draw(self, context):
+        layout = self.layout
+        box = layout.box()
+        box.label(text="Free Skin Layers")
+        for layer in _CPM_SKIN_LAYERS:
+            box.prop(self, 'free_' + layer)
+        box = layout.box()
+        box.label(text="Default Layer Values")
+        for layer in _CPM_SKIN_LAYERS:
+            row = box.row(align=True)
+            row.prop(self, 'has_default_' + layer)
+            value = row.row()
+            value.enabled = getattr(self, 'has_default_' + layer)
+            value.prop(self, 'default_' + layer)
+
+    def execute(self, context):
+        scene = context.scene
+        try:
+            unknown_free = json.loads(self.unknown_free_layers or '[]')
+            unknown_defaults = json.loads(self.unknown_default_values or '{}')
+            if not isinstance(unknown_free, list) or not all(isinstance(v, str) for v in unknown_free):
+                raise ValueError("Other free layers must be a JSON string array")
+            if not isinstance(unknown_defaults, dict) or not all(isinstance(k, str) and isinstance(v, bool) for k, v in unknown_defaults.items()):
+                raise ValueError("Other defaults must be an object of boolean values")
+            free_layers = list(dict.fromkeys(unknown_free + [layer for layer in _CPM_SKIN_LAYERS if getattr(self, 'free_' + layer)]))
+            defaults = dict(unknown_defaults)
+            for layer in _CPM_SKIN_LAYERS:
+                if getattr(self, 'has_default_' + layer):
+                    defaults[layer] = bool(getattr(self, 'default_' + layer))
+                else:
+                    defaults.pop(layer, None)
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if not isinstance(mapping, dict):
+                raise ValueError("Editable CPM document map is invalid")
+            text_name = mapping.get('anim_enc.json', 'CPM_Animation_Encoding')
+            text_block = bpy.data.texts.get(text_name)
+            if text_block is None:
+                text_block = bpy.data.texts.new(text_name)
+            encoding = json.loads(text_block.as_string()) if text_block.as_string().strip() else {}
+            if not isinstance(encoding, dict):
+                raise ValueError("anim_enc.json must contain a JSON object")
+            encoding['freeLayers'] = free_layers
+            encoding['defaultValues'] = defaults
+            text_block.clear()
+            text_block.write(json.dumps(encoding, separators=(',', ':')))
+            mapping['anim_enc.json'] = text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene['cpm_anim_free_layers'] = json.dumps(free_layers, separators=(',', ':'))
+            scene['cpm_anim_default_values'] = json.dumps(defaults, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, "Could not update anim_enc.json: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Updated CPM animation layer encoding")
+        return {'FINISHED'}
+
+
 def _cpm_animation_link_targets(self, context):
     scene = context.scene if context is not None else bpy.context.scene
     try:
@@ -1877,6 +1990,7 @@ class CPMAnimationPanel(Panel):
         layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
         layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
+        layout.operator(CPMEditAnimationEncoding.bl_idname, icon='MOD_DATA_TRANSFER')
         try:
             _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
             frame_count = len(animation_doc['frames'])
@@ -2002,6 +2116,7 @@ classes = [
     CPMElementPropertiesPanel,
     CPMCreateAnimation,
     CPMLinkAnimationStage,
+    CPMEditAnimationEncoding,
     CPMEditAnimationComponent,
     CPMCopyAnimationComponent,
     CPMPasteAnimationComponent,
