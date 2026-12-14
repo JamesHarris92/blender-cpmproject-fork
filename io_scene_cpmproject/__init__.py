@@ -180,6 +180,9 @@ class CPMStopAnimationPreview(Operator):
             for track in animation_data.nla_tracks:
                 if any(strip.action and strip.action.get("cpm_animation_file") for strip in track.strips):
                     track.mute = True
+                    for strip in track.strips:
+                        if strip.action and strip.action.get("cpm_animation_file"):
+                            strip.use_animated_time = False
                     muted += 1
         self.report({'INFO'}, "Muted {} CPM animation track(s)".format(muted))
         return {'FINISHED'}
@@ -2517,29 +2520,6 @@ def _cpm_test_layer_key(path):
     return ('cpm_test_layer_' + slug)[-120:]
 
 
-def _cpm_value_layer_items(self, context):
-    scene = context.scene if context is not None else bpy.context.scene
-    try:
-        layer_map = json.loads(scene.get('cpm_test_layer_map', '{}'))
-        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
-    except (TypeError, ValueError):
-        return [('NONE', "No value layers", "Refresh animation test controls first")]
-    items = []
-    for path, key in sorted(layer_map.items()):
-        text_name = mapping.get(path, '')
-        text_block = bpy.data.texts.get(text_name) if text_name else None
-        if text_block is None:
-            continue
-        try:
-            data = json.loads(text_block.as_string())
-            family, visible = _cpm_animation_family(data)
-            if family == 'VALUE_LAYER':
-                items.append((path, visible[:60], path))
-        except (TypeError, ValueError):
-            continue
-    return items or [('NONE', "No value layers", "No value-layer animations are available")]
-
-
 class CPMRefreshAnimationTestControls(Operator):
     """Create Blender scene controls for all CPM custom animation layers."""
     bl_idname = "minecraft.refresh_cpm_animation_test_controls"
@@ -2577,17 +2557,6 @@ class CPMRefreshAnimationTestControls(Operator):
                 except (AttributeError, TypeError, ValueError):
                     pass
             scene['cpm_test_layer_map'] = json.dumps(layer_map, separators=(',', ':'))
-            if layer_map and scene.cpm_test_value_layer_selected == 'NONE':
-                value_paths = []
-                for path in layer_map:
-                    text_name = mapping.get(path, '')
-                    text_block = bpy.data.texts.get(text_name) if text_name else None
-                    if text_block is not None:
-                        data = json.loads(text_block.as_string())
-                        if _cpm_animation_family(data)[0] == 'VALUE_LAYER':
-                            value_paths.append(path)
-                if value_paths:
-                    scene.cpm_test_value_layer_selected = sorted(value_paths)[0]
         except (TypeError, ValueError, KeyError) as exc:
             self.report({'ERROR'}, "Could not refresh animation test controls: " + str(exc))
             return {'CANCELLED'}
@@ -2641,9 +2610,9 @@ class CPMApplyAnimationTestState(Operator):
                     active_paths.add(path)
                 if effect != 'NONE' and pose_name == effect:
                     active_paths.add(path)
-                if scene.cpm_test_parrot_left and pose_name == 'PARROT' and 'left' in filename:
+                if scene.cpm_test_parrot_left and pose_name == 'PARROT_LEFT':
                     active_paths.add(path)
-                if scene.cpm_test_parrot_right and pose_name == 'PARROT' and 'right' in filename:
+                if scene.cpm_test_parrot_right and pose_name == 'PARROT_RIGHT':
                     active_paths.add(path)
             if path.startswith('animations/g_'):
                 tb = bpy.data.texts.get(text_name)
@@ -2661,12 +2630,6 @@ class CPMApplyAnimationTestState(Operator):
                         active_paths.add(path)
                     elif family == 'VALUE_LAYER':
                         active_paths.add(path)
-                elif family in {'SETUP', 'FINISH'} and selected_doc is not None:
-                    selected_family, selected_visible = _cpm_animation_family(selected_doc)
-                    target = visible.split(':', 1)
-                    selected_id = selected_visible.split('#', 1)[0]
-                    if len(target) == 2 and target[0] == 'g' and target[1] == selected_id:
-                        active_paths.add(path)
 
         for obj in scene.objects:
             if obj.animation_data is None:
@@ -2678,25 +2641,79 @@ class CPMApplyAnimationTestState(Operator):
                 if files:
                     track.mute = not bool(files.intersection(active_paths))
 
-        value_path = str(scene.cpm_test_value_layer_selected)
-        if value_path != 'NONE' and value_path in layer_map:
-            key = layer_map[value_path]
-            value = max(0.0, min(1.0, float(scene.get(key, 0.0))))
-            text_name = mapping.get(value_path, '')
+        value_layer_progress = {}
+        for path, key in layer_map.items():
+            text_name = mapping.get(path, '')
             text_block = bpy.data.texts.get(text_name) if text_name else None
-            if text_block is not None:
+            if text_block is None:
+                continue
+            try:
                 data = json.loads(text_block.as_string())
-                frames = data.get('frames', [])
-                actions = [a for a in bpy.data.actions if a.get('cpm_animation_file') == value_path]
-                if frames and actions:
-                    fps = float(actions[0].get('cpm_animation_fps', scene.render.fps))
+                family, _visible = _cpm_animation_family(data)
+                if family == 'VALUE_LAYER':
+                    value_layer_progress[path] = max(0.0, min(1.0, float(scene.get(
+                        key, data.get('layerDefault', 0.0)))))
+            except (TypeError, ValueError):
+                continue
+        for obj in scene.objects:
+            if obj.animation_data is None:
+                continue
+            for track in obj.animation_data.nla_tracks:
+                for strip in track.strips:
+                    action = strip.action
+                    path = action.get('cpm_animation_file') if action else None
+                    if path not in value_layer_progress:
+                        continue
+                    text_name = mapping.get(path, '')
+                    text_block = bpy.data.texts.get(text_name) if text_name else None
+                    if text_block is None:
+                        continue
+                    data = json.loads(text_block.as_string())
+                    frames = data.get('frames', [])
+                    if not frames:
+                        continue
+                    fps = float(action.get('cpm_animation_fps', scene.render.fps))
                     duration = max(1.0, float(data.get('duration', 0) or 1))
                     end_frame = 1.0 + duration / 1000.0 * fps
-                    dd = int(value * 1000.0)
-                    step = (dd % 1001) / 1001.0
-                    target = 1.0 + (end_frame - 1.0) * step
-                    frame = int(math.floor(target))
-                    scene.frame_set(frame, subframe=target - frame)
+                    dd = int(value_layer_progress[path] * 1000.0)
+                    step = (dd % 1001) / 1001.0 * len(frames)
+                    target = 1.0 + (end_frame - 1.0) * step / len(frames)
+                    strip.use_animated_time = True
+                    strip.use_animated_time_cyclic = False
+                    strip.strip_time = target
+        active_link_ids = set()
+        for active_path in active_paths:
+            filename = active_path.rsplit('/', 1)[-1]
+            text_name = mapping.get(active_path, '')
+            text_block = bpy.data.texts.get(text_name) if text_name else None
+            if filename.startswith('v_'):
+                pose_name = _cpm_vanilla_pose_from_filename(filename)
+                if pose_name:
+                    active_link_ids.add('p:' + pose_name.lower())
+            elif filename.startswith('c_') and text_block is not None:
+                try:
+                    active_link_ids.add('c:' + str(json.loads(text_block.as_string()).get('name', '')))
+                except (TypeError, ValueError):
+                    pass
+            elif filename.startswith('g_') and text_block is not None:
+                try:
+                    family, visible = _cpm_animation_family(json.loads(text_block.as_string()))
+                    if family not in {'SETUP', 'FINISH'}:
+                        active_link_ids.add('g:' + visible.split('#', 1)[0])
+                except (TypeError, ValueError):
+                    pass
+        for path, text_name in mapping.items():
+            if not path.startswith('animations/g_'):
+                continue
+            text_block = bpy.data.texts.get(text_name)
+            if text_block is None:
+                continue
+            try:
+                family, visible = _cpm_animation_family(json.loads(text_block.as_string()))
+                if family in {'SETUP', 'FINISH'} and visible in active_link_ids:
+                    active_paths.add(path)
+            except (TypeError, ValueError):
+                continue
         scene['cpm_test_active_animations'] = json.dumps(sorted(active_paths), separators=(',', ':'))
         self.report({'INFO'}, "Applied CPM test state to {} animation file(s)".format(len(active_paths)))
         return {'FINISHED'}
@@ -2823,9 +2840,6 @@ class CPMAnimationTestPanel(Panel):
                 if family in {'LAYER', 'VALUE_LAYER'}:
                     layer_box.prop(scene, '["' + key + '"]', text=visible,
                                    slider=(family == 'VALUE_LAYER'))
-            value_items = _cpm_value_layer_items(None, context)
-            if value_items and value_items[0][0] != 'NONE':
-                layer_box.prop(scene, "cpm_test_value_layer_selected", text="Scrub Value Layer")
             layer_box.operator(CPMRefreshAnimationTestControls.bl_idname, text="Refresh Layer List",
                                icon='FILE_REFRESH')
         layout.operator(CPMApplyAnimationTestState.bl_idname, icon='CHECKMARK')
@@ -2871,8 +2885,6 @@ def register():
     bpy.types.Scene.cpm_test_effect = EnumProperty(name="Effect", items=_CPM_TEST_EFFECT_ITEMS, default='NONE')
     bpy.types.Scene.cpm_test_parrot_left = BoolProperty(name="Left Parrot", default=False)
     bpy.types.Scene.cpm_test_parrot_right = BoolProperty(name="Right Parrot", default=False)
-    bpy.types.Scene.cpm_test_value_layer_selected = EnumProperty(
-        name="Value Layer", items=_cpm_value_layer_items)
     for cls in classes:
         bpy.utils.register_class(cls)
 
@@ -2893,7 +2905,6 @@ def unregister():
     for prop_name in (
         "cpm_test_pose", "cpm_test_left_hand", "cpm_test_right_hand",
         "cpm_test_effect", "cpm_test_parrot_left", "cpm_test_parrot_right",
-        "cpm_test_value_layer_selected",
     ):
         if hasattr(bpy.types.Scene, prop_name):
             delattr(bpy.types.Scene, prop_name)
