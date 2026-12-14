@@ -29,7 +29,7 @@ Branch: `rebuild/six-batch`.
 
 ## 10A exact source/build
 
-- Final source commit for this checkpoint: `da88a326db2c6f6e28bcbdba1ff9754db3d6e677`.
+- Final source commit for this checkpoint: `030adc44381fe125265155ba2ee8d69f8b14bbfb`.
 - CI run: `49262444238` — passed Python compile and exact-branch package.
 - Installable artifact: `cpmproject-addon-batch10a.zip`.
 - SHA-256: `b04bf625b5d1f2833e6e0cc4695055589340c8d735131d85d0bfc44b270e00ca`.
