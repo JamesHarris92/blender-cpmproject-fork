@@ -3,7 +3,7 @@
 import bpy
 import json
 from bpy_extras.io_utils import ImportHelper, ExportHelper
-from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty
+from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty, FloatProperty
 from bpy.types import Operator, Panel
 
 from . import import_cpmproject
@@ -385,6 +385,12 @@ class CPMAddCubeElement(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     name: StringProperty(name="Element Name", default="New CPM Cube", maxlen=128)
+    size_x: FloatProperty(name="Width", default=1.0, min=0.001, max=256.0)
+    size_y: FloatProperty(name="Height", default=1.0, min=0.001, max=256.0)
+    size_z: FloatProperty(name="Depth", default=1.0, min=0.001, max=256.0)
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
 
     @classmethod
     def poll(cls, context):
@@ -422,7 +428,7 @@ class CPMAddCubeElement(Operator):
         try:
             cube = import_cpmproject.add_cube(
                 [0.0, 0.0, 0.0], [0.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], 0.0, name, False)
+                [0.0, 0.0, 0.0], [self.size_x, self.size_y, self.size_z], 0.0, name, False)
             cube.parent = parent
             # CPM child transforms are local to their parent. A zero local
             # transform matches the zero pos/offset/rotation in source JSON.
@@ -440,7 +446,7 @@ class CPMAddCubeElement(Operator):
                 'pos': {'x': 0.0, 'y': 0.0, 'z': 0.0},
                 'offset': {'x': 0.0, 'y': 0.0, 'z': 0.0},
                 'rotation': {'x': 0.0, 'y': 0.0, 'z': 0.0},
-                'size': {'x': 1.0, 'y': 1.0, 'z': 1.0},
+                'size': {'x': float(self.size_x), 'y': float(self.size_y), 'z': float(self.size_z)},
                 'u': 0, 'v': 0, 'mirror': False, 'mcScale': 0.0,
                 'show': True, 'texture': True, 'textureSize': 1,
                 'color': '0', 'glow': False, 'recolor': False,
