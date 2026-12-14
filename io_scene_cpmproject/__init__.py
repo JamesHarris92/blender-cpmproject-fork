@@ -1332,7 +1332,7 @@ class CPMEditAnimationMetadata(Operator):
             return {'CANCELLED'}
         self.family, visible_name = _cpm_animation_family(data)
         self.name = visible_name
-        if not path.startswith('g_'):
+        if not path.rsplit('/', 1)[-1].startswith('g_'):
             self.family = 'GESTURE'
             self.name = str(data.get('name', 'Animation'))
         self.duration = max(1, int(data.get('duration', 1000) or 1000))
@@ -1369,7 +1369,7 @@ class CPMEditAnimationMetadata(Operator):
         duration_changed = abs(duration_ratio - 1.0) > 1e-8
         values = {
             'name': (_cpm_encode_animation_name(self.name, self.family)
-                     if path.startswith('g_') else self.name.strip()),
+                     if path.rsplit('/', 1)[-1].startswith('g_') else self.name.strip()),
             'duration': int(self.duration),
             'priority': int(self.priority),
             'loop': bool(self.loop),
