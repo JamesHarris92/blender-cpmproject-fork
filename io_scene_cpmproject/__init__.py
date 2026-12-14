@@ -2788,10 +2788,53 @@ class CPMAnimationTestPanel(Panel):
     def draw(self, context):
         layout = self.layout
         scene = context.scene
+        layout.prop(scene, "cpm_animation_selected", text="Animation")
+        box = layout.box()
+        box.label(text="Pose and Gesture Context")
+        box.prop(scene, "cpm_test_pose")
+        row = box.row(align=True)
+        row.prop(scene, "cpm_test_left_hand")
+        row.prop(scene, "cpm_test_right_hand")
+        box.prop(scene, "cpm_test_effect")
+        row = box.row(align=True)
+        row.prop(scene, "cpm_test_parrot_left")
+        row.prop(scene, "cpm_test_parrot_right")
+
+        layer_box = layout.box()
+        layer_box.label(text="Custom Layers")
+        try:
+            layer_map = json.loads(scene.get('cpm_test_layer_map', '{}'))
+        except (TypeError, ValueError):
+            layer_map = {}
+        if not layer_map:
+            layer_box.operator(CPMRefreshAnimationTestControls.bl_idname, icon='FILE_REFRESH')
+        else:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            for path, key in sorted(layer_map.items()):
+                text_name = mapping.get(path, '')
+                text_block = bpy.data.texts.get(text_name) if text_name else None
+                if text_block is None:
+                    continue
+                try:
+                    data = json.loads(text_block.as_string())
+                    family, visible = _cpm_animation_family(data)
+                except (TypeError, ValueError):
+                    continue
+                if family in {'LAYER', 'VALUE_LAYER'}:
+                    layer_box.prop(scene, '["' + key + '"]', text=visible,
+                                   slider=(family == 'VALUE_LAYER'))
+            value_items = _cpm_value_layer_items(None, context)
+            if value_items and value_items[0][0] != 'NONE':
+                layer_box.prop(scene, "cpm_test_value_layer_selected", text="Scrub Value Layer")
+            layer_box.operator(CPMRefreshAnimationTestControls.bl_idname, text="Refresh Layer List",
+                               icon='FILE_REFRESH')
+        layout.operator(CPMApplyAnimationTestState.bl_idname, icon='CHECKMARK')
+
         try:
             _path, _text, animation = _cpm_selected_animation_document(scene)
             count = len(animation.get('frames', []))
             if count:
+                layout.separator()
                 layout.label(text="Frame {} of {}".format(
                     min(max(0, int(scene.cpm_animation_frame_index)), count - 1) + 1, count))
                 layout.prop(scene, "cpm_animation_frame_index", text="Progress", slider=True)
