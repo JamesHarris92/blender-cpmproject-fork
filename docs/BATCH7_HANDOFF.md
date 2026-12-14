@@ -51,3 +51,20 @@ Continue Batch 7:
 2. Complete source-versioned root/child property inventory and missing field bindings.
 3. Resolve root and nested scaling through CPM-compatible transform math; retain guards until round-trip fixtures pass.
 4. Add real geometry fixtures and tests for pivots, offsets, rotations, nested transforms, and custom roots.
+
+
+## Follow-on hierarchy tools — 2026-12-13
+
+Implementation commit: dac7adfcc5c0b64eda1bbb76d85f8ed791e57b8d
+
+Added to the CPM sidebar:
+- Visibility toggle writes the CPM hidden flag into the element source JSON and applies Blender viewport/render visibility.
+- Lock toggle writes CPM lock metadata and applies Blender's selection lock.
+- Reparent operation accepts one selected child and an active CPM parent from the same import; it preserves the child's world transform and rejects ancestor cycles.
+
+Validation:
+- GitHub Actions source validation for dac7adfcc5c0b64eda1bbb76d85f8ed791e57b8d completed successfully.
+- These new operators have not yet been exercised in Blender runtime or round-trip tested. The earlier ZIP and desktop tests above apply to commit 5fb3681, not this follow-on commit.
+- No Android test has been performed.
+
+Known caution: reparent currently updates Blender parenting and cpm_index while preserving the visual world transform. The source JSON transform conversion and CPM export hierarchy semantics still require a real-project round-trip test before this operation is considered fully parity-safe.
