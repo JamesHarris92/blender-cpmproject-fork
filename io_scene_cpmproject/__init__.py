@@ -1095,7 +1095,7 @@ class CPMCreateAnimation(Operator):
         items=[(v, v.replace('_', ' ').title(), "") for v in _CPM_VANILLA_POSES],
         default='STANDING')
     duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
-    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=1000)
+    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=10000)
 
     def draw(self, context):
         self.layout.prop(self, "family")
@@ -2963,12 +2963,12 @@ _CPM_TEST_POSE_ITEMS += [(v, v.replace('_', ' ').title(), "") for v in _CPM_VANI
 _CPM_TEST_HAND_ITEMS = [('NONE', "None", "")] + [
     (v, v.replace('_', ' ').title(), "")
     for v in _CPM_VANILLA_POSES
-    if v.endswith('_LEFT') or v.endswith('_CH_LEFT')
+    if (v.endswith('_LEFT') or v.endswith('_CH_LEFT')) and v not in {'PARROT_LEFT'}
 ]
 _CPM_TEST_RIGHT_HAND_ITEMS = [('NONE', "None", "")] + [
     (v, v.replace('_', ' ').title(), "")
     for v in _CPM_VANILLA_POSES
-    if v.endswith('_RIGHT') or v.endswith('_CH_RIGHT')
+    if (v.endswith('_RIGHT') or v.endswith('_CH_RIGHT')) and v not in {'PARROT_RIGHT'}
 ]
 _CPM_TEST_EFFECT_ITEMS = [
     ('NONE', "None", ""), ('HURT', "Hurt", ""), ('ON_FIRE', "On Fire", ""),
@@ -3367,7 +3367,7 @@ def register():
     import_cpmproject.ensure_cpm_texture_animation_handler()
     bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
         name="Preview CPM Animated Textures", default=False)
-    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999, update=_cpm_animation_frame_index_update)
+    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=1000000, update=_cpm_animation_frame_index_update)
     bpy.types.Scene.cpm_animation_selected = EnumProperty(
         name="CPM Animation", description="Animation imported from the CPM project",
         items=_cpm_animation_items)
