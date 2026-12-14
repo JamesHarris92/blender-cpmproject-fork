@@ -1120,6 +1120,117 @@ class CPMDuplicateAnimation(Operator):
         return {'FINISHED'}
 
 
+class CPMEditAnimationMetadata(Operator):
+    """Edit CPM animation document metadata and synchronize its imported Actions."""
+    bl_idname = "minecraft.edit_cpm_animation_metadata"
+    bl_label = "Edit CPM Animation Metadata"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Name", default="Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    priority: IntProperty(name="Priority", default=0, min=-1000, max=1000)
+    loop: BoolProperty(name="Loop", default=False)
+    additive: BoolProperty(name="Additive", default=False)
+    interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
+    order: IntProperty(name="Order", default=0, min=-10000, max=10000)
+    is_property: BoolProperty(name="Property Animation", default=False)
+    command: BoolProperty(name="Command", default=False)
+    layer_controlled: BoolProperty(name="Layer Controlled", default=False)
+    max_value: IntProperty(name="Maximum Value", default=100, min=-1000000, max=1000000)
+    interpolate_val: BoolProperty(name="Interpolate Value", default=False)
+    must_finish: BoolProperty(name="Must Finish", default=False)
+    hidden: BoolProperty(name="Hidden", default=False)
+
+    def _read_document(self, scene):
+        path = getattr(scene, 'cpm_animation_selected', '')
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if not path or text_block is None:
+            raise ValueError("Selected CPM animation document is unavailable")
+        data = json.loads(text_block.as_string())
+        if not isinstance(data, dict):
+            raise ValueError("Selected CPM animation document must be an object")
+        return path, text_block, data
+
+    @classmethod
+    def poll(cls, context):
+        try:
+            path = getattr(context.scene, 'cpm_animation_selected', '')
+            mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
+            text_name = mapping.get(path, '')
+            return bool(path and text_name and bpy.data.texts.get(text_name))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
+
+    def invoke(self, context, event):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.name = str(data.get('name', 'Animation'))
+        self.duration = max(1, int(data.get('duration', 1000) or 1000))
+        self.priority = int(data.get('priority', 0) or 0)
+        self.loop = bool(data.get('loop', False))
+        self.additive = bool(data.get('additive', False))
+        self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.layer_default = int(data.get('layerDefault', 0) or 0)
+        self.order = int(data.get('order', 0) or 0)
+        self.is_property = bool(data.get('isProperty', False))
+        self.command = bool(data.get('command', False))
+        self.layer_controlled = bool(data.get('layerControlled', False))
+        self.max_value = int(data.get('maxValue', 100) or 0)
+        self.interpolate_val = bool(data.get('interpolateVal', False))
+        self.must_finish = bool(data.get('mustFinish', False))
+        self.hidden = bool(data.get('hidden', False))
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def execute(self, context):
+        try:
+            path, text_block, data = self._read_document(context.scene)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        if not self.name.strip() or self.duration <= 0 or not self.interpolator.strip():
+            self.report({'ERROR'}, "Animation name, duration, and interpolator are required")
+            return {'CANCELLED'}
+
+        values = {
+            'name': self.name.strip(),
+            'duration': int(self.duration),
+            'priority': int(self.priority),
+            'loop': bool(self.loop),
+            'additive': bool(self.additive),
+            'interpolator': self.interpolator.strip(),
+            'layerDefault': int(self.layer_default),
+            'order': int(self.order),
+            'isProperty': bool(self.is_property),
+            'command': bool(self.command),
+            'layerControlled': bool(self.layer_controlled),
+            'maxValue': int(self.max_value),
+            'interpolateVal': bool(self.interpolate_val),
+            'mustFinish': bool(self.must_finish),
+            'hidden': bool(self.hidden),
+        }
+        data.update(values)
+        text_block.clear()
+        text_block.write(json.dumps(data, separators=(',', ':')))
+
+        import_id = str(context.scene.get('cpm_import_id', ''))
+        for action in bpy.data.actions:
+            if action.get('cpm_animation_file') != path:
+                continue
+            if import_id and action.get('cpm_import_id', '') != import_id:
+                continue
+            action['cpm_animation_duration_ms'] = int(self.duration)
+            for key, value in values.items():
+                action['cpm_meta_' + key] = value
+        self.report({'INFO'}, "Updated metadata for " + self.name.strip())
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -1132,6 +1243,7 @@ class CPMAnimationPanel(Panel):
         layout = self.layout
         layout.prop(context.scene, "cpm_animation_selected", text="Animation")
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
+        layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
         try:
             validation = json.loads(context.scene.get("cpm_animation_validation_summary", "{}"))
         except (TypeError, ValueError):
@@ -1221,6 +1333,7 @@ classes = [
     CPMDeleteElement,
     CPMElementPropertiesPanel,
     CPMDuplicateAnimation,
+    CPMEditAnimationMetadata,
     CPMAnimationPanel,
     CPMToggleTextureAnimationPreview,
 ]
