@@ -541,14 +541,20 @@ class CPMCenterElementPivot(Operator):
             self.report({'ERROR'}, "CPM source JSON must be an object")
             return {'CANCELLED'}
 
-        imported_location = list(obj.get('cpm_import_location', obj.location))
-        with bpy.context.temp_override(
-                object=obj, active_object=obj,
-                selected_objects=[obj], selected_editable_objects=[obj]):
-            result = bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
-        if 'FINISHED' not in result:
-            self.report({'ERROR'}, "Blender could not move the element origin")
+        if mesh.shape_keys is not None:
+            self.report({'ERROR'}, "Pivot editing for shape-key meshes is not yet supported")
             return {'CANCELLED'}
+        imported_location = list(obj.get('cpm_import_location', obj.location))
+        # Move the mesh coordinates and compensate the object transform directly.
+        # Unlike the UI origin operator, this preserves world vertices for parented,
+        # rotated, and scaled elements in background and interactive contexts.
+        from mathutils import Vector
+        local_center = Vector(center)
+        parent_space_delta = obj.matrix_basis.to_3x3() @ local_center
+        for vertex in mesh.vertices:
+            vertex.co -= local_center
+        mesh.update()
+        obj.location = Vector(obj.location) + parent_space_delta
         new_location = list(obj.location)
         total_delta = [new_location[i] - float(imported_location[i]) for i in range(3)]
 
