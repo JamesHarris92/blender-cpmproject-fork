@@ -222,3 +222,13 @@ For each feature group:
 - [ ] Android install, UI and performance validation remain open.
 
 - [x] Root Element Properties panel now exposes explicit visibility and lock controls; both were exercised against the Death Claw fixture and their CPM source JSON fields verified.
+
+## Batch 7C/7D acceptance — CPM cube creation (Blender 5.3.0)
+- [x] Create a CPM cube beneath an imported root or element.
+- [x] Author element name and independent width/height/depth through a creation dialog.
+- [x] Assign a fresh storeID and initialize CPM source JSON, hierarchy order, mesh signature, UV baseline, face-visibility baseline, and transform baselines.
+- [x] Verify non-unit dimensions (2 × 3 × 4) in exported config.json.
+- [x] Install exact CI artifact through Blender Preferences, enable add-on, import Death Claw, create element, export, and re-import in a fresh Blender process.
+- [x] Verify created element appears once in exported hierarchy and survives re-import under the selected parent.
+- [~] Arbitrary Edit Mode topology/vertex authoring, pivot editing, and full nested/root scale semantics remain unsupported.
+- [ ] Android install/runtime/performance tests are deferred to user device testing.
