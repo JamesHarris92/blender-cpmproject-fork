@@ -753,18 +753,14 @@ def add_child(child_obj, data, depth=0):
                 child_data[json_key] = value
             elif value != child_defaults[json_key]:
                 child_data[json_key] = value
-    if 'rscale' in child_data:
-        original = child_data['rscale']
-        original_values = [float(original.get(k, 1.0)) for k in ('x', 'y', 'z')]
-        current_values = list(child_obj.get('cpm_rscale', original_values))
+    for json_key, prop_key in (('rscale', 'cpm_rscale'), ('scale', 'cpm_mesh_scale')):
+        original = child_data.get(json_key, {})
+        original_values = [float(original.get(k, 1.0)) for k in ('x', 'y', 'z')] if isinstance(original, dict) else [1.0, 1.0, 1.0]
+        current_values = list(child_obj.get(prop_key, original_values))
+        if len(current_values) != 3:
+            raise ValueError('CPM {} must contain exactly three values on {}'.format(prop_key, child_obj.name))
         if any(abs(float(current_values[i]) - original_values[i]) > 1e-7 for i in range(3)):
-            child_data['rscale'] = to_vec3(current_values)
-    if 'scale' in child_data:
-        original = child_data['scale']
-        original_values = [float(original.get(k, 1.0)) for k in ('x', 'y', 'z')]
-        current_values = list(child_obj.get('cpm_mesh_scale', original_values))
-        if any(abs(float(current_values[i]) - original_values[i]) > 1e-7 for i in range(3)):
-            child_data['scale'] = to_vec3(current_values)
+            child_data[json_key] = to_vec3([float(value) for value in current_values])
     face_uv_json = child_obj.get('cpm_face_uv', '')
     if face_uv_json:
         try:
