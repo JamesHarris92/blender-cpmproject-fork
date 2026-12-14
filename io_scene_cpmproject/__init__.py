@@ -522,6 +522,11 @@ class CPMCenterElementPivot(Operator):
         if len(mesh.vertices) != 8 or len(mesh.polygons) != 6 or any(len(poly.vertices) != 4 for poly in mesh.polygons):
             self.report({'ERROR'}, "Pivot editing requires an original six-face CPM cube")
             return {'CANCELLED'}
+        basis = obj.matrix_basis.to_3x3()
+        if any(abs(float(basis[row][column]) - (1.0 if row == column else 0.0)) > 1e-6
+               for row in range(3) for column in range(3)):
+            self.report({'ERROR'}, "Center Pivot currently requires zero local rotation and unit object scale")
+            return {'CANCELLED'}
 
         coordinates = [[float(vertex.co[axis]) for axis in range(3)] for vertex in mesh.vertices]
         center = [
