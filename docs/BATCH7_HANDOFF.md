@@ -184,3 +184,28 @@ Blender 5.3.0 desktop/headless tests against exact artifact:
 - CI Python compilation and exact-source ZIP packaging passed.
 
 Scope remains deliberately limited to axis-aligned rectangular CPM cube geometry with unchanged face topology. Arbitrary mesh topology, bevels, non-box shapes, and pivot/origin editing remain outstanding. Android testing is deferred to the user.
+
+## Batch 7F — CPM scale preview and export — 2026-12-14
+
+Implementation commits:
+- e0783e152f02beb83d83aebbe13eef5c73b429d9 — export non-default scale/rscale keys even when absent in source.
+- 4295d2bc911dde93dc880ecae856158c64a3c15a — add Apply CPM Scale Properties operator.
+- CI run 371 passed and produced the exact artifact.
+
+Added:
+- Apply CPM Scale Properties synchronizes editable CPM mesh scale and render scale vectors into the Blender viewport.
+- It updates the import-scale baseline so export does not double-bake the same scale change into cube dimensions.
+- Export now writes non-default scale/rscale values even when those keys were absent in the original CPM element JSON.
+- The operator is limited to leaf mesh elements; scaling a parent with descendants remains guarded.
+
+Exact CI artifact:
+- `cpmproject-addon-batch7f-scale-preview.zip`
+- SHA-256: `062bbdb72c98c8a40cc33ad291350e2ce3cfa53c596ab690e6b6f1b0be5f580f`
+
+Blender 5.3.0 desktop/headless tests against the exact artifact:
+- Preferences install and add-on enable passed.
+- Edited a Death Claw leaf element's scale properties to mesh scale (2,1,1) and render scale (1,1.5,1).
+- Verified viewport object scale became (2,1.5,1), with import baseline updated.
+- Simulated source elements where scale and rscale keys were absent; export correctly added both fields without changing base size.
+- Fresh Blender process re-imported the exported project and restored object scale (2,1.5,1) and both CPM scale vectors.
+- No Android test; user will test Android independently.
