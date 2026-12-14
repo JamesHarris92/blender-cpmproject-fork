@@ -1132,6 +1132,7 @@ class CPMEditAnimationMetadata(Operator):
     loop: BoolProperty(name="Loop", default=False)
     additive: BoolProperty(name="Additive", default=False)
     interpolator: StringProperty(name="Interpolator", default="linear_single", maxlen=64)
+    group: StringProperty(name="Group", default="", maxlen=128)
     layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
     order: IntProperty(name="Order", default=0, min=-10000, max=10000)
     is_property: BoolProperty(name="Property Animation", default=False)
@@ -1176,6 +1177,7 @@ class CPMEditAnimationMetadata(Operator):
         self.loop = bool(data.get('loop', False))
         self.additive = bool(data.get('additive', False))
         self.interpolator = str(data.get('interpolator', 'linear_single'))
+        self.group = str(data.get('group', '') or '')
         self.layer_default = int(data.get('layerDefault', 0) or 0)
         self.order = int(data.get('order', 0) or 0)
         self.is_property = bool(data.get('isProperty', False))
@@ -1207,6 +1209,7 @@ class CPMEditAnimationMetadata(Operator):
             'loop': bool(self.loop),
             'additive': bool(self.additive),
             'interpolator': self.interpolator.strip(),
+            'group': self.group.strip(),
             'layerDefault': int(self.layer_default),
             'order': int(self.order),
             'isProperty': bool(self.is_property),
