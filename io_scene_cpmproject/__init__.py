@@ -542,8 +542,13 @@ class CPMCenterElementPivot(Operator):
             return {'CANCELLED'}
 
         imported_location = list(obj.get('cpm_import_location', obj.location))
-        old_location = list(obj.location)
-        bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+        with bpy.context.temp_override(
+                object=obj, active_object=obj,
+                selected_objects=[obj], selected_editable_objects=[obj]):
+            result = bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+        if 'FINISHED' not in result:
+            self.report({'ERROR'}, "Blender could not move the element origin")
+            return {'CANCELLED'}
         new_location = list(obj.location)
         total_delta = [new_location[i] - float(imported_location[i]) for i in range(3)]
 
