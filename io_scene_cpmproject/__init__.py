@@ -107,6 +107,47 @@ def _cpm_animation_items(scene, context):
     return _CPM_ANIMATION_ITEMS
 
 
+_CPM_TEST_TRANSFORM_SNAPSHOT_KEY = 'cpm_animation_test_transform_snapshot'
+
+
+def _cpm_capture_animation_test_transforms(scene):
+    if scene.get(_CPM_TEST_TRANSFORM_SNAPSHOT_KEY):
+        return
+    snapshot = {}
+    for obj in scene.objects:
+        if not obj.get('cpm_import_id'):
+            continue
+        snapshot[obj.name] = {
+            'location': list(obj.location),
+            'rotation_euler': list(obj.rotation_euler),
+            'scale': list(obj.scale),
+        }
+    scene[_CPM_TEST_TRANSFORM_SNAPSHOT_KEY] = json.dumps(snapshot, separators=(',', ':'))
+
+
+def _cpm_restore_animation_test_transforms(scene, clear=False):
+    raw = scene.get(_CPM_TEST_TRANSFORM_SNAPSHOT_KEY)
+    if not raw:
+        return False
+    try:
+        snapshot = json.loads(raw)
+    except (TypeError, ValueError):
+        snapshot = {}
+    for name, transform in snapshot.items():
+        obj = scene.objects.get(name)
+        if obj is None:
+            continue
+        try:
+            obj.location = transform.get('location', obj.location)
+            obj.rotation_euler = transform.get('rotation_euler', obj.rotation_euler)
+            obj.scale = transform.get('scale', obj.scale)
+        except (TypeError, ValueError, ReferenceError):
+            continue
+    if clear and _CPM_TEST_TRANSFORM_SNAPSHOT_KEY in scene:
+        del scene[_CPM_TEST_TRANSFORM_SNAPSHOT_KEY]
+    return True
+
+
 class CPMPreviewAnimation(Operator):
     """Preview the selected CPM animation using its imported NLA tracks"""
     bl_idname = "minecraft.preview_cpm_animation"
@@ -120,6 +161,7 @@ class CPMPreviewAnimation(Operator):
             self.report({'WARNING'}, "No CPM animation is available")
             return {'CANCELLED'}
 
+        _cpm_capture_animation_test_transforms(scene)
         matched = 0
         start = None
         end = None
@@ -185,6 +227,7 @@ class CPMStopAnimationPreview(Operator):
                         if strip.action and strip.action.get("cpm_animation_file"):
                             strip.use_animated_time = False
                     muted += 1
+        _cpm_restore_animation_test_transforms(context.scene, clear=True)
         context.scene.frame_set(context.scene.frame_current)
         context.view_layer.update()
         self.report({'INFO'}, "Muted {} CPM animation track(s)".format(muted))
@@ -2843,6 +2886,14 @@ class ExportCPMProject(Operator, ExportHelper):
     def execute(self, context):
         args = self.as_keywords()
         track_states = []
+        transform_states = {
+            obj.name: {
+                'location': list(obj.location),
+                'rotation_euler': list(obj.rotation_euler),
+                'scale': list(obj.scale),
+            }
+            for obj in context.scene.objects if obj.get('cpm_import_id')
+        }
         try:
             for obj in context.scene.objects:
                 if obj.animation_data is None:
@@ -2852,10 +2903,21 @@ class ExportCPMProject(Operator, ExportHelper):
                            for strip in track.strips):
                         track_states.append((track, bool(track.mute)))
                         track.mute = True
+            _cpm_restore_animation_test_transforms(context.scene, clear=False)
             context.scene.frame_set(context.scene.frame_current)
             context.view_layer.update()
             return export_cpmproject.load(context, **args)
         finally:
+            for name, transform in transform_states.items():
+                obj = context.scene.objects.get(name)
+                if obj is None:
+                    continue
+                try:
+                    obj.location = transform['location']
+                    obj.rotation_euler = transform['rotation_euler']
+                    obj.scale = transform['scale']
+                except (ReferenceError, RuntimeError):
+                    pass
             for track, muted in track_states:
                 try:
                     track.mute = muted
@@ -2964,6 +3026,7 @@ class CPMApplyAnimationTestState(Operator):
 
     def execute(self, context):
         scene = context.scene
+        _cpm_capture_animation_test_transforms(scene)
         try:
             mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
             layer_map = json.loads(scene.get('cpm_test_layer_map', '{}'))
