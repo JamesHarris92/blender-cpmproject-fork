@@ -126,6 +126,11 @@ def _arg_default(arg):
     return None
 
 
+def _arg_storage_default(arg):
+    value = _arg_default(arg)
+    return value if str(arg.get("type", "")).upper() == "TEX" else {"value": value}
+
+
 def _store_loaded(scene, url, data):
     digest = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
     text_name = "CPM_TEMPLATE_" + digest
@@ -139,7 +144,7 @@ def _store_loaded(scene, url, data):
     values = json.loads(scene.get("cpm_template_argument_values", "{}"))
     url_values = values.setdefault(url, {})
     for arg in data.get("args", []):
-        url_values.setdefault(arg["name"], _arg_default(arg))
+        url_values.setdefault(arg["name"], _arg_storage_default(arg))
     scene["cpm_template_argument_values"] = json.dumps(values, separators=(",", ":"))
     templates = json.loads(scene.get("cpm_templates", "[]"))
     if not any(isinstance(item, dict) and item.get("link") == url for item in templates):
@@ -232,11 +237,11 @@ class CPMTemplateSaveArguments(Operator):
                     target[name] = {axis: int(scene.get(key + "_" + axis, 0))
                                     for axis in ("u", "v", "ts")}
                 elif kind == "BOOL":
-                    target[name] = bool(scene.get(key, False))
+                    target[name] = {"value": bool(scene.get(key, False))}
                 elif kind in {"FLOAT1", "FLOAT2", "ANGLE"}:
-                    target[name] = float(scene.get(key, 0.0))
+                    target[name] = {"value": float(scene.get(key, 0.0))}
                 elif kind == "COLOR":
-                    target[name] = str(scene.get(key, "ffffff")).lstrip("#")
+                    target[name] = {"value": str(scene.get(key, "ffffff")).lstrip("#")}
             scene["cpm_template_argument_values"] = json.dumps(values, separators=(",", ":"))
             templates = json.loads(scene.get("cpm_templates", "[]"))
             entry = next((item for item in templates if isinstance(item, dict) and item.get("link") == url), None)
@@ -283,7 +288,9 @@ class CPMTemplatePanel(Panel):
                 name, kind = arg["name"], str(arg["type"]).upper()
                 key = _arg_key(url, name)
                 default = _arg_default(arg)
-                value = values.get(name, default)
+                stored = values.get(name, _arg_storage_default(arg))
+                value = stored if kind == "TEX" else (
+                    stored.get("value", default) if isinstance(stored, dict) else default)
                 if kind == "TEX":
                     layout.label(text=name + " (texture region)")
                     for axis in ("u", "v", "ts"):
