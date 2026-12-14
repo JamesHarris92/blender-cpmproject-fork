@@ -1897,6 +1897,17 @@ class CPMEditAnimationEncoding(Operator):
         return {'FINISHED'}
 
 
+def _cpm_vanilla_pose_from_filename(filename):
+    stem = filename.rsplit('.', 1)[0].lower()
+    if not stem.startswith('v_'):
+        return None
+    tail = stem[2:]
+    for pose in sorted(_CPM_VANILLA_POSES, key=len, reverse=True):
+        if tail == pose.lower() or tail.startswith(pose.lower() + '_'):
+            return pose
+    return None
+
+
 def _cpm_animation_link_targets(self, context):
     scene = context.scene if context is not None else bpy.context.scene
     try:
@@ -1916,8 +1927,10 @@ def _cpm_animation_link_targets(self, context):
                 continue
             filename = path.rsplit('/', 1)[-1]
             if filename.startswith('v_'):
-                pose = filename.split('_', 2)[1]
-                link = 'p:' + pose
+                pose = _cpm_vanilla_pose_from_filename(filename)
+                if pose is None:
+                    continue
+                link = 'p:' + pose.lower()
                 label = "Pose: " + pose.replace('_', ' ').title()
             elif filename.startswith('c_'):
                 link = 'c:' + str(data.get('name', ''))
@@ -1969,8 +1982,10 @@ class CPMLinkAnimationStage(Operator):
             target = json.loads(target_text.as_string())
             filename = self.target_path.rsplit('/', 1)[-1]
             if filename.startswith('v_'):
-                pose = filename.split('_', 2)[1]
-                link = 'p:' + pose
+                pose = _cpm_vanilla_pose_from_filename(filename)
+                if pose is None:
+                    raise ValueError("Could not determine the target vanilla pose")
+                link = 'p:' + pose.lower()
             elif filename.startswith('c_'):
                 link = 'c:' + str(target.get('name', ''))
             elif filename.startswith('g_'):
@@ -2617,8 +2632,7 @@ class CPMApplyAnimationTestState(Operator):
                 continue
             filename = path.rsplit('/', 1)[-1]
             if filename.startswith('v_'):
-                parts = filename.split('_', 2)
-                pose_name = parts[1].upper() if len(parts) > 1 else ''
+                pose_name = _cpm_vanilla_pose_from_filename(filename) or ''
                 if pose != 'NONE' and pose_name == pose:
                     active_paths.add(path)
                 if left_hand != 'NONE' and pose_name == left_hand:
