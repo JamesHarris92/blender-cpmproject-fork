@@ -2504,7 +2504,6 @@ classes = [
     CPMDuplicateAnimation,
     CPMEditAnimationMetadata,
     CPMAnimationPanel,
-    CPMAnimationTestPanel,
     CPMToggleTextureAnimationPreview,
 ]
 
@@ -2576,6 +2575,8 @@ class CPMAnimationTestPanel(Panel):
         except (TypeError, ValueError):
             layout.label(text="Select an editable CPM animation", icon='INFO')
 
+
+classes.append(CPMAnimationTestPanel)
 
 def register():
     import_cpmproject.ensure_cpm_texture_animation_handler()
