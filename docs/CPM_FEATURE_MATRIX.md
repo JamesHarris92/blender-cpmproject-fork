@@ -286,3 +286,23 @@ For each feature group:
 - [x] Clear selected frame components.
 - [x] Blender 5.3.0 Death Claw synthetic frame-list regression, export and fresh-process re-import.
 - [~] Component-level editing, paste-to-all, mirror, frame scrubbing, exact interpolation and CPM test environment remain outstanding.
+
+## Batch 9 final acceptance — 2026-12-14
+
+- [x] Animation browser and document lifecycle: create, duplicate, rename, delete; all supported animation families.
+- [x] Safe setup/finish stage linking, rename propagation, duplicate-link preservation and base-delete protection.
+- [x] Complete exposed metadata editor, including group, float layer defaults, duration scaling and Action metadata sync.
+- [x] Frame-list operations: add copied/empty, delete, copy, paste, reverse, clear and frame scrubbing.
+- [x] Component authoring: add selected element, edit transforms/color/visibility, copy/paste current/all frames, mirror, delete current/all frames.
+- [x] `anim_enc.json` free skin layers/default values with unknown-field preservation.
+- [x] CPM interpolation bake: constant, linear, trig and natural-spline single/loop variants; rotation wrap handling.
+- [x] Test panel: vanilla pose, left/right held-item pose, effects, parrots, custom layer toggles and value-layer sliders.
+- [x] Test-preview transform snapshot/restore and export isolation while CPM NLA tracks are active.
+- [x] Death Claw Blender 5.3.0 regression, all interpolation modes, export and fresh-process re-import.
+- [x] Large animation stress test: 1,000 CPM frames / five Actions / 1,441 samples in ~1.13 seconds in the test environment.
+- [x] CI syntax/package validation and exact-branch installable artifact.
+
+**Final tested commit:** `796f2a2beb9a4b6b246770eed44295ddc03eba64`  
+**Artifact SHA-256:** `c6d9cd3588b674f3a963286dfffa541e3978a302f0d5514cf949a6535fa2f41a`
+
+**Status:** Batch 9 Blender authoring implementation accepted. The runtime-only limitations documented in `docs/BATCH9_HANDOFF.md` remain preview approximations/preserved-only, and Android validation is deferred. Do not mark Minecraft runtime parity or Android readiness as complete.
