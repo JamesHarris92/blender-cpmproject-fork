@@ -1313,7 +1313,7 @@ class CPMEditAnimationMetadata(Operator):
         ('FINISH', "Finish", ""),
     ], default='GESTURE')
     group: StringProperty(name="Group", default="", maxlen=128)
-    layer_default: IntProperty(name="Layer Default", default=0, min=-1000, max=1000)
+    layer_default: FloatProperty(name="Layer Default", default=0.0, min=0.0, max=1.0, precision=3)
     order: IntProperty(name="Order", default=0, min=-10000, max=10000)
     is_property: BoolProperty(name="Property Animation", default=False)
     command: BoolProperty(name="Command", default=False)
@@ -1364,7 +1364,7 @@ class CPMEditAnimationMetadata(Operator):
         if self.interpolator not in {'POLY_LOOP', 'POLY_SINGLE', 'LINEAR_LOOP', 'LINEAR_SINGLE', 'NO_INTERPOLATE', 'TRIG_LOOP', 'TRIG_SINGLE'}:
             self.interpolator = 'POLY_LOOP'
         self.group = str(data.get('group', '') or '')
-        self.layer_default = int(data.get('layerDefault', 0) or 0)
+        self.layer_default = max(0.0, min(1.0, float(data.get('layerDefault', 0.0) or 0.0)))
         self.order = int(data.get('order', 0) or 0)
         self.is_property = bool(data.get('isProperty', False))
         self.command = bool(data.get('command', False))
@@ -1437,7 +1437,7 @@ class CPMEditAnimationMetadata(Operator):
             'additive': bool(self.additive),
             'interpolator': self.interpolator.lower(),
             'group': self.group.strip(),
-            'layerDefault': int(self.layer_default),
+            'layerDefault': float(self.layer_default),
             'order': int(self.order),
             'isProperty': bool(self.is_property),
             'command': bool(self.command),
