@@ -209,3 +209,29 @@ Blender 5.3.0 desktop/headless tests against the exact artifact:
 - Simulated source elements where scale and rscale keys were absent; export correctly added both fields without changing base size.
 - Fresh Blender process re-imported the exported project and restored object scale (2,1.5,1) and both CPM scale vectors.
 - No Android test; user will test Android independently.
+
+## Batch 7G — safe pivot centering — 2026-12-14
+
+Implementation commits: 13cf258a9f8b02f4786b62f3cc594f539eaa285b through ea09f295c7edadab226353ee28f4f732b6e12e4e.
+Latest CI source validation passed; exact artifact tested.
+
+Added:
+- Center CPM Pivot action for leaf CPM cube elements.
+- Re-centers the geometry origin and synchronizes CPM pos/offset so the model's world-space geometry remains unchanged on export/re-import.
+- Uses Blender's origin relocation with a scoped object-selection override for headless operation.
+- Restricts operation to unchanged six-quad topology, zero local rotation, and unit object scale. Rotated/scaled elements are rejected rather than risking an incorrect pivot conversion.
+- Shape-key meshes are also rejected.
+
+Exact CI artifact:
+- `cpmproject-addon-batch7g-pivot-final3.zip`
+- SHA-256: `1237ac9fa1f34f36e1b733142c8d8f028b0b92aea4d6713de7ffec76ec306043`
+
+Blender 5.3.0 desktop/headless tests:
+- Installed exact artifact through Preferences.
+- Centered the Death Claw chest_ruff pivot.
+- Verified its world-space vertices were unchanged in Blender.
+- Exported and re-imported in a fresh Blender process; local geometry center remained (0,0,0), and world-space vertices matched the pre-edit coordinates.
+- Verified rotated element pivot operation is blocked with the expected guard.
+- CI Python compilation and exact-source package generation passed.
+
+Remaining: safe pivot support for rotated/scaled objects needs transform-aware fixtures; no Android testing.
