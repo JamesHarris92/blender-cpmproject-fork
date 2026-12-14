@@ -1226,6 +1226,7 @@ def load(context,
         )
 
         skin_size = [data['skinSize']['x'], data['skinSize']['y']]
+        context.scene['cpm_skin_size'] = [int(skin_size[0]), int(skin_size[1])]
         # CPM's default/classic player arms are 4 units wide; slim arms are 3.
         # The original Blender proxy geometry was hard-coded to the slim layout.
         skin_type = str(data.get('skinType', 'default')).lower()
