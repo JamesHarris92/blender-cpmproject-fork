@@ -1044,15 +1044,22 @@ _CPM_ANIMATION_FAMILY_PREFIXES = {
     'FINISH': '$post$',
 }
 _CPM_VANILLA_POSES = (
-    'STANDING', 'WALKING', 'RUNNING', 'SNEAKING', 'SWIMMING', 'FALLING',
-    'SLEEPING', 'RIDING', 'FLYING', 'DYING', 'CREATIVE_FLYING', 'JUMPING',
-    'SNEAK_WALK', 'PUNCH_LEFT', 'PUNCH_RIGHT', 'BOW_LEFT', 'BOW_RIGHT',
-    'CROSSBOW_LEFT', 'CROSSBOW_RIGHT', 'TRIDENT_LEFT', 'TRIDENT_RIGHT',
-    'HOLDING_LEFT', 'HOLDING_RIGHT', 'BLOCKING_LEFT', 'BLOCKING_RIGHT',
+    'CUSTOM', 'STANDING', 'WALKING', 'RUNNING', 'SNEAKING', 'SWIMMING',
+    'FALLING', 'SLEEPING', 'RIDING', 'FLYING', 'DYING', 'SKULL_RENDER',
+    'GLOBAL', 'CREATIVE_FLYING', 'EATING_LEFT', 'EATING_RIGHT',
+    'RETRO_SWIMMING', 'JUMPING', 'SNEAK_WALK', 'PUNCH_LEFT', 'PUNCH_RIGHT',
+    'ARMOR_HEAD', 'ARMOR_BODY', 'ARMOR_LEGS', 'ARMOR_BOOTS', 'WEARING_ELYTRA',
+    'BOW_LEFT', 'BOW_RIGHT', 'CROSSBOW_LEFT', 'CROSSBOW_RIGHT',
+    'CROSSBOW_CH_LEFT', 'CROSSBOW_CH_RIGHT', 'TRIDENT_LEFT', 'TRIDENT_RIGHT',
+    'TRIDENT_SPIN', 'SPYGLASS_LEFT', 'SPYGLASS_RIGHT', 'HOLDING_LEFT',
+    'HOLDING_RIGHT', 'WEARING_SKULL', 'BLOCKING_LEFT', 'BLOCKING_RIGHT',
     'PARROT_LEFT', 'PARROT_RIGHT', 'HURT', 'ON_FIRE', 'FREEZING',
-    'ON_LADDER', 'CLIMBING_ON_LADDER', 'SPEAKING', 'IN_GUI', 'HEALTH',
-    'HUNGER', 'AIR', 'LIGHT', 'HEAD_ROTATION_YAW', 'HEAD_ROTATION_PITCH',
-    'CRAWLING', 'SPEAR_LEFT', 'SPEAR_RIGHT',
+    'ON_LADDER', 'CLIMBING_ON_LADDER', 'SPEAKING', 'TOOT_HORN_LEFT',
+    'TOOT_HORN_RIGHT', 'IN_GUI', 'FIRST_PERSON_MOD', 'VOICE_MUTED',
+    'VR_FIRST_PERSON', 'VR_THIRD_PERSON_SITTING', 'VR_THIRD_PERSON_STANDING',
+    'FIRST_PERSON_HAND', 'HEALTH', 'HUNGER', 'AIR', 'IN_MENU', 'INVISIBLE',
+    'LIGHT', 'HEAD_ROTATION_YAW', 'HEAD_ROTATION_PITCH', 'BRUSH_LEFT',
+    'BRUSH_RIGHT', 'CRAWLING', 'SPEAR_LEFT', 'SPEAR_RIGHT',
 )
 
 
@@ -2939,29 +2946,24 @@ def menu_func_export(self, context):
 
 _CPM_TEST_POSE_ITEMS = [('NONE', "None", "")]
 _CPM_TEST_POSE_ITEMS += [(v, v.replace('_', ' ').title(), "") for v in _CPM_VANILLA_POSES]
-_CPM_TEST_HAND_ITEMS = [
-    ('NONE', "None", ""),
-    ('HOLDING_LEFT', "Holding", ""), ('BOW_LEFT', "Bow", ""),
-    ('CROSSBOW_LEFT', "Crossbow", ""), ('TRIDENT_LEFT', "Trident", ""),
-    ('BLOCKING_LEFT', "Blocking", ""), ('EATING_LEFT', "Eating", ""),
-    ('PUNCH_LEFT', "Punch", ""), ('SPYGLASS_LEFT', "Spyglass", ""),
-    ('SPEAR_LEFT', "Spear", ""), ('BRUSH_LEFT', "Brush", ""),
-    ('TOOT_HORN_LEFT', "Horn", ""),
+_CPM_TEST_HAND_ITEMS = [('NONE', "None", "")] + [
+    (v, v.replace('_', ' ').title(), "")
+    for v in _CPM_VANILLA_POSES
+    if v.endswith('_LEFT') or v.endswith('_CH_LEFT')
 ]
-_CPM_TEST_RIGHT_HAND_ITEMS = [
-    ('NONE', "None", ""),
-    ('HOLDING_RIGHT', "Holding", ""), ('BOW_RIGHT', "Bow", ""),
-    ('CROSSBOW_RIGHT', "Crossbow", ""), ('TRIDENT_RIGHT', "Trident", ""),
-    ('BLOCKING_RIGHT', "Blocking", ""), ('EATING_RIGHT', "Eating", ""),
-    ('PUNCH_RIGHT', "Punch", ""), ('SPYGLASS_RIGHT', "Spyglass", ""),
-    ('SPEAR_RIGHT', "Spear", ""), ('BRUSH_RIGHT', "Brush", ""),
-    ('TOOT_HORN_RIGHT', "Horn", ""),
+_CPM_TEST_RIGHT_HAND_ITEMS = [('NONE', "None", "")] + [
+    (v, v.replace('_', ' ').title(), "")
+    for v in _CPM_VANILLA_POSES
+    if v.endswith('_RIGHT') or v.endswith('_CH_RIGHT')
 ]
 _CPM_TEST_EFFECT_ITEMS = [
     ('NONE', "None", ""), ('HURT', "Hurt", ""), ('ON_FIRE', "On Fire", ""),
     ('FREEZING', "Freezing", ""), ('INVISIBLE', "Invisible", ""),
     ('LIGHT', "Light", ""), ('ON_LADDER', "On Ladder", ""),
     ('CLIMBING_ON_LADDER', "Climbing", ""), ('SPEAKING', "Speaking", ""),
+    ('HEALTH', "Health", ""), ('HUNGER', "Hunger", ""), ('AIR', "Air", ""),
+    ('IN_MENU', "In Menu", ""), ('IN_GUI', "In GUI", ""),
+    ('VOICE_MUTED', "Voice Muted", ""),
 ]
 
 
