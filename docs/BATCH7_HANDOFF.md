@@ -71,3 +71,39 @@ Known caution: reparent currently updates Blender parenting and cpm_index while 
 
 
 Follow-up correction in 1034135fce7b56e1d9bab2e71f5f566c171a5bfb: root visibility now toggles CPM's `showInEditor` / `cpm_root_show_in_editor` field, while child visibility continues to toggle `hidden` / `cpm_hidden`. This avoids exporting a non-CPM hidden field for root elements. CI validation was queued at handoff update time; runtime verification remains outstanding.
+
+
+## Batch 7B — hierarchy editor operations and installable package — 2026-12-13
+
+Implementation commit: 5454877fc4589c842c1c48f8ec21efd04e50d161
+Packaging correction commit: 38921a3e6f1ccb3bffd475ba5986bca647b7a72f
+CI source validation: run 357 completed successfully.
+
+Added:
+- Apply CPM Name dialog; updates Blender object name, cpm_name, and source JSON name together.
+- Delete CPM Element; deletes the selected CPM element and CPM-owned descendants, then compacts sibling cpm_index values.
+- Sidebar exposes rename and delete alongside duplicate, visibility, lock, and reparent.
+- Fixed CI artifact folder naming to use importable Python module name `blender_cpmproject_addon`. The CI artifact is now directly installable in Blender Preferences.
+
+Exact CI artifact:
+- File: cpmproject-addon-batch7b-ci.zip
+- SHA-256: 82413c8d610a2f236c7c46343cf4d66afda1d7e58ba040341618e8ea7c070dc0
+
+Runtime test on Blender 5.3.0 using the exact CI artifact:
+- Preferences installer installed the ZIP and enabled module `blender_cpmproject_addon`.
+- Imported the supplied Death Claw project (173 total scene objects; 170 CPM child-source objects).
+- Tested child visibility toggle and source JSON synchronization; toggled back.
+- Tested lock toggle and Blender hide_select; toggled back.
+- Reparented a CPM child to a non-descendant CPM element, confirmed its world matrix remained unchanged.
+- Renamed a CPM element and verified the source JSON name.
+- Duplicated a 4-element CPM subtree; checked unique storeIDs.
+- Deleted that 4-element duplicate subtree; verified its IDs were removed.
+- Exported successfully; archive validation found 76 members and six top-level config elements.
+- Re-imported the exported project successfully (170 CPM source objects).
+- Add-on registration and runtime operator calls passed.
+
+Limitations:
+- This is Blender 5.3.0 desktop/headless validation, not Android validation.
+- Reparent has been exercised and round-tripped on Death Claw, but broader fixtures for custom roots, deep rotated hierarchies, and parent scale remain outstanding.
+- Root/nested scaling and full geometry/pivot authoring are still open Batch 7 work.
+- Batch 8–11 parity is not yet complete.
