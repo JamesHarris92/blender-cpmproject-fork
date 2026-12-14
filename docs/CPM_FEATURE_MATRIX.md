@@ -256,3 +256,12 @@ For each feature group:
 - [x] Preserve world-space vertices through export and fresh-process re-import for zero-local-rotation/unit-scale elements.
 - [x] Reject unsupported rotated/scaled elements and shape-key meshes.
 - [~] Rotated/scaled pivot support remains outstanding; arbitrary topology remains unsupported.
+
+## Batch 8A acceptance — UV restore and face visibility
+- [x] Persist CPM skin grid dimensions from config.json for authoring tools.
+- [x] Restore standard cube UV mapping from source CPM u/v/size/mirror fields.
+- [x] Restore singleTex UV mapping and apply faceUV overrides.
+- [x] Restore per-face hidden state and refresh UV/visibility baselines.
+- [x] Verify standard, faceUV, and synthetic singleTex paths in Blender 5.3.0.
+- [x] Verify export and fresh-process re-import of Death Claw after UV restoration.
+- [~] UV painting, texture sheet authoring, and animation baking remain outstanding.
