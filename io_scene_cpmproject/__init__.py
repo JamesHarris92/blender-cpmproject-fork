@@ -1354,6 +1354,28 @@ class CPMEditAnimationMetadata(Operator):
         self.hidden = bool(data.get('hidden', False))
         return context.window_manager.invoke_props_dialog(self, width=420)
 
+    def draw(self, context):
+        layout = self.layout
+        path = getattr(context.scene, 'cpm_animation_selected', '')
+        layout.prop(self, "name")
+        if path.rsplit('/', 1)[-1].startswith('g_'):
+            layout.prop(self, "family")
+        layout.prop(self, "duration")
+        layout.prop(self, "priority")
+        layout.prop(self, "loop")
+        layout.prop(self, "additive")
+        layout.prop(self, "interpolator")
+        layout.prop(self, "group")
+        layout.prop(self, "layer_default")
+        layout.prop(self, "order")
+        layout.prop(self, "is_property")
+        layout.prop(self, "command")
+        layout.prop(self, "layer_controlled")
+        layout.prop(self, "max_value")
+        layout.prop(self, "interpolate_val")
+        layout.prop(self, "must_finish")
+        layout.prop(self, "hidden")
+
     def execute(self, context):
         try:
             path, text_block, data = self._read_document(context.scene)
@@ -2501,6 +2523,14 @@ def _cpm_animation_frame_index_update(scene, context):
         actions = [a for a in bpy.data.actions if a.get('cpm_animation_file') == path]
         if not actions:
             return
+        for obj in scene.objects:
+            if obj.animation_data is None:
+                continue
+            for track in obj.animation_data.nla_tracks:
+                tagged = [strip.action for strip in track.strips
+                          if strip.action and strip.action.get('cpm_animation_file')]
+                if tagged:
+                    track.mute = not any(a.get('cpm_animation_file') == path for a in tagged)
         fps = float(actions[0].get('cpm_animation_fps', scene.render.fps))
         duration = max(1.0, float(animation.get('duration', 0) or 1))
         end_frame = 1.0 + duration / 1000.0 * fps
