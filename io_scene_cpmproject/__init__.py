@@ -1976,6 +1976,329 @@ class CPMLinkAnimationStage(Operator):
         return {'FINISHED'}
 
 
+def _cpm_rotation_unwrap(values, loop=False):
+    full = 2.0 * math.pi
+    previous = None
+    offset = 0.0
+    def apply(value):
+        nonlocal previous, offset
+        if previous is None:
+            previous = value
+            return value
+        d1 = abs(value - previous)
+        d2 = abs(full - previous + value)
+        d3 = abs(full + previous - value)
+        previous = value
+        if d1 < d2 and d1 < d3:
+            return value + offset
+        if d1 > d2 and d2 < d3:
+            offset += full
+            return value + offset
+        if d1 > d3 and d2 > d3:
+            offset -= full
+            return value + offset
+        return value
+    if loop and values:
+        apply(values[0])
+        apply(values[-1])
+    return [apply(v) for v in values]
+
+
+def _cpm_natural_spline(x_values, y_values, x):
+    n = len(x_values)
+    if n == 0:
+        return 0.0
+    if n == 1:
+        return float(y_values[0])
+    h = [x_values[i + 1] - x_values[i] for i in range(n - 1)]
+    alpha = [0.0] * n
+    for i in range(1, n - 1):
+        alpha[i] = (3.0 / h[i] * (y_values[i + 1] - y_values[i])
+                    - 3.0 / h[i - 1] * (y_values[i] - y_values[i - 1]))
+    lower = [1.0] + [0.0] * (n - 1)
+    upper = [0.0] * n
+    z = [0.0] * n
+    for i in range(1, n - 1):
+        lower[i] = 2.0 * (x_values[i + 1] - x_values[i - 1]) - h[i - 1] * upper[i - 1]
+        upper[i] = h[i] / lower[i]
+        z[i] = (alpha[i] - h[i - 1] * z[i - 1]) / lower[i]
+    lower[-1] = 1.0
+    second = [0.0] * n
+    b = [0.0] * (n - 1)
+    d = [0.0] * (n - 1)
+    for j in range(n - 2, -1, -1):
+        second[j] = z[j] - upper[j] * second[j + 1]
+        b[j] = ((y_values[j + 1] - y_values[j]) / h[j]
+                - h[j] * (second[j + 1] + 2.0 * second[j]) / 3.0)
+        d[j] = (second[j + 1] - second[j]) / (3.0 * h[j])
+    if x <= x_values[0]:
+        index = 0
+    elif x >= x_values[-1]:
+        index = n - 2
+    else:
+        index = 0
+        while index < n - 2 and x > x_values[index + 1]:
+            index += 1
+    dx = x - x_values[index]
+    return (y_values[index] + b[index] * dx + second[index] * dx * dx
+            + d[index] * dx * dx * dx)
+
+
+def _cpm_interpolate_channel(values, step, interpolator, rotation=False):
+    if not values:
+        return 0.0
+    n = len(values)
+    kind = str(interpolator).lower()
+    loop = kind.endswith('_loop')
+    if rotation and kind in {'poly_loop', 'linear_loop', 'trig_loop'}:
+        full = 2.0 * math.pi
+        previous = None
+        offset = 0.0
+        def setup(value):
+            nonlocal previous, offset
+            if previous is None:
+                previous = value
+                return value
+            d1 = abs(value - previous)
+            d2 = abs(full - previous + value)
+            d3 = abs(full + previous - value)
+            previous = value
+            if d1 < d2 and d1 < d3:
+                return value + offset
+            if d1 > d2 and d2 < d3:
+                offset += full
+                return value + offset
+            if d1 > d3 and d2 > d3:
+                offset -= full
+                return value + offset
+            return value
+        if kind == 'poly_loop':
+            setup(values[0])
+            setup(values[-1])
+            y = [setup(values[(j + n - 2) % n]) for j in range(n + 5)]
+            x = [j - 2 for j in range(n + 5)]
+            return _cpm_natural_spline(x, y, step)
+        setup(values[-2 % n])
+        setup(values[-1])
+        values = [setup(v) for v in values]
+    if n == 1:
+        return float(values[0])
+    if kind == 'no_interpolate':
+        return float(values[int(math.floor(step)) % n])
+    if kind in {'linear_loop', 'trig_loop'}:
+        position = math.floor(step)
+        fraction = step - position
+        a = float(values[int(position) % n])
+        b = float(values[(int(position) + 1) % n])
+        if kind == 'trig_loop':
+            fraction = math.sin(fraction * math.pi / 2.0)
+        return a + fraction * (b - a)
+    if kind in {'linear_single', 'trig_single'}:
+        position = max(0.0, step) / n * (n - 1)
+        index = min(int(math.floor(position)), n - 1)
+        fraction = position - math.floor(position)
+        a = float(values[index])
+        b = float(values[min(index + 1, n - 1)])
+        if kind == 'trig_single':
+            fraction = math.sin(fraction * math.pi / 2.0)
+        return a + fraction * (b - a)
+    if kind == 'poly_single':
+        x = [j - 1 for j in range(n + 2)]
+        y = [values[min(max(j - 1, 0), n - 1)] for j in range(n + 2)]
+        return _cpm_natural_spline(x, y, step)
+    if kind == 'poly_loop':
+        x = [j - 2 for j in range(n + 5)]
+        y = [values[(j + n - 2) % n] for j in range(n + 5)]
+        return _cpm_natural_spline(x, y, step)
+    raise ValueError("Unsupported CPM interpolator: " + kind)
+
+
+class CPMBakeExactInterpolation(Operator):
+    """Bake CPM's own interpolation evaluator into Blender's preview curves."""
+    bl_idname = "minecraft.bake_cpm_interpolation"
+    bl_label = "Bake CPM Interpolation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    samples_per_frame: IntProperty(name="Samples per Blender Frame", default=1, min=1, max=4)
+
+    def execute(self, context):
+        try:
+            path, text_block, animation = _cpm_selected_animation_document(context.scene)
+            frames = animation['frames']
+            if not frames:
+                raise ValueError("Selected animation has no frames")
+            duration = max(1.0, float(animation.get('duration', 0) or 1))
+            interpolator = str(animation.get('interpolator', 'poly_loop')).lower()
+            fps = float(context.scene.render.fps) / max(float(context.scene.render.fps_base), 1e-8)
+            if fps <= 0:
+                raise ValueError("Scene frame rate must be positive")
+            end_frame = 1.0 + duration / 1000.0 * fps
+            sample_step = 1.0 / max(1, int(self.samples_per_frame))
+            sample_frames = []
+            frame = 1.0
+            while frame < end_frame:
+                sample_frames.append(frame)
+                frame += sample_step
+            if not sample_frames or abs(sample_frames[-1] - end_frame) > 1e-6:
+                sample_frames.append(end_frame)
+            additive = bool(animation.get('additive', False))
+            import_id = str(context.scene.get('cpm_import_id', ''))
+            actions = [a for a in bpy.data.actions
+                       if a.get('cpm_animation_file') == path
+                       and (not import_id or a.get('cpm_import_id', '') == import_id)]
+            if not actions:
+                raise ValueError("No imported Blender Actions exist for this animation")
+
+            baked = 0
+            for action in actions:
+                raw_sid = action.get('cpm_animation_store_id')
+                if raw_sid is None or not len(action.layers) or not len(action.layers[0].strips):
+                    continue
+                sid = int(raw_sid)
+                obj = next((o for o in context.scene.objects
+                            if o.get('cpm_import_id', '') == action.get('cpm_import_id', '')
+                            and int(o.get('cpm_store_id', o.get('cpm_root_store_id', -1))) == sid), None)
+                if obj is None:
+                    continue
+                slot_id = str(action.get('cpm_animation_slot', ''))
+                slot = action.slots.get(slot_id) if slot_id else (action.slots[0] if len(action.slots) else None)
+                if slot is None:
+                    continue
+                channelbag = action.layers[0].strips[0].channelbag(slot)
+                if channelbag is None:
+                    continue
+                base_loc = list(action.get('cpm_animation_base_location', (0.0, 0.0, 0.0)))
+                base_rot = list(action.get('cpm_animation_base_rotation', (0.0, 0.0, 0.0)))
+                base_scale = list(action.get('cpm_animation_base_scale', (1.0, 1.0, 1.0)))
+                try:
+                    source = json.loads(obj.get('cpm_source_json', '{}'))
+                except (TypeError, ValueError):
+                    source = {}
+                base_pos_cpm = (base_loc[0], -base_loc[2], base_loc[1])
+                base_rot_cpm = (math.degrees(base_rot[0]), -math.degrees(base_rot[2]), math.degrees(base_rot[1]))
+                base_color = str(source.get('color', '0')).strip().lstrip('#') or '0'
+                try:
+                    base_rgb = int(base_color, 16) & 0xFFFFFF
+                except ValueError:
+                    base_rgb = 0
+                base_show = not bool(source.get('hidden', False))
+                component_frames = []
+                for frame_data in frames:
+                    records = frame_data.get('components', []) if isinstance(frame_data, dict) else []
+                    record = next((item for item in records if isinstance(item, dict)
+                                   and str(item.get('storeID')) == str(sid)), None)
+                    if record is None:
+                        component_frames.append({
+                            'pos': (0.0, 0.0, 0.0) if additive else base_pos_cpm,
+                            'rot': (0.0, 0.0, 0.0) if additive else base_rot_cpm,
+                            'scale': (1.0, 1.0, 1.0), 'rgb': base_rgb, 'show': base_show,
+                        })
+                        continue
+                    pos = record.get('pos', {}) if isinstance(record.get('pos'), dict) else {}
+                    rot = record.get('rotation', {}) if isinstance(record.get('rotation'), dict) else {}
+                    scale = record.get('scale', {}) if isinstance(record.get('scale'), dict) else {}
+                    color_text = str(record.get('color', '0')).strip().lstrip('#') or '0'
+                    try:
+                        rgb = int(color_text, 16) & 0xFFFFFF
+                    except ValueError:
+                        rgb = base_rgb
+                    component_frames.append({
+                        'pos': tuple(float(pos.get(k, 0.0)) for k in ('x', 'y', 'z')),
+                        'rot': tuple(math.radians(float(rot.get(k, 0.0))) for k in ('x', 'y', 'z')),
+                        'scale': tuple(float(scale.get(k, 1.0)) for k in ('x', 'y', 'z')),
+                        'rgb': rgb, 'show': bool(record.get('show', base_show)),
+                    })
+                pos_channels = [
+                    [v['pos'][0] for v in component_frames],
+                    [v['pos'][2] for v in component_frames],
+                    [-v['pos'][1] for v in component_frames],
+                ]
+                rot_cpm = [[v['rot'][i] for v in component_frames] for i in range(3)]
+                rot_channels = [
+                    _cpm_rotation_unwrap(rot_cpm[0], interpolator.endswith('_loop')),
+                    _cpm_rotation_unwrap(rot_cpm[2], interpolator.endswith('_loop')),
+                    [-v for v in _cpm_rotation_unwrap(rot_cpm[1], interpolator.endswith('_loop'))],
+                ]
+                scale_channels = [[v['scale'][i] for v in component_frames] for i in range(3)]
+                color_channels = [[float((v['rgb'] >> shift) & 255) for v in component_frames]
+                                  for shift in (16, 8, 0)]
+                curves = {}
+                for data_path in ('location', 'rotation_euler', 'scale'):
+                    for axis in range(3):
+                        curve = channelbag.fcurves.find(data_path=data_path, index=axis)
+                        if curve is None:
+                            curve = channelbag.fcurves.new(data_path=data_path, index=axis)
+                        curve.keyframe_points.clear()
+                        curves[(data_path, axis)] = curve
+                for data_path in ('["cpm_anim_visible"]', '["cpm_anim_color_rgb"]'):
+                    curve = channelbag.fcurves.find(data_path=data_path, index=0)
+                    if curve is None:
+                        curve = channelbag.fcurves.new(data_path=data_path, index=0)
+                    curve.keyframe_points.clear()
+                    curves[(data_path, 0)] = curve
+
+                for sample_frame in sample_frames:
+                    elapsed_ms = max(0.0, (sample_frame - 1.0) / fps * 1000.0)
+                    step = min(float(len(frames)), elapsed_ms / duration * len(frames))
+                    if bool(animation.get('loop', False)):
+                        step = (elapsed_ms % duration) / duration * len(frames)
+                    values = []
+                    for axis in range(3):
+                        p = _cpm_interpolate_channel(pos_channels[axis], step, interpolator)
+                        r = _cpm_interpolate_channel(rot_channels[axis], step, interpolator)
+                        sc = _cpm_interpolate_channel(scale_channels[axis], step, interpolator)
+                        values.append((p, r, sc))
+                    loc_values = (base_loc[0] + values[0][0],
+                                  base_loc[1] + values[1][0],
+                                  base_loc[2] + values[2][0])
+                    rot_values = (base_rot[0] + values[0][1],
+                                  base_rot[1] + values[1][1],
+                                  base_rot[2] + values[2][1])
+                    scale_values = (base_scale[0] * values[0][2],
+                                    base_scale[1] * values[1][2],
+                                    base_scale[2] * values[2][2])
+                    for axis in range(3):
+                        for data_path, value in (
+                            ('location', loc_values[axis]),
+                            ('rotation_euler', rot_values[axis]),
+                            ('scale', scale_values[axis]),
+                        ):
+                            point = curves[(data_path, axis)].keyframe_points.insert(
+                                sample_frame, float(value), options={'FAST'})
+                            point.interpolation = 'LINEAR'
+                    rgb = 0
+                    for channel_index, shift in enumerate((16, 8, 0)):
+                        channel_value = _cpm_interpolate_channel(
+                            color_channels[channel_index], step, interpolator)
+                        rgb |= (int(round(max(0.0, min(255.0, channel_value)))) << shift)
+                    show_index = min(int(math.floor(step)), len(component_frames) - 1)
+                    show_value = 1.0 if component_frames[show_index]['show'] else 0.0
+                    point = curves[('["cpm_anim_visible"]', 0)].keyframe_points.insert(
+                        sample_frame, show_value, options={'FAST'})
+                    point.interpolation = 'CONSTANT'
+                    point = curves[('["cpm_anim_color_rgb"]', 0)].keyframe_points.insert(
+                        sample_frame, float(rgb), options={'FAST'})
+                    point.interpolation = 'CONSTANT'
+
+                for curve in curves.values():
+                    curve.update()
+                action['cpm_animation_curve_signature'] = import_cpmproject._cpm_action_signature(channelbag)
+                action['cpm_animation_curve_signatures'] = json.dumps(
+                    import_cpmproject._cpm_curve_signatures(channelbag), separators=(',', ':'))
+                baked += 1
+            if not baked:
+                raise ValueError("No matching component Actions could be baked")
+            context.scene['cpm_animation_bake_summary'] = json.dumps({
+                'file': path, 'actions': baked, 'samples': len(sample_frames),
+                'interpolator': interpolator,
+            }, separators=(',', ':'))
+        except (TypeError, ValueError, KeyError, AttributeError, RuntimeError) as exc:
+            self.report({'ERROR'}, "Could not bake CPM interpolation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Baked CPM interpolation for {} Action(s)".format(baked))
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -1991,6 +2314,7 @@ class CPMAnimationPanel(Panel):
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
         layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
         layout.operator(CPMEditAnimationEncoding.bl_idname, icon='MOD_DATA_TRANSFER')
+        layout.operator(CPMBakeExactInterpolation.bl_idname, icon='ACTION')
         try:
             _path, _text_block, animation_doc = _cpm_selected_animation_document(context.scene)
             frame_count = len(animation_doc['frames'])
@@ -2116,6 +2440,7 @@ classes = [
     CPMElementPropertiesPanel,
     CPMCreateAnimation,
     CPMLinkAnimationStage,
+    CPMBakeExactInterpolation,
     CPMEditAnimationEncoding,
     CPMEditAnimationComponent,
     CPMCopyAnimationComponent,
