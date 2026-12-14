@@ -250,3 +250,9 @@ For each feature group:
 - [x] Verify scale/rscale JSON export without modifying base cube dimensions.
 - [x] Verify fresh-process re-import restores the combined scale vector.
 - [~] Parent scaling with descendants remains guarded pending correct nested-transform semantics.
+
+## Batch 7G acceptance — CPM pivot centering (Blender 5.3.0)
+- [x] Center a leaf CPM cube pivot and synchronize CPM pos/offset.
+- [x] Preserve world-space vertices through export and fresh-process re-import for zero-local-rotation/unit-scale elements.
+- [x] Reject unsupported rotated/scaled elements and shape-key meshes.
+- [~] Rotated/scaled pivot support remains outstanding; arbitrary topology remains unsupported.
