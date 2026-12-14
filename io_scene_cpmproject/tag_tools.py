@@ -17,7 +17,7 @@ _CATEGORIES = (
 def _tag_items(self, context):
     if context is None or context.scene is None:
         return [("", "No tags", "")]
-    category = context.scene.get("cpm_tag_category", "items")
+    category = getattr(context.scene, "cpm_tag_category", "items")
     try:
         tags = json.loads(context.scene.get("cpm_tags_" + category, "[]"))
     except (TypeError, ValueError):
@@ -28,7 +28,7 @@ def _tag_items(self, context):
 
 
 def _read_tags(scene):
-    category = scene.get("cpm_tag_category", "items")
+    category = getattr(scene, "cpm_tag_category", "items")
     try:
         tags = json.loads(scene.get("cpm_tags_" + category, "[]"))
     except (TypeError, ValueError) as exc:
@@ -40,7 +40,7 @@ def _read_tags(scene):
 
 def _write_tags(scene, category, tags):
     scene["cpm_tags_" + category] = json.dumps(tags, ensure_ascii=False, separators=(",", ":"))
-    selected = scene.get("cpm_tag_selected", "")
+    selected = getattr(scene, "cpm_tag_selected", "")
     if selected and not any(t.get("id") == selected for t in tags):
         scene["cpm_tag_selected"] = ""
 
@@ -91,7 +91,7 @@ class CPMTagCreate(Operator):
                 return {"CANCELLED"}
             tags.append({"id": tag_id, "elements": []})
             _write_tags(context.scene, category, tags)
-            context.scene["cpm_tag_selected"] = tag_id
+            context.scene.cpm_tag_selected = tag_id
         except ValueError as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
@@ -109,7 +109,7 @@ class CPMTagDelete(Operator):
     def execute(self, context):
         try:
             category, tags = _read_tags(context.scene)
-            selected = context.scene.get("cpm_tag_selected", "")
+            selected = getattr(context.scene, "cpm_tag_selected", "")
             if not selected:
                 raise ValueError("Select a tag first")
             updated = [t for t in tags if t.get("id") != selected]
@@ -195,7 +195,7 @@ class CPMTagPanel(Panel):
         row.prop(scene, "cpm_tag_selected", text="Tag")
         row.operator(CPMTagCreate.bl_idname, text="", icon="ADD")
         row.operator(CPMTagDelete.bl_idname, text="", icon="TRASH")
-        selected = scene.get("cpm_tag_selected", "")
+        selected = getattr(scene, "cpm_tag_selected", "")
         if not selected:
             layout.label(text="Select or create a tag", icon="INFO")
             return
