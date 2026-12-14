@@ -988,7 +988,7 @@ class CPMDuplicateAnimation(Operator):
     name: StringProperty(name="New Animation Name", default="New Animation", maxlen=128)
 
     def invoke(self, context, event):
-        source_path = context.scene.get('cpm_animation_selected', '')
+        source_path = getattr(context.scene, 'cpm_animation_selected', '')
         if source_path:
             try:
                 mapping = json.loads(context.scene.get('cpm_editable_json_files', '{}'))
@@ -1004,7 +1004,7 @@ class CPMDuplicateAnimation(Operator):
     @classmethod
     def poll(cls, context):
         scene = context.scene
-        path = scene.get('cpm_animation_selected', '')
+        path = getattr(scene, 'cpm_animation_selected', '')
         if not path:
             return False
         try:
@@ -1015,7 +1015,7 @@ class CPMDuplicateAnimation(Operator):
 
     def execute(self, context):
         scene = context.scene
-        source_path = str(scene.get('cpm_animation_selected', ''))
+        source_path = str(getattr(scene, 'cpm_animation_selected', '') or '')
         name = self.name.strip()
         if not name:
             self.report({'ERROR'}, "Animation name cannot be empty")
