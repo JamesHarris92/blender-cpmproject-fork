@@ -2673,6 +2673,11 @@ class CPMDeleteAnimation(Operator):
             for action in doomed:
                 if action.users == 0:
                     bpy.data.actions.remove(action)
+                else:
+                    for key in ('cpm_animation_file', 'cpm_animation_store_id',
+                                'cpm_animation_frame_count', 'cpm_animation_duration_ms'):
+                        if key in action:
+                            del action[key]
 
             text_name = mapping.pop(path, '')
             scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
@@ -2697,6 +2702,11 @@ class CPMDeleteAnimation(Operator):
                 remaining = sorted(k for k in mapping if k.startswith('animations/') and k.endswith('.json'))
                 if remaining:
                     scene.cpm_animation_selected = remaining[0]
+                else:
+                    try:
+                        scene.cpm_animation_selected = ''
+                    except (TypeError, ValueError):
+                        pass
             scene.cpm_animation_frame_index = 0
         except (TypeError, ValueError, KeyError, RuntimeError) as exc:
             self.report({'ERROR'}, "Could not delete CPM animation: " + str(exc))
