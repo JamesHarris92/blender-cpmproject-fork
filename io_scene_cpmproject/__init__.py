@@ -536,7 +536,7 @@ class CPMRestoreElementUVs(Operator):
         except (KeyError, TypeError, ValueError, IndexError, OverflowError):
             self.report({'ERROR'}, "CPM UV source data is incomplete or invalid")
             return {'CANCELLED'}
-        if min(skin_size) <= 0 or texture_size <= 0:
+        if min(skin_size) <= 0 or texture_size < 0:
             self.report({'ERROR'}, "CPM skin dimensions and texture size must be positive")
             return {'CANCELLED'}
 
