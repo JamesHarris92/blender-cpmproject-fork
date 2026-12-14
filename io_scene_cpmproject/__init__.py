@@ -327,6 +327,7 @@ class CPMElementPropertiesPanel(Panel):
             ):
                 _draw_cpm_idprop(box, obj, key, label)
             row = layout.row(align=True)
+            row.operator(CPMAddCubeElement.bl_idname, icon='MESH_CUBE', text='Add Cube')
             row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text="Toggle Visibility")
             row.operator(CPMToggleElementLock.bl_idname, icon='DECORATE_LOCKED', text="Toggle Lock")
             return
@@ -422,9 +423,12 @@ class CPMAddCubeElement(Operator):
             cube = import_cpmproject.add_cube(
                 [0.0, 0.0, 0.0], [0.0, 0.0, 0.0],
                 [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], 0.0, name, False)
-            world = cube.matrix_world.copy()
             cube.parent = parent
-            cube.matrix_world = world
+            # CPM child transforms are local to their parent. A zero local
+            # transform matches the zero pos/offset/rotation in source JSON.
+            cube.location = (0.0, 0.0, 0.0)
+            cube.rotation_euler = (0.0, 0.0, 0.0)
+            cube.scale = (1.0, 1.0, 1.0)
             cube['cpm_import_id'] = import_id
             cube['cpm_name'] = name
             cube['cpm_store_id'] = str(store_id)
