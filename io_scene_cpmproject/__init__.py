@@ -1140,6 +1140,17 @@ class CPMDuplicateAnimation(Operator):
                 pass
         return context.window_manager.invoke_props_dialog(self)
 
+    def draw(self, context):
+        try:
+            _path, _text, data = _cpm_selected_animation_document(context.scene)
+            family, visible = _cpm_animation_family(data)
+            if family in {'SETUP', 'FINISH'}:
+                self.layout.label(text="Duplicate keeps linked target: " + visible)
+            else:
+                self.layout.prop(self, "name")
+        except (TypeError, ValueError):
+            self.layout.prop(self, "name")
+
     @classmethod
     def poll(cls, context):
         scene = context.scene
