@@ -204,3 +204,17 @@ These batches are grouped by dependency and user-facing workflow. Batch 7 establ
 - Animation: editor/anim/, editor/gui/AnimPanel.java, editor/gui/AnimTestPanel.java
 - Templates/generators: editor/template/, editor/Generators.java
 - Settings/safety: gui/panel/SettingsPanel.java, editor/util/SafetyChecks.java
+
+## Batch 9 implementation outcome — 2026-12-14
+
+Batch 9's Blender authoring scope is implemented and regression-tested on Blender 5.3.0:
+- Animation document creation, browser lifecycle, duplication, rename/delete and stage relationships.
+- Metadata and animation encoding editors.
+- Frame/component authoring and editing.
+- CPM interpolation baking for all seven audited interpolation modes.
+- Pose/gesture/layer test context and safe preview/export transform handling.
+- Death Claw import/export/fresh-process round trip and 1,000-frame performance stress.
+
+This does **not** claim full Minecraft runtime equivalence. Property/command side effects, priority arbitration, `mustFinish` sequencing, actual held-item/effect/parrot rendering, and continuous subframe runtime evaluation remain preserved-only or preview approximations. Animated texture preview remains a separate timeline-driven feature and was not present in the Death Claw fixture. Android validation remains untested.
+
+See `BATCH9_HANDOFF.md` and the final acceptance section in `CPM_FEATURE_MATRIX.md` for the exact test counts, artifact digest and limitations.
