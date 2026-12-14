@@ -2909,7 +2909,9 @@ class CPMRefreshAnimationTestControls(Operator):
                 try:
                     ui = scene.id_properties_ui(key)
                     if family == 'VALUE_LAYER':
-                        ui.update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, precision=3,
+                        max_value = max(1, int(data.get('maxValue', 100) or 100))
+                        ui.update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0,
+                                  step=1.0 / max_value, precision=3,
                                   description="CPM value layer: " + visible)
                     else:
                         ui.update(description="CPM toggle layer: " + visible)
