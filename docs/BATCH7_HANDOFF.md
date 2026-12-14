@@ -121,3 +121,38 @@ Exact CI artifact:
 - SHA-256: `8212d8b299e298411dd0c50a15d30f5f596f33f7d4db0a24f3a5290e84a529a1`
 
 The exact artifact was installed/enabled through Blender 5.3.0 Preferences. Root visibility and lock were toggled and restored, with source JSON assertions. The full child visibility/lock/reparent/rename/duplicate/delete test suite and Death Claw export/re-import were rerun and passed. No Android test.
+
+
+## Batch 7C/7D — CPM cube authoring — 2026-12-14
+
+Latest implementation commit: 72923000d85bc57a76ca12797299974a75c72323
+CI run 363 passed; exact-source installable artifact produced.
+
+Added:
+- Add CPM Cube action available when an imported root or child is selected.
+- Dialog for element name and independent width, height, and depth values (0.001–256).
+- Uses the add-on's existing CPM cube builder, preserving its expected six-quad cube topology and face/UV layout.
+- Initializes fresh unique storeID, CPM source JSON, display/render metadata, mesh/UV/face-visibility baselines, import transform baselines, and sibling hierarchy index.
+- New cube is created at the selected parent's local origin so its initial transform matches the zero position/offset/rotation in source JSON.
+- Root and child inspectors both expose Add Cube.
+
+Exact CI artifact:
+- `cpmproject-addon-batch7d-cube-dimensions.zip`
+- SHA-256: `f4722b2f23306c3c82b1e13c753a29634267a9714f77c912210c3a061a610e99`
+
+Blender 5.3.0 desktop/headless tests against the exact artifact:
+- Preferences installation and add-on enable succeeded.
+- Imported Death Claw and created a child cube under the selected root.
+- Verified 8 vertices, 6 quad faces, fresh storeID 6, and CPM metadata/baselines.
+- Created non-unit dimensions (2 × 3 × 4) and verified those exact dimensions in exported config.json.
+- Export succeeded; the created element was present exactly once in the config hierarchy.
+- Fresh Blender process installed the same artifact and re-imported the exported project; created cube, parent relationship, and storeID were retained.
+- GitHub Actions Python source compilation and packaging passed.
+
+Remaining Batch 7 work:
+- Full edit-mode geometry authoring and safe topology conversion.
+- Pivot/origin editing with correct CPM offset math.
+- Complete scale/transform semantics for nested elements and roots.
+- More complex rotated/deep hierarchy regression fixtures.
+
+Android validation is intentionally deferred to the user's own device testing.
