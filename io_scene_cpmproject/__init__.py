@@ -747,6 +747,7 @@ classes = [
     CPMPreviewAnimation,
     CPMStopAnimationPreview,
     CPMDuplicateElement,
+    CPMAddCubeElement,
     CPMToggleElementVisibility,
     CPMToggleElementLock,
     CPMReparentElement,
