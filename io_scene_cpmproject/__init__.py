@@ -1762,7 +1762,8 @@ class CPMMirrorAnimationComponent(Operator):
         return {'FINISHED'}
 
 
-def _cpm_animation_link_targets(scene, context):
+def _cpm_animation_link_targets(self, context):
+    scene = context.scene if context is not None else bpy.context.scene
     try:
         mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
     except (TypeError, ValueError):
