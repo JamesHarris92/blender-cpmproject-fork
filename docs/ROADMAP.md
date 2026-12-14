@@ -74,5 +74,5 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 ## Batch 10 checkpoint — 2026-12-14
 
 - [x] 10A external HTTPS template loader, bounded asynchronous fetch, cancellation, 24-hour cache, CPM typed argument editor and `templates.json` persistence.
-- [ ] 10B template geometry application/generation, built-in model utilities, tag authoring, undo/regeneration and full round-trip regression.
+- [ ] 10B template geometry application/generation, built-in model utilities, undo/regeneration and full round-trip regression.
 - CI compile/package and ZIP integrity passed for 10A. Blender runtime registration and Android behavior remain unverified; see `BATCH10_HANDOFF.md`.
