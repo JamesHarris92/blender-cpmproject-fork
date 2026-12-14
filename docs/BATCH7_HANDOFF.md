@@ -235,3 +235,28 @@ Blender 5.3.0 desktop/headless tests:
 - CI Python compilation and exact-source package generation passed.
 
 Remaining: safe pivot support for rotated/scaled objects needs transform-aware fixtures; no Android testing.
+
+## Batch 8A — restore CPM UVs and face visibility — 2026-12-14
+
+Implementation commits:
+- 4f20cf030bc0c37e31cf612d26f38e7db9528638 — expose source skin dimensions on the Blender Scene.
+- 689ad8fdd3146be75867398e5afdab7bb385f97b — add Restore CPM UVs.
+- 6d3b4992fbdd277b16fe8df7a9182885b08c5911 — allow textureSize zero according to the importer's singleTex behavior.
+- CI run 374 passed; exact artifact tested.
+
+Added:
+- Scene stores CPM skin grid dimensions from config.json for UV tools.
+- Restore CPM UVs re-applies the original source UV mapping for standard and singleTex cubes, then applies faceUV overrides and hidden-face state.
+- The operator updates UV and face-visibility baselines after restoring, so the exporter does not treat the restored layout as a new edit.
+- The operation validates cube topology and restores prior UV/face state if source UV application fails.
+
+Exact CI artifact:
+- `cpmproject-addon-batch8a-uv-restore-final.zip`
+- SHA-256: `428420879a506455911a18aabebabb12dfca5accb099586f57d085c23ad94b95`
+
+Blender 5.3.0 desktop/headless tests:
+- Exact CI artifact installed and enabled through Preferences.
+- Standard UV and faceUV fixtures were modified, restored, and compared to their original imported baselines.
+- Synthetic singleTex fixture exercised the singleTex UV path with textureSize 2.
+- Export preserved source faceUV values; fresh-process re-import of the exported Death Claw project passed.
+- No Android testing; user will test independently.
