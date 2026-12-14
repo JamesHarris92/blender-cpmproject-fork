@@ -1081,7 +1081,7 @@ class CPMDuplicateAnimation(Operator):
                     for source_strip in matching:
                         duplicate_action = action_map[source_strip.action]
                         new_strip = new_track.strips.new(
-                            new_track.name, float(source_strip.frame_start), duplicate_action)
+                            new_track.name, int(round(float(source_strip.frame_start))), duplicate_action)
                         source_slot = getattr(source_strip, 'action_slot', None)
                         if source_slot is not None and len(duplicate_action.slots):
                             new_slot = duplicate_action.slots.get(source_slot.identifier)
