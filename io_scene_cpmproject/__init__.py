@@ -357,6 +357,7 @@ class CPMElementPropertiesPanel(Panel):
         box = layout.box()
         box.label(text="Geometry and Rendering")
         box.operator(CPMCommitBoxGeometry.bl_idname, icon='MESH_CUBE')
+        box.operator(CPMCenterElementPivot.bl_idname, icon='PIVOT_CURSOR')
         box.operator(CPMApplyScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
         for key, label in (
             ('cpm_mesh_scale', 'Mesh Scale'),
@@ -494,6 +495,82 @@ class CPMAddCubeElement(Operator):
         cube.select_set(True)
         context.view_layer.objects.active = cube
         self.report({'INFO'}, "Created CPM cube with storeID {}".format(store_id))
+        return {'FINISHED'}
+
+
+class CPMCenterElementPivot(Operator):
+    """Move a leaf CPM cube's origin to its geometry center and preserve CPM placement."""
+    bl_idname = "minecraft.center_cpm_element_pivot"
+    bl_label = "Center CPM Pivot"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(context.mode == 'OBJECT' and obj and obj.type == 'MESH'
+                    and obj.get('cpm_import_id') and 'cpm_source_json' in obj
+                    and 'cpm_root_index' not in obj and not len(obj.children))
+
+    def execute(self, context):
+        obj = context.active_object
+        obj.update_from_editmode()
+        mesh = obj.data
+        topology = json.dumps([list(poly.vertices) for poly in mesh.polygons], separators=(',', ':'))
+        if topology != obj.get('cpm_face_topology_baseline', ''):
+            self.report({'ERROR'}, "Pivot editing requires the original CPM cube face topology")
+            return {'CANCELLED'}
+        if len(mesh.vertices) != 8 or len(mesh.polygons) != 6 or any(len(poly.vertices) != 4 for poly in mesh.polygons):
+            self.report({'ERROR'}, "Pivot editing requires an original six-face CPM cube")
+            return {'CANCELLED'}
+
+        coordinates = [[float(vertex.co[axis]) for axis in range(3)] for vertex in mesh.vertices]
+        center = [
+            (min(point[axis] for point in coordinates) + max(point[axis] for point in coordinates)) / 2.0
+            for axis in range(3)
+        ]
+        if max(abs(value) for value in center) <= 1e-6:
+            self.report({'INFO'}, "CPM element pivot is already centered")
+            return {'FINISHED'}
+
+        try:
+            source = json.loads(obj.get('cpm_source_json', '{}'))
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "CPM source JSON is invalid")
+            return {'CANCELLED'}
+        if not isinstance(source, dict):
+            self.report({'ERROR'}, "CPM source JSON must be an object")
+            return {'CANCELLED'}
+
+        imported_location = list(obj.get('cpm_import_location', obj.location))
+        old_location = list(obj.location)
+        bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+        new_location = list(obj.location)
+        total_delta = [new_location[i] - float(imported_location[i]) for i in range(3)]
+
+        pos = source.get('pos', {})
+        if not isinstance(pos, dict):
+            pos = {}
+        pos_values = [float(pos.get(axis, 0.0)) for axis in ('x', 'y', 'z')]
+        pos_delta = (total_delta[0], total_delta[2], -total_delta[1])
+        source['pos'] = {
+            axis: round(pos_values[i] + pos_delta[i], 6)
+            for i, axis in enumerate(('x', 'y', 'z'))
+        }
+
+        offset = source.get('offset', {})
+        if not isinstance(offset, dict):
+            offset = {}
+        offset_values = [float(offset.get(axis, 0.0)) for axis in ('x', 'y', 'z')]
+        offset_delta = (center[0], center[2], -center[1])
+        source['offset'] = {
+            axis: round(offset_values[i] - offset_delta[i], 6)
+            for i, axis in enumerate(('x', 'y', 'z'))
+        }
+
+        obj['cpm_source_json'] = json.dumps(source, separators=(',', ':'))
+        obj['cpm_import_location'] = new_location
+        obj['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(mesh)
+        self.report({'INFO'}, "Centered CPM pivot and preserved element placement")
         return {'FINISHED'}
 
 
@@ -899,6 +976,7 @@ classes = [
     CPMAddCubeElement,
     CPMCommitBoxGeometry,
     CPMApplyScaleProperties,
+    CPMCenterElementPivot,
     CPMToggleElementVisibility,
     CPMToggleElementLock,
     CPMReparentElement,
