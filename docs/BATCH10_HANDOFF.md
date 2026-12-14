@@ -5,10 +5,17 @@ Branch: `rebuild/six-batch`.
 
 ## Batch split
 
-- **10A — external template loading and typed arguments.** Implemented as the first pass.
-- **10B — template application/generation, built-in model utilities and tag authoring.** In progress. The source audit groups these together because they depend on shared element-creation and project-document workflows.
+- **10A — external template loading, typed arguments and native tag authoring.** Implemented as the first pass.
+- **10B — template application/generation and built-in model utilities.** In progress. Geometry generation is grouped with model utilities because both depend on shared element-creation and regeneration workflows.
 
 ## 10A implementation
+
+### Native tag authoring
+- Added an editable CPM Tags panel for item, block, entity and biome categories.
+- Create/delete tag definitions and add/remove tag entries.
+- Validate CPM lowercase namespace:path identifiers and preserve unknown fields in existing tag records.
+- Scene-backed changes feed the existing import/export document bridge for `tags/<category>.json`.
+
 
 - HTTPS-only external template URL validation; URLs containing credentials and non-HTTPS schemes are rejected.
 - Network fetch runs on a worker thread; Blender datablocks and scene state are only changed by a Blender timer callback.
@@ -41,7 +48,6 @@ Branch: `rebuild/six-batch`.
 - Apply external template geometry with typed arguments, generated-element/storeID membership and repeatable regeneration.
 - Template setup/conversion and editable display-element/argument part assignments.
 - Built-in CPM model utilities: skin/second/armor layers, item-hold positions, parrots/slots, mirror, UV fill, and additive-animation repair where the Blender model has a safe equivalent.
-- Native tag editor for items, blocks, entities and biomes, including create/delete tags and add/remove entries while preserving unknown fields.
 - Undo-safe operations, Death Claw and synthetic regression, fresh-process export/re-import, and final installable artifact.
 - Android testing remains a separate user-device release gate.
 
