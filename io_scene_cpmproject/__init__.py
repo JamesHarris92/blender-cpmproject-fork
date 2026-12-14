@@ -91,6 +91,14 @@ def _cpm_animation_items(scene, context):
         path = action.get("cpm_animation_file")
         if path:
             files[path] = path
+    try:
+        editable = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        if isinstance(editable, dict):
+            for path in editable:
+                if isinstance(path, str) and path.startswith('animations/') and path.endswith('.json'):
+                    files[path] = path
+    except (TypeError, ValueError):
+        pass
     _CPM_ANIMATION_ITEMS = [
         (path, path.rsplit("/", 1)[-1].removesuffix(".json"), path)
         for path in sorted(files)
@@ -979,6 +987,72 @@ class CPMDeleteElement(Operator):
         return {'FINISHED'}
 
 
+class CPMCreateAnimation(Operator):
+    """Create a new editable CPM animation document."""
+    bl_idname = "minecraft.create_cpm_animation"
+    bl_label = "Create CPM Animation"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="Animation Name", default="New Animation", maxlen=128)
+    duration: IntProperty(name="Duration (ms)", default=1000, min=1, max=600000)
+    frame_count: IntProperty(name="Initial Frames", default=1, min=1, max=1000)
+
+    def execute(self, context):
+        scene = context.scene
+        name = self.name.strip()
+        if not name or self.duration <= 0 or self.frame_count <= 0:
+            self.report({'ERROR'}, "Animation name, duration, and frame count must be valid")
+            return {'CANCELLED'}
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            if not isinstance(mapping, dict):
+                raise ValueError("Animation document map is invalid")
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Animation document map is invalid")
+            return {'CANCELLED'}
+
+        slug = re.sub(r'[^a-z0-9_-]+', '_', name.lower()).strip('_') or 'animation'
+        base_slug = slug
+        suffix = 2
+        while 'animations/' + slug + '.json' in mapping or bpy.data.texts.get('CPM_Animation_' + slug):
+            slug = base_slug + '_' + str(suffix)
+            suffix += 1
+        path = 'animations/' + slug + '.json'
+        text_name = ('CPM_Animation_' + slug)[:63]
+        document = {
+            'name': name,
+            'duration': int(self.duration),
+            'priority': 0,
+            'loop': False,
+            'additive': False,
+            'interpolator': 'linear_single',
+            'layerDefault': 0,
+            'order': 0,
+            'isProperty': False,
+            'group': '',
+            'command': False,
+            'layerControlled': False,
+            'maxValue': 100,
+            'interpolateVal': False,
+            'mustFinish': False,
+            'hidden': False,
+            'frames': [{'components': []} for _ in range(int(self.frame_count))],
+        }
+        text_block = bpy.data.texts.new(text_name)
+        try:
+            text_block.write(json.dumps(document, separators=(',', ':')))
+            mapping[path] = text_name
+            scene['cpm_editable_json_files'] = json.dumps(mapping, separators=(',', ':'))
+            scene.cpm_animation_selected = path
+        except Exception as exc:
+            if text_block.users == 0:
+                bpy.data.texts.remove(text_block)
+            self.report({'ERROR'}, "Could not create CPM animation: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Created CPM animation document " + name)
+        return {'FINISHED'}
+
+
 class CPMDuplicateAnimation(Operator):
     """Create an independently editable copy of the selected CPM animation."""
     bl_idname = "minecraft.duplicate_cpm_animation"
@@ -1279,6 +1353,7 @@ class CPMAnimationPanel(Panel):
     def draw(self, context):
         layout = self.layout
         layout.prop(context.scene, "cpm_animation_selected", text="Animation")
+        layout.operator(CPMCreateAnimation.bl_idname, icon='ADD')
         layout.operator(CPMDuplicateAnimation.bl_idname, icon='DUPLICATE')
         layout.operator(CPMEditAnimationMetadata.bl_idname, icon='PREFERENCES')
         try:
@@ -1369,6 +1444,7 @@ classes = [
     CPMRenameElement,
     CPMDeleteElement,
     CPMElementPropertiesPanel,
+    CPMCreateAnimation,
     CPMDuplicateAnimation,
     CPMEditAnimationMetadata,
     CPMAnimationPanel,
