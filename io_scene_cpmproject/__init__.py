@@ -2103,7 +2103,7 @@ def _cpm_interpolate_channel(values, step, interpolator, rotation=False):
         setup(values[(n - 2) % n])
         setup(values[-1])
         values = [setup(v) for v in values]
-    elif rotation:
+    elif rotation and kind != 'no_interpolate':
         previous = None
         offset = 0.0
         full = 2.0 * math.pi
