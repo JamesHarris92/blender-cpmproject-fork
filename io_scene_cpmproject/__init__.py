@@ -2702,6 +2702,31 @@ class CPMApplyAnimationTestState(Operator):
                         active_link_ids.add('g:' + visible.split('#', 1)[0])
                 except (TypeError, ValueError):
                     pass
+        if selected_doc is not None:
+            selected_family, selected_visible = _cpm_animation_family(selected_doc)
+            if selected_family in {'SETUP', 'FINISH'}:
+                target = selected_visible.split(':', 1)
+                if len(target) == 2:
+                    target_kind, target_id = target[0], target[1]
+                    for candidate_path, candidate_name in mapping.items():
+                        filename = candidate_path.rsplit('/', 1)[-1]
+                        candidate_text = bpy.data.texts.get(candidate_name)
+                        if candidate_text is None:
+                            continue
+                        try:
+                            candidate_data = json.loads(candidate_text.as_string())
+                            if target_kind == 'g' and filename.startswith('g_'):
+                                candidate_family, candidate_visible = _cpm_animation_family(candidate_data)
+                                if candidate_family not in {'SETUP', 'FINISH'} and candidate_visible.split('#', 1)[0] == target_id:
+                                    active_paths.add(candidate_path)
+                            elif target_kind == 'p' and filename.startswith('v_'):
+                                if _cpm_vanilla_pose_from_filename(filename) == target_id.upper():
+                                    active_paths.add(candidate_path)
+                            elif target_kind == 'c' and filename.startswith('c_'):
+                                if str(candidate_data.get('name', '')) == target_id:
+                                    active_paths.add(candidate_path)
+                        except (TypeError, ValueError):
+                            continue
         for path, text_name in mapping.items():
             if not path.startswith('animations/g_'):
                 continue
