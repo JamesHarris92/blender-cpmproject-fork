@@ -331,10 +331,12 @@ class CPMElementPropertiesPanel(Panel):
 
         row = layout.row(align=True)
         row.operator(CPMDuplicateElement.bl_idname, icon='DUPLICATE')
+        row.operator(CPMDeleteElement.bl_idname, icon='TRASH', text='')
         row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text='')
         row.operator(CPMToggleElementLock.bl_idname, icon='DECORATE_LOCKED', text='')
         layout.label(text='Select child, then parent last (active).')
         layout.operator(CPMReparentElement.bl_idname, icon='CONSTRAINT')
+        layout.operator(CPMRenameElement.bl_idname, icon='OUTLINER_OB_FONT')
 
         box = layout.box()
         box.label(text="Identity")
@@ -461,6 +463,94 @@ class CPMReparentElement(Operator):
         return {'FINISHED'}
 
 
+class CPMRenameElement(Operator):
+    """Rename a CPM element and keep its source JSON synchronized."""
+    bl_idname = "minecraft.rename_cpm_element"
+    bl_label = "Apply CPM Name"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name="CPM Name", maxlen=128)
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get('cpm_import_id') and 'cpm_source_json' in obj)
+
+    def invoke(self, context, event):
+        obj = context.active_object
+        self.name = str(obj.get('cpm_name', obj.name))
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        obj = context.active_object
+        value = self.name.strip()
+        if not value:
+            self.report({'ERROR'}, "CPM element name cannot be empty")
+            return {'CANCELLED'}
+        try:
+            data = json.loads(obj.get('cpm_source_json', '{}'))
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Element source JSON is invalid")
+            return {'CANCELLED'}
+        if not isinstance(data, dict):
+            self.report({'ERROR'}, "Element source JSON is invalid")
+            return {'CANCELLED'}
+        obj['cpm_name'] = value
+        data['name'] = value
+        obj['cpm_source_json'] = json.dumps(data, separators=(',', ':'))
+        obj.name = value
+        return {'FINISHED'}
+
+
+class CPMDeleteElement(Operator):
+    """Delete the selected CPM element and its CPM-owned descendants."""
+    bl_idname = "minecraft.delete_cpm_element"
+    bl_label = "Delete CPM Element"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get('cpm_import_id') and
+                    'cpm_source_json' in obj and 'cpm_root_index' not in obj)
+
+    def execute(self, context):
+        target = context.active_object
+        parent = target.parent
+        doomed = []
+
+        def collect(node):
+            for child in list(node.children):
+                if child.get('cpm_import_id') == target.get('cpm_import_id') and 'cpm_source_json' in child:
+                    collect(child)
+                    doomed.append(child)
+        collect(target)
+        doomed.append(target)
+
+        # Detach non-CPM children before removing their parent so they survive.
+        doomed_ids = {obj.as_pointer() for obj in doomed}
+        for obj in doomed:
+            for child in list(obj.children):
+                if child.as_pointer() not in doomed_ids:
+                    world = child.matrix_world.copy()
+                    child.parent = parent if obj is target else obj.parent
+                    child.matrix_world = world
+
+        count = len(doomed)
+        for obj in doomed:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+        siblings = list(parent.children) if parent else [
+            obj for obj in context.scene.objects
+            if obj.get('cpm_import_id') == target.get('cpm_import_id')
+            and 'cpm_source_json' in obj and obj.parent is None
+        ]
+        for index, obj in enumerate(sorted(siblings, key=lambda item: (int(item.get('cpm_index', -1)), item.name))):
+            obj['cpm_index'] = index
+        self.report({'INFO'}, "Deleted {} CPM element(s)".format(count))
+        return {'FINISHED'}
+
+
 class CPMAnimationPanel(Panel):
     bl_label = "Animation"
     bl_idname = "VIEW3D_PT_cpmproject_animation"
@@ -552,6 +642,8 @@ classes = [
     CPMToggleElementVisibility,
     CPMToggleElementLock,
     CPMReparentElement,
+    CPMRenameElement,
+    CPMDeleteElement,
     CPMElementPropertiesPanel,
     CPMAnimationPanel,
     CPMToggleTextureAnimationPreview,
