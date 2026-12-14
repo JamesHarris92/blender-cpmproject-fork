@@ -2482,14 +2482,76 @@ classes = [
     CPMDuplicateAnimation,
     CPMEditAnimationMetadata,
     CPMAnimationPanel,
+    CPMAnimationTestPanel,
     CPMToggleTextureAnimationPreview,
 ]
+
+def _cpm_animation_frame_index_update(scene, context):
+    try:
+        path = getattr(scene, 'cpm_animation_selected', '')
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if text_block is None:
+            return
+        animation = json.loads(text_block.as_string())
+        frames = animation.get('frames', [])
+        if not frames:
+            return
+        actions = [a for a in bpy.data.actions if a.get('cpm_animation_file') == path]
+        if not actions:
+            return
+        fps = float(actions[0].get('cpm_animation_fps', scene.render.fps))
+        duration = max(1.0, float(animation.get('duration', 0) or 1))
+        end_frame = 1.0 + duration / 1000.0 * fps
+        index = min(max(0, int(scene.cpm_animation_frame_index)), len(frames) - 1)
+        target = 1.0 if len(frames) <= 1 else 1.0 + (end_frame - 1.0) * index / (len(frames) - 1)
+        frame = int(math.floor(target))
+        scene.frame_set(frame, subframe=target - frame)
+    except (TypeError, ValueError, KeyError, AttributeError, RuntimeError):
+        return
+
+
+class CPMAnimationTestPanel(Panel):
+    bl_label = "Animation Test"
+    bl_idname = "VIEW3D_PT_cpmproject_animation_test"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+        try:
+            _path, _text, animation = _cpm_selected_animation_document(scene)
+            count = len(animation.get('frames', []))
+            if count:
+                layout.label(text="Frame {} of {}".format(
+                    min(max(0, int(scene.cpm_animation_frame_index)), count - 1) + 1, count))
+                layout.prop(scene, "cpm_animation_frame_index", text="Progress", slider=True)
+                row = layout.row(align=True)
+                row.operator(CPMPreviewAnimation.bl_idname, text="Play", icon='PLAY')
+                row.operator(CPMStopAnimationPreview.bl_idname, text="Stop", icon='PAUSE')
+                layout.operator(CPMBakeExactInterpolation.bl_idname, icon='ACTION')
+                try:
+                    summary = json.loads(scene.get('cpm_animation_bake_summary', '{}'))
+                except (TypeError, ValueError):
+                    summary = {}
+                if summary.get('file') == _path:
+                    layout.label(text="CPM interpolation baked: {} Actions".format(
+                        int(summary.get('actions', 0))), icon='CHECKMARK')
+            else:
+                layout.label(text="Selected animation has no frames", icon='INFO')
+        except (TypeError, ValueError):
+            layout.label(text="Select an editable CPM animation", icon='INFO')
+
 
 def register():
     import_cpmproject.ensure_cpm_texture_animation_handler()
     bpy.types.Scene.cpm_texture_animation_preview = BoolProperty(
         name="Preview CPM Animated Textures", default=False)
-    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999)
+    bpy.types.Scene.cpm_animation_frame_index = IntProperty(name='Animation Frame', default=0, min=0, max=999, update=_cpm_animation_frame_index_update)
     bpy.types.Scene.cpm_animation_selected = EnumProperty(
         name="CPM Animation", description="Animation imported from the CPM project",
         items=_cpm_animation_items)
