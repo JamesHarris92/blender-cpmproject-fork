@@ -2822,6 +2822,14 @@ def register():
     bpy.types.Scene.cpm_animation_selected = EnumProperty(
         name="CPM Animation", description="Animation imported from the CPM project",
         items=_cpm_animation_items)
+    bpy.types.Scene.cpm_test_pose = EnumProperty(name="Pose", items=_CPM_TEST_POSE_ITEMS, default='NONE')
+    bpy.types.Scene.cpm_test_left_hand = EnumProperty(name="Left Hand", items=_CPM_TEST_HAND_ITEMS, default='NONE')
+    bpy.types.Scene.cpm_test_right_hand = EnumProperty(name="Right Hand", items=_CPM_TEST_RIGHT_HAND_ITEMS, default='NONE')
+    bpy.types.Scene.cpm_test_effect = EnumProperty(name="Effect", items=_CPM_TEST_EFFECT_ITEMS, default='NONE')
+    bpy.types.Scene.cpm_test_parrot_left = BoolProperty(name="Left Parrot", default=False)
+    bpy.types.Scene.cpm_test_parrot_right = BoolProperty(name="Right Parrot", default=False)
+    bpy.types.Scene.cpm_test_value_layer_selected = EnumProperty(
+        name="Value Layer", items=_cpm_value_layer_items)
     for cls in classes:
         bpy.utils.register_class(cls)
 
@@ -2839,6 +2847,13 @@ def unregister():
         del bpy.types.Scene.cpm_animation_frame_index
     if hasattr(bpy.types.Scene, "cpm_animation_selected"):
         del bpy.types.Scene.cpm_animation_selected
+    for prop_name in (
+        "cpm_test_pose", "cpm_test_left_hand", "cpm_test_right_hand",
+        "cpm_test_effect", "cpm_test_parrot_left", "cpm_test_parrot_right",
+        "cpm_test_value_layer_selected",
+    ):
+        if hasattr(bpy.types.Scene, prop_name):
+            delattr(bpy.types.Scene, prop_name)
     if hasattr(bpy.types.Scene, "cpm_texture_animation_preview"):
         del bpy.types.Scene.cpm_texture_animation_preview
     bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
