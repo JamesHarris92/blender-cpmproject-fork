@@ -2468,6 +2468,226 @@ def menu_func_export(self, context):
     self.layout.operator(ExportCPMProject.bl_idname, text="Minecraft (.cpmproject)")
 
 
+_CPM_TEST_POSE_ITEMS = [('NONE', "None", "")]
+_CPM_TEST_POSE_ITEMS += [(v, v.replace('_', ' ').title(), "") for v in _CPM_VANILLA_POSES]
+_CPM_TEST_HAND_ITEMS = [
+    ('NONE', "None", ""),
+    ('HOLDING_LEFT', "Holding", ""), ('BOW_LEFT', "Bow", ""),
+    ('CROSSBOW_LEFT', "Crossbow", ""), ('TRIDENT_LEFT', "Trident", ""),
+    ('BLOCKING_LEFT', "Blocking", ""), ('EATING_LEFT', "Eating", ""),
+    ('PUNCH_LEFT', "Punch", ""), ('SPYGLASS_LEFT', "Spyglass", ""),
+    ('SPEAR_LEFT', "Spear", ""), ('BRUSH_LEFT', "Brush", ""),
+    ('TOOT_HORN_LEFT', "Horn", ""),
+]
+_CPM_TEST_RIGHT_HAND_ITEMS = [
+    ('NONE', "None", ""),
+    ('HOLDING_RIGHT', "Holding", ""), ('BOW_RIGHT', "Bow", ""),
+    ('CROSSBOW_RIGHT', "Crossbow", ""), ('TRIDENT_RIGHT', "Trident", ""),
+    ('BLOCKING_RIGHT', "Blocking", ""), ('EATING_RIGHT', "Eating", ""),
+    ('PUNCH_RIGHT', "Punch", ""), ('SPYGLASS_RIGHT', "Spyglass", ""),
+    ('SPEAR_RIGHT', "Spear", ""), ('BRUSH_RIGHT', "Brush", ""),
+    ('TOOT_HORN_RIGHT', "Horn", ""),
+]
+_CPM_TEST_EFFECT_ITEMS = [
+    ('NONE', "None", ""), ('HURT', "Hurt", ""), ('ON_FIRE', "On Fire", ""),
+    ('FREEZING', "Freezing", ""), ('INVISIBLE', "Invisible", ""),
+    ('LIGHT', "Light", ""), ('ON_LADDER', "On Ladder", ""),
+    ('CLIMBING_ON_LADDER', "Climbing", ""), ('SPEAKING', "Speaking", ""),
+]
+
+
+def _cpm_test_layer_key(path):
+    stem = path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+    slug = re.sub(r'[^a-zA-Z0-9_]+', '_', stem).strip('_')
+    return ('cpm_test_layer_' + slug)[-120:]
+
+
+def _cpm_value_layer_items(self, context):
+    scene = context.scene if context is not None else bpy.context.scene
+    try:
+        layer_map = json.loads(scene.get('cpm_test_layer_map', '{}'))
+        mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+    except (TypeError, ValueError):
+        return [('NONE', "No value layers", "Refresh animation test controls first")]
+    items = []
+    for path, key in sorted(layer_map.items()):
+        text_name = mapping.get(path, '')
+        text_block = bpy.data.texts.get(text_name) if text_name else None
+        if text_block is None:
+            continue
+        try:
+            data = json.loads(text_block.as_string())
+            family, visible = _cpm_animation_family(data)
+            if family == 'VALUE_LAYER':
+                items.append((path, visible[:60], path))
+        except (TypeError, ValueError):
+            continue
+    return items or [('NONE', "No value layers", "No value-layer animations are available")]
+
+
+class CPMRefreshAnimationTestControls(Operator):
+    """Create Blender scene controls for all CPM custom animation layers."""
+    bl_idname = "minecraft.refresh_cpm_animation_test_controls"
+    bl_label = "Refresh CPM Layer Controls"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        scene = context.scene
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            layer_map = {}
+            for path, text_name in mapping.items():
+                if not path.startswith('animations/g_'):
+                    continue
+                text_block = bpy.data.texts.get(text_name)
+                if text_block is None:
+                    continue
+                data = json.loads(text_block.as_string())
+                family, visible = _cpm_animation_family(data)
+                if family not in {'LAYER', 'VALUE_LAYER'}:
+                    continue
+                key = _cpm_test_layer_key(path)
+                layer_map[path] = key
+                if key not in scene:
+                    default = float(data.get('layerDefault', 0.0) or 0.0)
+                    scene[key] = (bool(default) if family == 'LAYER'
+                                  else max(0.0, min(1.0, default)))
+                try:
+                    ui = scene.id_properties_ui(key)
+                    if family == 'VALUE_LAYER':
+                        ui.update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, precision=3,
+                                  description="CPM value layer: " + visible)
+                    else:
+                        ui.update(description="CPM toggle layer: " + visible)
+                except (AttributeError, TypeError, ValueError):
+                    pass
+            scene['cpm_test_layer_map'] = json.dumps(layer_map, separators=(',', ':'))
+            if layer_map and scene.cpm_test_value_layer_selected == 'NONE':
+                value_paths = []
+                for path in layer_map:
+                    text_name = mapping.get(path, '')
+                    text_block = bpy.data.texts.get(text_name) if text_name else None
+                    if text_block is not None:
+                        data = json.loads(text_block.as_string())
+                        if _cpm_animation_family(data)[0] == 'VALUE_LAYER':
+                            value_paths.append(path)
+                if value_paths:
+                    scene.cpm_test_value_layer_selected = sorted(value_paths)[0]
+        except (TypeError, ValueError, KeyError) as exc:
+            self.report({'ERROR'}, "Could not refresh animation test controls: " + str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Refreshed {} custom animation layer control(s)".format(len(layer_map)))
+        return {'FINISHED'}
+
+
+class CPMApplyAnimationTestState(Operator):
+    """Apply pose, gesture, held-item, effect, parrot and custom-layer test state."""
+    bl_idname = "minecraft.apply_cpm_animation_test_state"
+    bl_label = "Apply Test State"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        scene = context.scene
+        try:
+            mapping = json.loads(scene.get('cpm_editable_json_files', '{}'))
+            layer_map = json.loads(scene.get('cpm_test_layer_map', '{}'))
+        except (TypeError, ValueError):
+            self.report({'ERROR'}, "Animation test mappings are invalid")
+            return {'CANCELLED'}
+        active_paths = set()
+        selected = str(getattr(scene, 'cpm_animation_selected', '') or '')
+        selected_doc = None
+        if selected in mapping:
+            tb = bpy.data.texts.get(mapping[selected])
+            if tb is not None:
+                try:
+                    selected_doc = json.loads(tb.as_string())
+                    family, _visible = _cpm_animation_family(selected_doc)
+                    if family not in {'LAYER', 'VALUE_LAYER'}:
+                        active_paths.add(selected)
+                except (TypeError, ValueError):
+                    selected_doc = None
+
+        pose = str(scene.cpm_test_pose)
+        left_hand = str(scene.cpm_test_left_hand)
+        right_hand = str(scene.cpm_test_right_hand)
+        effect = str(scene.cpm_test_effect)
+        for path, text_name in mapping.items():
+            if not path.startswith('animations/'):
+                continue
+            filename = path.rsplit('/', 1)[-1]
+            if filename.startswith('v_'):
+                parts = filename.split('_', 2)
+                pose_name = parts[1].upper() if len(parts) > 1 else ''
+                if pose != 'NONE' and pose_name == pose:
+                    active_paths.add(path)
+                if left_hand != 'NONE' and pose_name == left_hand:
+                    active_paths.add(path)
+                if right_hand != 'NONE' and pose_name == right_hand:
+                    active_paths.add(path)
+                if effect != 'NONE' and pose_name == effect:
+                    active_paths.add(path)
+                if scene.cpm_test_parrot_left and pose_name == 'PARROT' and 'left' in filename:
+                    active_paths.add(path)
+                if scene.cpm_test_parrot_right and pose_name == 'PARROT' and 'right' in filename:
+                    active_paths.add(path)
+            if path.startswith('animations/g_'):
+                tb = bpy.data.texts.get(text_name)
+                if tb is None:
+                    continue
+                try:
+                    data = json.loads(tb.as_string())
+                    family, visible = _cpm_animation_family(data)
+                except (TypeError, ValueError):
+                    continue
+                if family in {'LAYER', 'VALUE_LAYER'}:
+                    key = layer_map.get(path)
+                    enabled = scene.get(key, bool(data.get('layerDefault', 0))) if key else bool(data.get('layerDefault', 0))
+                    if family == 'LAYER' and bool(enabled):
+                        active_paths.add(path)
+                    elif family == 'VALUE_LAYER':
+                        active_paths.add(path)
+                elif family in {'SETUP', 'FINISH'} and selected_doc is not None:
+                    selected_family, selected_visible = _cpm_animation_family(selected_doc)
+                    target = visible.split(':', 1)
+                    selected_id = selected_visible.split('#', 1)[0]
+                    if len(target) == 2 and target[0] == 'g' and target[1] == selected_id:
+                        active_paths.add(path)
+
+        for obj in scene.objects:
+            if obj.animation_data is None:
+                continue
+            for track in obj.animation_data.nla_tracks:
+                files = {strip.action.get('cpm_animation_file')
+                         for strip in track.strips
+                         if strip.action and strip.action.get('cpm_animation_file')}
+                if files:
+                    track.mute = not bool(files.intersection(active_paths))
+
+        value_path = str(scene.cpm_test_value_layer_selected)
+        if value_path != 'NONE' and value_path in layer_map:
+            key = layer_map[value_path]
+            value = max(0.0, min(1.0, float(scene.get(key, 0.0))))
+            text_name = mapping.get(value_path, '')
+            text_block = bpy.data.texts.get(text_name) if text_name else None
+            if text_block is not None:
+                data = json.loads(text_block.as_string())
+                frames = data.get('frames', [])
+                actions = [a for a in bpy.data.actions if a.get('cpm_animation_file') == value_path]
+                if frames and actions:
+                    fps = float(actions[0].get('cpm_animation_fps', scene.render.fps))
+                    duration = max(1.0, float(data.get('duration', 0) or 1))
+                    end_frame = 1.0 + duration / 1000.0 * fps
+                    dd = int(value * 1000.0)
+                    step = (dd % 1001) / 1001.0
+                    target = 1.0 + (end_frame - 1.0) * step
+                    frame = int(math.floor(target))
+                    scene.frame_set(frame, subframe=target - frame)
+        scene['cpm_test_active_animations'] = json.dumps(sorted(active_paths), separators=(',', ':'))
+        self.report({'INFO'}, "Applied CPM test state to {} animation file(s)".format(len(active_paths)))
+        return {'FINISHED'}
+
+
 classes = [
     ImportCPMProject,
     ExportCPMProject,
@@ -2490,6 +2710,8 @@ classes = [
     CPMCreateAnimation,
     CPMLinkAnimationStage,
     CPMBakeExactInterpolation,
+    CPMRefreshAnimationTestControls,
+    CPMApplyAnimationTestState,
     CPMEditAnimationEncoding,
     CPMEditAnimationComponent,
     CPMCopyAnimationComponent,
