@@ -326,7 +326,9 @@ class CPMElementPropertiesPanel(Panel):
                 ('cpm_root_dup', 'Duplicated Root'),
             ):
                 _draw_cpm_idprop(box, obj, key, label)
-            box.label(text="Viewport visibility is controlled by the eye icon in the Outliner.")
+            row = layout.row(align=True)
+            row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text="Toggle Visibility")
+            row.operator(CPMToggleElementLock.bl_idname, icon='DECORATE_LOCKED', text="Toggle Lock")
             return
 
         row = layout.row(align=True)
