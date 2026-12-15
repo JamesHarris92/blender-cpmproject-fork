@@ -230,7 +230,9 @@ def record_recent_project(context, filepath):
     item.filepath = os.path.abspath(filepath)
     item.name = os.path.basename(filepath) or filepath
     item.last_opened = time.strftime("%Y-%m-%d %H:%M")
-    preferences.recent_projects.move(len(preferences.recent_projects) - 1, 0)
+    last_index = len(preferences.recent_projects) - 1
+    if last_index > 0:
+        preferences.recent_projects.move(last_index, 0)
     while len(preferences.recent_projects) > 10:
         preferences.recent_projects.remove(len(preferences.recent_projects) - 1)
     preferences.active_recent_index = 0
