@@ -145,6 +145,8 @@ def _store_loaded(scene, url, data):
     url_values = values.setdefault(url, {})
     for arg in data.get("args", []):
         url_values.setdefault(arg["name"], _arg_storage_default(arg))
+    if data.get("texture"):
+        url_values.setdefault("__tex", {"u": 0, "v": 0, "ts": 0})
     scene["cpm_template_argument_values"] = json.dumps(values, separators=(",", ":"))
     templates = json.loads(scene.get("cpm_templates", "[]"))
     if not any(isinstance(item, dict) and item.get("link") == url for item in templates):
@@ -242,6 +244,9 @@ class CPMTemplateSaveArguments(Operator):
                     target[name] = {"value": float(scene.get(key, 0.0))}
                 elif kind == "COLOR":
                     target[name] = {"value": str(scene.get(key, "ffffff")).lstrip("#")}
+            if data.get("texture"):
+                key = _arg_key(url, "__tex")
+                target["__tex"] = {axis: int(scene.get(key + "_" + axis, 0)) for axis in ("u", "v", "ts")}
             scene["cpm_template_argument_values"] = json.dumps(values, separators=(",", ":"))
             templates = json.loads(scene.get("cpm_templates", "[]"))
             entry = next((item for item in templates if isinstance(item, dict) and item.get("link") == url), None)
@@ -302,6 +307,15 @@ class CPMTemplatePanel(Panel):
                     if key not in scene:
                         scene[key] = value
                     layout.prop(scene, '["' + key + '"]', text=name)
+            if data.get("texture"):
+                layout.label(text="Template texture mapping")
+                key = _arg_key(url, "__tex")
+                value = values.get("__tex", {"u": 0, "v": 0, "ts": 0})
+                for axis in ("u", "v", "ts"):
+                    prop = key + "_" + axis
+                    if prop not in scene:
+                        scene[prop] = int(value.get(axis, 0))
+                    layout.prop(scene, '["' + prop + '"]', text=axis.upper())
             layout.operator(CPMTemplateSaveArguments.bl_idname, icon="FILE_TICK")
             layout.label(text="Typed values are stored with the project template entry.")
         except (TypeError, ValueError, KeyError) as exc:
