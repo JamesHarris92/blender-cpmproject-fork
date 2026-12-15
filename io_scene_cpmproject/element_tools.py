@@ -348,6 +348,136 @@ class CPMEditCopyTransform(Operator):
         return {"FINISHED"}
 
 
+class CPMEditTextureProperties(Operator):
+    bl_idname = "minecraft.edit_cpm_texture_properties"
+    bl_label = "Edit CPM Texture Properties"
+    bl_options = {"REGISTER", "UNDO"}
+
+    texture_enabled: bpy.props.BoolProperty(name="Use Texture", default=True)
+    texture_size: bpy.props.IntProperty(name="Texture Size", default=1, min=0, max=64)
+    single_texture: bpy.props.BoolProperty(name="Single Texture", default=False)
+    recolor: bpy.props.BoolProperty(name="Recolor", default=False)
+    glow: bpy.props.BoolProperty(name="Glow", default=False)
+    color: bpy.props.FloatVectorProperty(
+        name="Element Color", subtype="COLOR", size=3,
+        min=0.0, max=1.0, default=(1.0, 1.0, 1.0),
+    )
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and "cpm_source_json" in obj)
+
+    def invoke(self, context, event):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            source = {}
+        if not isinstance(source, dict):
+            source = {}
+        self.texture_enabled = bool(source.get("texture", obj.get("cpm_texture", True)))
+        try:
+            self.texture_size = max(0, min(64, int(source.get("textureSize", obj.get("cpm_texture_size", 1)))))
+        except (TypeError, ValueError, OverflowError):
+            self.texture_size = 1
+        self.single_texture = bool(source.get("singleTex", obj.get("cpm_single_tex", False)))
+        self.recolor = bool(source.get("recolor", obj.get("cpm_recolor", False)))
+        self.glow = bool(source.get("glow", obj.get("cpm_glow", False)))
+        color = str(source.get("color", obj.get("cpm_color", "ffffff"))).strip().lstrip("#")
+        try:
+            rgb = int(color or "ffffff", 16) & 0xFFFFFF
+        except ValueError:
+            rgb = 0xFFFFFF
+        self.color = (
+            ((rgb >> 16) & 255) / 255.0,
+            ((rgb >> 8) & 255) / 255.0,
+            (rgb & 255) / 255.0,
+        )
+        return context.window_manager.invoke_props_dialog(self, width=380)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "texture_enabled")
+        row = layout.row()
+        row.enabled = self.texture_enabled
+        row.prop(self, "texture_size")
+        row = layout.row()
+        row.enabled = self.texture_enabled and self.texture_size > 0
+        row.prop(self, "single_texture")
+        row = layout.row()
+        row.enabled = self.texture_enabled and self.texture_size > 0
+        row.prop(self, "recolor")
+        layout.prop(self, "glow")
+        layout.prop(self, "color")
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            self.report({"ERROR"}, "Selected CPM element has invalid source JSON")
+            return {"CANCELLED"}
+        if not isinstance(source, dict):
+            self.report({"ERROR"}, "Selected CPM element source data is not an object")
+            return {"CANCELLED"}
+        old_single = bool(source.get("singleTex", False))
+        new_single = bool(self.single_texture)
+        texture_active = bool(self.texture_enabled) and int(self.texture_size) > 0
+        if texture_active and "faceUV" not in source and (
+            old_single != new_single or int(source.get("textureSize", 1)) != int(self.texture_size)
+        ):
+            if not obj.data.uv_layers or obj.data.uv_layers.active is None:
+                self.report({"ERROR"}, "Texture mapping changes require an active UV map")
+                return {"CANCELLED"}
+            try:
+                size_data = source.get("size", {})
+                size = [float(size_data[key]) for key in ("x", "y", "z")]
+                uv = [int(source.get("u", 0)), int(source.get("v", 0))]
+                from . import import_cpmproject, texture_sheet_tools
+                skin_size = list(texture_sheet_tools._skin_grid(context.scene))
+                if new_single:
+                    import_cpmproject.process_single_tex(
+                        obj, uv, size, skin_size, int(self.texture_size),
+                        float(source.get("mcScale", 0)))
+                else:
+                    import_cpmproject.process_uv(
+                        obj, uv, size, skin_size, bool(source.get("mirror", False)))
+                obj["cpm_uv_baseline"] = json.dumps(
+                    [[round(float(value), 8) for value in loop.uv]
+                     for loop in obj.data.uv_layers.active.data],
+                    separators=(",", ":"))
+            except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
+                self.report({"ERROR"}, "Could not update CPM texture mapping: " + str(exc))
+                return {"CANCELLED"}
+
+        rgb = tuple(max(0, min(255, int(round(float(channel) * 255.0)))) for channel in self.color)
+        color_hex = "{:02x}{:02x}{:02x}".format(*rgb)
+        source.update({
+            "texture": bool(self.texture_enabled),
+            "textureSize": int(self.texture_size),
+            "singleTex": new_single,
+            "recolor": bool(self.recolor),
+            "glow": bool(self.glow),
+            "color": color_hex,
+        })
+        obj["cpm_texture"] = bool(self.texture_enabled)
+        obj["cpm_texture_size"] = int(self.texture_size)
+        obj["cpm_single_tex"] = new_single
+        obj["cpm_recolor"] = bool(self.recolor)
+        obj["cpm_glow"] = bool(self.glow)
+        obj["cpm_color"] = color_hex
+        obj["cpm_source_json"] = json.dumps(
+            source, separators=(",", ":"), ensure_ascii=False)
+        try:
+            from . import import_cpmproject
+            import_cpmproject.refresh_cpm_material_preview(obj)
+        except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+            self.report({"WARNING"}, "Texture properties saved, but material preview refresh failed: " + str(exc))
+        return {"FINISHED"}
+
+
 class CPMSetItemRenderer(Operator):
     bl_idname = "minecraft.set_cpm_item_renderer"
     bl_label = "Set CPM Item Renderer"
@@ -413,7 +543,7 @@ class CPMSetItemRenderer(Operator):
         return {"FINISHED"}
 
 
-CLASSES = (CPMEditCopyTransform, CPMSetItemRenderer)
+CLASSES = (CPMEditCopyTransform, CPMEditTextureProperties, CPMSetItemRenderer)
 
 
 def register():
