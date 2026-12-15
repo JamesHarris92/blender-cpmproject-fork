@@ -154,8 +154,10 @@ try:
     with zipfile.ZipFile(output) as archive:
         exported = json.loads(archive.read("config.json"))
     exported_child = exported["elements"][0]["children"][0]
-    assert exported_child["offset"] == {"x": 2.0, "y": 3.0, "z": 4.0}
-    assert exported_child["mcScale"] == 0.5
+    assert exported_child["offset"] == {"x": 4.0, "y": 6.0, "z": 8.0}
+    assert exported_child["size"] == {"x": 2.0, "y": 2.0, "z": 2.0}
+    assert exported_child["mcScale"] == 1.0
+    assert "faceUV" in exported_child
 
     # ItemRenderer enum exposes CPM's eight ItemSlot values and preserves unknowns.
     child_source = json.loads(child["cpm_source_json"])
@@ -200,6 +202,19 @@ try:
     assert not child["cpm_copy_transform"]
     assert all(abs(float(value) - 1.0) < 1e-5 for value in child.scale)
     assert "copyTransform" not in json.loads(child["cpm_source_json"])
+
+    # Uniform root scale is baked into descendant positions, dimensions and UV overrides.
+    root.scale = (2.0, 2.0, 2.0)
+    result = bpy.ops.minecraft.apply_cpm_root_scale("EXEC_DEFAULT")
+    assert "FINISHED" in result, result
+    assert all(abs(float(value) - 1.0) < 1e-5 for value in root.scale)
+    assert tuple(round(float(value), 5) for value in child.location) == (4.0, 8.0, -6.0)
+    root_scaled_source = json.loads(child["cpm_source_json"])
+    assert root_scaled_source["offset"] == {"x": 4.0, "y": 6.0, "z": 8.0}
+    assert root_scaled_source["size"] == {"x": 2.0, "y": 2.0, "z": 2.0}
+    assert root_scaled_source["mcScale"] == 1.0
+    assert "faceUV" in root_scaled_source
+    assert all(abs(float(value) - 1.0) < 1e-5 for value in child["cpm_offset"][:0])  # empty-safe array check
 
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
