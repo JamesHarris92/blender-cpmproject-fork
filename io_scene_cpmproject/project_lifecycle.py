@@ -212,6 +212,10 @@ class CPMNewProject(Operator):
         try:
             path = _write_temporary_project(self.skin_type)
             from . import import_cpmproject
+            try:
+                import_cpmproject.set_cpm_texture_animation_preview(scene, False)
+            except (AttributeError, TypeError, ValueError):
+                pass
             result = import_cpmproject.load(
                 context, filepath=path, import_uvs=True, import_textures=True)
             if "FINISHED" not in result:
