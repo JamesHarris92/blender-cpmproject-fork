@@ -85,7 +85,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Project toggles, skin type, model ID and duplicate-dependent `removeArmorOffset` are editable and exported.
 - [x] CPM property ranges and defaults were compared with `PropertiesLoaderV1` and `ScalingOptions` from pinned 0.6.28 source; unknown `scalingEx` and hand fields remain preserved.
 - [~] Global safety profiles: CPM 0.6.28 OFF/LOW/MEDIUM/HIGH presets and editable custom profiles are stored in Blender add-on preferences; friend/player/server overrides are Minecraft-runtime-specific and are not represented.
-- [ ] Blender-native keybind configuration for CPM authoring operations.
+- [~] Blender-native CPM authoring keymaps: nine geometry/visibility/lock/pivot and animation copy/paste operators are configurable in Blender Keymap preferences; camera/mouse/gizmo modes remain Blender-native or unimplemented.
 
 ## Descriptions, tags, templates
 - [x] Description, tag, and template JSON documents are exposed through Scene custom properties and retained as editable Text datablocks; unknown document fields are preserved.
