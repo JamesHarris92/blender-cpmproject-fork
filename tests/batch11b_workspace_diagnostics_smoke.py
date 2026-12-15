@@ -56,6 +56,24 @@ try:
     assert "FINISHED" in result, result
     assert bpy.context.view_layer.objects.active == child
 
+    # ItemRenderer enum exposes CPM's eight ItemSlot values and preserves unknowns.
+    child_source = json.loads(child["cpm_source_json"])
+    child_source["itemRenderer"] = "future_slot"
+    child["cpm_source_json"] = json.dumps(child_source)
+    child["cpm_item_renderer"] = "future_slot"
+    result = bpy.ops.minecraft.set_cpm_item_renderer(
+        "EXEC_DEFAULT", slot="KEEP")
+    assert "FINISHED" in result, result
+    assert json.loads(child["cpm_source_json"])["itemRenderer"] == "future_slot"
+    result = bpy.ops.minecraft.set_cpm_item_renderer(
+        "EXEC_DEFAULT", slot="left_hand")
+    assert "FINISHED" in result, result
+    assert json.loads(child["cpm_source_json"])["itemRenderer"] == "left_hand"
+    result = bpy.ops.minecraft.set_cpm_item_renderer(
+        "EXEC_DEFAULT", slot="NONE")
+    assert "FINISHED" in result, result
+    assert "itemRenderer" not in json.loads(child["cpm_source_json"])
+
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
     report = bpy.data.texts.get(diagnostics.REPORT_NAME)
