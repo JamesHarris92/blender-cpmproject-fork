@@ -62,7 +62,7 @@ class ImportCPMProject(Operator, ImportHelper):
 
     def invoke(self, context, event):
         has_project = any(obj.get("cpm_import_id") for obj in context.scene.objects)
-        if has_project:
+        if has_project and project_lifecycle.project_is_dirty(context):
             self.confirmed = True
             return context.window_manager.invoke_props_dialog(self, width=420)
         return ImportHelper.invoke(self, context, event)
