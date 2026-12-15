@@ -1,4 +1,5 @@
 """New CPM model/project creation and lifecycle helpers."""
+import array
 import binascii
 import hashlib
 import json
@@ -23,53 +24,181 @@ def _addon_preferences(context):
     return addon.preferences if addon is not None else None
 
 
-def _archive_manifest(filepath):
-    records = []
-    with zipfile.ZipFile(filepath, "r") as archive:
-        for member in archive.infolist():
-            if member.is_dir():
-                continue
-            records.append((member.filename, hashlib.sha256(archive.read(member)).hexdigest()))
-    records.sort()
-    payload = json.dumps(records, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
-
-
-def _current_project_manifest(context):
-    from . import export_cpmproject
-    handle, path = tempfile.mkstemp(suffix=".cpmproject")
-    os.close(handle)
+def _safe_state_value(value):
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).hex()
+    if hasattr(value, "keys"):
+        return {str(key): _safe_state_value(value[key]) for key in sorted(value.keys(), key=str)}
     try:
-        os.unlink(path)
-        result = export_cpmproject.load(context, filepath=path)
-        if "FINISHED" not in result or not os.path.isfile(path):
-            raise RuntimeError("CPM project could not be serialized for change detection")
-        return _archive_manifest(path)
-    finally:
-        if os.path.exists(path):
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
+        return [_safe_state_value(item) for item in value]
+    except TypeError:
+        return str(value)
+
+
+def _custom_properties(owner):
+    return {
+        str(key): _safe_state_value(owner[key])
+        for key in sorted(owner.keys(), key=str)
+        if str(key).startswith("cpm")
+    }
+
+
+def _text_digest(text_block):
+    digest = hashlib.sha256()
+    digest.update(str(len(text_block.lines)).encode("ascii"))
+    for line in text_block.lines:
+        digest.update(line.body.encode("utf-8"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def _project_signature(context):
+    scene = context.scene
+    import_id = str(scene.get("cpm_import_id", ""))
+    if not import_id:
+        return ""
+    scene_skip = {
+        "cpm_export_size_kib", "cpm_safety_report", "cpm_import_warnings",
+        "cpm_desc_icon_warning", "cpmproject_last_filepath", "cpmproject_name",
+        "cpmproject_is_new", "cpmproject_saved_manifest",
+        "cpm_template_url", "cpm_template_loaded", "cpm_template_selected",
+        "cpm_template_argument_values", "cpm_template_status",
+    }
+    scene_state = {}
+    for key in sorted(scene.keys(), key=str):
+        key = str(key)
+        if not key.startswith("cpm") or key in scene_skip:
+            continue
+        if "preview" in key.lower() or "warning" in key.lower() or "status" in key.lower():
+            continue
+        scene_state[key] = _safe_state_value(scene[key])
+
+    objects = []
+    for obj in sorted(
+        (item for item in scene.objects if str(item.get("cpm_import_id", "")) == import_id),
+        key=lambda item: item.name,
+    ):
+        try:
+            hidden = bool(obj.hide_get())
+        except (ReferenceError, RuntimeError):
+            hidden = False
+        record = {
+            "name": obj.name,
+            "type": obj.type,
+            "parent": obj.parent.name if obj.parent else "",
+            "location": [float(v) for v in obj.location],
+            "rotation": [float(v) for v in obj.rotation_euler],
+            "scale": [float(v) for v in obj.scale],
+            "hidden": hidden,
+            "hide_viewport": bool(obj.hide_viewport),
+            "hide_render": bool(obj.hide_render),
+            "properties": _custom_properties(obj),
+        }
+        if obj.type == "MESH" and obj.data is not None:
+            mesh = obj.data
+            record["mesh"] = {
+                "vertices": [[float(v) for v in vertex.co] for vertex in mesh.vertices],
+                "polygons": [[int(i) for i in polygon.vertices] for polygon in mesh.polygons],
+                "hidden_faces": [bool(polygon.hide) for polygon in mesh.polygons],
+                "uv_layers": {
+                    layer.name: [[float(uv) for uv in item.uv] for item in layer.data]
+                    for layer in mesh.uv_layers
+                },
+            }
+        objects.append(record)
+
+    actions = []
+    from . import export_cpmproject
+    for action in sorted(bpy.data.actions, key=lambda item: item.name):
+        if str(action.get("cpm_import_id", "")) != import_id:
+            continue
+        record = {
+            "name": action.name,
+            "properties": _custom_properties(action),
+            "curve_signature": "",
+        }
+        try:
+            if len(action.layers) and len(action.layers[0].strips):
+                slot_id = str(action.get("cpm_animation_slot", ""))
+                slot = action.slots.get(slot_id) if slot_id else (
+                    action.slots[0] if len(action.slots) else None)
+                if slot is not None:
+                    channelbag = action.layers[0].strips[0].channelbag(slot)
+                    if channelbag is not None:
+                        record["curve_signature"] = export_cpmproject._cpm_action_signature(channelbag)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError):
+            pass
+        actions.append(record)
+
+    try:
+        editable = json.loads(scene.get("cpm_editable_json_files", "{}"))
+    except (TypeError, ValueError):
+        editable = {}
+    try:
+        archive_entries = json.loads(scene.get("cpmproject_archive_entries", "[]"))
+    except (TypeError, ValueError):
+        archive_entries = []
+    text_names = set(str(name) for name in editable.values())
+    for entry in archive_entries:
+        if isinstance(entry, dict) and entry.get("text"):
+            text_names.add(str(entry["text"]))
+    texts = {}
+    for name in sorted(text_names):
+        text_block = bpy.data.texts.get(name)
+        if text_block is not None:
+            texts[name] = _text_digest(text_block)
+
+    image_names = set()
+    for key in ("cpmproject_skin_image", "cpm_desc_icon_image"):
+        name = scene.get(key, "")
+        if name:
+            image_names.add(str(name))
+    try:
+        texture_images = json.loads(scene.get("cpm_texture_images", "{}"))
+        if isinstance(texture_images, dict):
+            image_names.update(str(name) for name in texture_images.values() if name)
+    except (TypeError, ValueError):
+        pass
+    images = {}
+    for name in sorted(image_names):
+        image = bpy.data.images.get(name)
+        if image is None:
+            continue
+        try:
+            pixels = array.array("f", image.pixels[:]).tobytes()
+            images[name] = hashlib.sha256(pixels).hexdigest()
+        except (ReferenceError, RuntimeError, TypeError, ValueError):
+            images[name] = (tuple(image.size), str(image.filepath))
+
+    payload = {
+        "import_id": import_id,
+        "scene": scene_state,
+        "objects": objects,
+        "actions": actions,
+        "texts": texts,
+        "images": images,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def mark_project_clean(context, filepath=None):
-    """Store a canonical exported-content baseline after import or save."""
-    scene = context.scene
+    """Store a fast fingerprint of the serialized CPM authoring state after import/save."""
     try:
-        if filepath and os.path.isfile(filepath):
-            manifest = _archive_manifest(filepath)
-        else:
-            manifest = _current_project_manifest(context)
-        scene["cpmproject_saved_manifest"] = manifest
+        signature = _project_signature(context)
+        if not signature:
+            return False
+        context.scene["cpmproject_saved_manifest"] = signature
         return True
     except Exception:
-        scene["cpmproject_saved_manifest"] = ""
+        context.scene["cpmproject_saved_manifest"] = ""
         return False
 
 
 def project_is_dirty(context):
-    """Compare the current serialized CPM project with its last clean baseline."""
+    """Compare current CPM geometry, actions, JSON, textures and properties to the saved fingerprint."""
     scene = context.scene
     if not any(obj.get("cpm_import_id") for obj in scene.objects):
         return False
@@ -79,9 +208,9 @@ def project_is_dirty(context):
     if not baseline:
         return True
     try:
-        return _current_project_manifest(context) != baseline
+        return _project_signature(context) != baseline
     except Exception:
-        # An invalid/unexportable project must never be silently discarded.
+        # An invalid or unreadable project must never be silently discarded.
         return True
 
 
