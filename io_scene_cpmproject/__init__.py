@@ -18,6 +18,7 @@ from . import project_settings
 from . import safety_profiles
 from . import keymap_tools
 from . import project_lifecycle
+from . import description_tools
 
 import importlib
 importlib.reload(import_cpmproject)
@@ -28,6 +29,7 @@ importlib.reload(project_settings)
 importlib.reload(safety_profiles)
 importlib.reload(keymap_tools)
 importlib.reload(project_lifecycle)
+importlib.reload(description_tools)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -3447,11 +3449,13 @@ def register():
     safety_profiles.register()
     keymap_tools.register()
     project_lifecycle.register()
+    description_tools.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    description_tools.unregister()
     project_lifecycle.unregister()
     keymap_tools.unregister()
     safety_profiles.unregister()
