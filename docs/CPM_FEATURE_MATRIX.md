@@ -91,6 +91,8 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 ## Descriptions, tags, templates
 - [x] Description, tag, and template JSON documents are exposed through Scene custom properties and retained as editable Text datablocks; unknown document fields are preserved.
 - [x] `description.json`: name, description, camera zoom/look/position, and copy-protection mode map to Scene properties and export while preserving unknown fields.
+- [x] Native Description panel exposes name, description, exact CPM copy-protection values and preview-camera controls; full `description.json` Text editing remains available and unknown fields survive UI synchronization/export.
+- [x] Model icon authoring: replace with validated 256x256 PNG, edit in Blender's Image Editor, remove optional icon, and export/re-import; invalid dimensions are rejected and existing icons remain intact.
 - [x] `desc_icon.png`: exact 256x256 icon handling; invalid-size source icons remain preserved but are not exposed as editable icons.
 - [x] Tag JSON categories map to editable Scene JSON properties and round-trip with unknown fields preserved.
 - [x] `templates.json` definitions and `template_settings.json` texture/argument/display-element data are editable and exported; argument parts and displayElems are linked to Blender objects by storeID.
