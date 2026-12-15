@@ -53,7 +53,7 @@ CPM supports new model creation (classic/slim), open, save, Save As, recent proj
 
 The version-1 project codec has seven loaders: elements, properties, animations, textures, description, tags and templates. It reads/writes config.json, animation JSON files, texture PNGs, description.json, desc_icon.png, tag JSON files, templates.json, template_settings.json and anim_enc.json.
 
-**Current add-on:** strong ZIP/config import-export and preservation foundation; editable Blender scene objects, animation actions, texture materials, descriptions/tags/template properties and export validation exist. It does not yet provide CPM's full project/file browser, create-new workflows, model browser, in-game test path, paste manager, keybind UI, error-log UI or full import/export option dialogs. Unknown archive payload preservation is not equivalent to understanding every known file.
+**Add-on baseline at this audit's Batch 6 cutoff:** strong ZIP/config import-export and preservation foundation; editable Blender scene objects, animation actions, texture materials, descriptions/tags/template properties and export validation exist. It does not yet provide CPM's full project/file browser, create-new workflows, model browser, in-game test path, paste manager, keybind UI, error-log UI or full import/export option dialogs. Unknown archive payload preservation is not equivalent to understanding every known file.
 
 ### B. Model tree, geometry and element properties
 
@@ -63,7 +63,7 @@ Cube data includes position, rotation, pivot/offset, size, render scale, mesh sc
 
 Editing tools include position, rotation, size, offset and pivot transforms; mesh scaling; color; mirror; duplicate; reparent; and effect toggles. CPM format limits vary with experimental export settings. Standard size limit is 25, vector bounds use CPM's configured position limit, animation length is limited to a signed short, and animation order uses a signed byte; experimental export expands those limits.
 
-**Current add-on:** Batch 6 handles many root/child fields and guards unsupported transformations/topology changes. It supports nested position/rotation round-trip, child scale/rscale, face UV and many element flags, root metadata, and copy-transform preview. It still lacks reliable full root scaling and nested-parent scaling parity, arbitrary mesh/topology authoring, CPM's native tree/editing interactions, and a complete property inspector. Root scale and certain mesh changes are deliberately rejected rather than silently corrupted. The feature matrix has stale contradictory rows and must be reconciled against this audit.
+**Add-on baseline at this audit's Batch 6 cutoff:** Batch 6 handles many root/child fields and guards unsupported transformations/topology changes. It supports nested position/rotation round-trip, child scale/rscale, face UV and many element flags, root metadata, and copy-transform preview. It still lacks reliable full root scaling and nested-parent scaling parity, arbitrary mesh/topology authoring, CPM's native tree/editing interactions, and a complete property inspector. Root scale and certain mesh changes are deliberately rejected rather than silently corrupted. The feature matrix contained stale contradictions; Batch 7–11B follow-up work has since reconciled the root/child and lifecycle rows, with remaining partials tracked in the live matrix.
 
 ### C. Texture, UV and paint workflow
 
@@ -71,7 +71,7 @@ CPM texture sheets are SKIN, LIST_ICON, CAPE, ELYTRA, ARMOR1 and ARMOR2. Default
 
 Animated texture regions have UV start/size, animation start, frame time, frame count, horizontal/vertical direction and interpolation. Texture handling includes default/generated armor sheets, texture stitching, custom grids, skin layers and root-to-sheet associations.
 
-**Current add-on:** imports/exports the six sheet families where present, builds materials, preserves untouched image bytes, supports faceUV and UV editing/export, and previews configured animated textures. It does not yet provide CPM's full texture editor/paint tools, full animated-region authoring UI, complete skin/custom-grid workflow, robust generated/default armor behavior, exact CPM texture runtime equivalence, or non-destructive Blender material/node baking to CPM images. Resolution/aspect/format limits need a full per-sheet audit and tests.
+**Add-on baseline at this audit's Batch 6 cutoff:** imports/exports the six sheet families where present, builds materials, preserves untouched image bytes, supports faceUV and UV editing/export, and previews configured animated textures. It does not yet provide CPM's full texture editor/paint tools, full animated-region authoring UI, complete skin/custom-grid workflow, robust generated/default armor behavior, exact CPM texture runtime equivalence, or non-destructive Blender material/node baking to CPM images. Resolution/aspect/format limits need a full per-sheet audit and tests.
 
 ### D. Animation authoring and testing
 
@@ -79,13 +79,13 @@ CPM supports vanilla poses, custom poses and general animations, plus staged set
 
 Frame data can animate per-element position, rotation, color, visibility and render scale. Authoring operations include add/delete frame, copy/paste frame, copy/paste component data, paste data to all frames, mirror frame data, reverse animation and clear frame data. Animation testing includes pose/gesture selectors, progress scrubbing, hand/item slots, effects, parrots, custom layers and layer sliders/toggles. anim_enc.json configures free skin layers and defaults. CPM interpolation includes distinct linear, constant, trigonometric and polynomial spline/loop implementations; mapping all of these to generic Blender interpolation is not exact.
 
-**Current add-on:** imports animation files as Actions/NLA tracks, maps frame transform/visibility/color channels, edits and exports supported data, preserves curve baselines, exposes encoding data, has animation selection and Preview/Stop, and previews animated textures. Remaining gaps include complete metadata/type authoring, setup/finish staged behavior, exact interpolation/loop semantics, value/property/command/layer behavior, CPM's animation-test environment and selectors, dedicated frame browser/scrubbing/editing UI, and exact runtime-equivalent preview. Current Blender preview is an approximation, not a replacement for CPM's test panel.
+**Add-on baseline at this audit's Batch 6 cutoff:** imports animation files as Actions/NLA tracks, maps frame transform/visibility/color channels, edits and exports supported data, preserves curve baselines, exposes encoding data, has animation selection and Preview/Stop, and previews animated textures. Remaining gaps include complete metadata/type authoring, setup/finish staged behavior, exact interpolation/loop semantics, value/property/command/layer behavior, CPM's animation-test environment and selectors, dedicated frame browser/scrubbing/editing UI, and exact runtime-equivalent preview. Current Blender preview is an approximation, not a replacement for CPM's test panel.
 
 ### E. Templates, generators and model utilities
 
 CPM can load external templates, instantiate generated template geometry, expose typed template arguments, assign parts to arguments, mark display elements, manage template textures, and export templates. Built-in generators/utilities include skin layers, model conversion, template setup/conversion, UV filling, item-hold positions, parrots, slots, mirroring, additive-animation fixes, UV-map export, second-layer generation, armor-layer generation, duplication and texture loading/stitching.
 
-**Current add-on:** imports/exports template definitions/settings, maps display/argument membership to store IDs, and preserves generated elements and template metadata. External template URL resolution and template argument execution/geometry generation are not implemented. Built-in generators and conversion utilities are not implemented as Blender operations.
+**Add-on baseline at this audit's Batch 6 cutoff:** imports/exports template definitions/settings, maps display/argument membership to store IDs, and preserves generated elements and template metadata. External template URL resolution and template argument execution/geometry generation are not implemented. Built-in generators and conversion utilities are not implemented as Blender operations.
 
 ### F. Description, tags, settings and safety
 
@@ -93,7 +93,7 @@ Descriptions include name, text, camera zoom/look/position, copy-protection mode
 
 The broader CPM settings UI includes general, editor, display, keybind and safety configuration, global/friend/player/server safety profiles, and preview controls for armor, held items and player layers. Safety checks include texture size, animated textures, cube count and export size.
 
-**Current add-on:** Batch 6 maps description, tags, template data and many project settings to editable scene properties and validates several numeric/document fields. Missing work is a polished native settings/property UI, full field-by-field range/default parity, render transforms as editable values, safety-profile checking/reporting, display/test preview controls, keybind controls and CPM-like safety/export warnings.
+**Add-on baseline at this audit's Batch 6 cutoff:** Batch 6 maps description, tags, template data and many project settings to editable scene properties and validates several numeric/document fields. Missing work is a polished native settings/property UI, full field-by-field range/default parity, render transforms as editable values, safety-profile checking/reporting, display/test preview controls, keybind controls and CPM-like safety/export warnings.
 
 ### G. Platform/runtime and ecosystem capabilities
 
@@ -183,6 +183,36 @@ These batches are grouped by dependency and user-facing workflow. Batch 7 establ
 8. Run full desktop regression, real CPM-generated fixtures, install/package checks and Android install/open/edit/export tests.
 
 **Acceptance:** every supported authoring feature is discoverable in the UI; a user can create/edit/export a model without manually editing Text datablocks or custom properties; release tests include desktop and the target Android device. Android readiness is not claimed until device testing succeeds.
+
+## 5A. Follow-up implementation status — 2026-12-15
+
+The original sections above are a source audit dated 2026-12-13 and describe the add-on at the Batch 6 cutoff. Batches 7–11B have since implemented substantial parts of the listed workflows. The live status is the updated `CPM_FEATURE_MATRIX.md`, not the historical baseline paragraphs above.
+
+### Geometry, hierarchy and element inspector (Batch 7)
+
+- Root and child inspector controls now expose the audited root metadata fields, child identity/lock/name-color fields, visibility/editor visibility, and supported transform/scale properties.
+- Hierarchy reparent, subtree duplication/deletion, unique storeID assignment, cube creation, rectangular box-size commit, child scale/render-scale and safe leaf pivot centering are implemented and regression-tested.
+- Remaining geometry limits are explicit: arbitrary mesh topology is rejected; root and nested-parent scaling, rotated/scaled pivot editing and complete offset/MC-scale authoring are not claimed as supported.
+
+### UV and animation authoring (Batches 8–9)
+
+- UV restore for box/per-face/single-texture modes, hidden-face state and texture-dimension handling were added and tested.
+- Animation document lifecycle, metadata editing, frame/component authoring, seven interpolation bake modes, anim_enc.json editing and a Blender-native animation test context are implemented.
+- Remaining runtime gaps include exact staged/priority arbitration, property/command side effects, must-finish sequencing, continuous runtime interpolation and real held-item/effect/parrot rendering.
+
+### Templates, generators and model utilities (Batch 10)
+
+- Asynchronous HTTPS template retrieval with schema validation/cache/cancellation, typed arguments, nested template geometry, template conversion/settings, tag editing, skin/second/armor layer generators, mirroring, UV reset and item-renderer slot authoring are implemented.
+- Live external HTTPS fetch could not be validated in the prior network-restricted test environment; mocked worker and redirect behavior passed. Template texture bytes are preserved but are not decoded into Blender preview materials.
+
+### Project settings, safety and workflow (Batches 11A–11B)
+
+- Project/player settings now expose skin type, model ID, CPM toggles, all 24 non-entity scalingEx values, render transforms and first-person hand transforms. The safety estimate uses CPM MEDIUM/LOW/NONE thresholds.
+- Global OFF/LOW/MEDIUM/HIGH and custom safety profiles, nine configurable Blender-native CPM keymaps, New Classic/Slim, Open, Save, Save As, persistent recent projects and export-based replacement protection are implemented.
+- The description panel edits name/text/camera/copy protection, opens the full JSON document, and supports 256x256 icon replacement, Image Editor editing and removal.
+- Dirty-state detection fingerprints CPM scene properties, geometry, transforms, UVs, Actions, editable JSON and image pixels. Opaque preserved archive payload Text blocks are excluded to avoid scanning large base64 data; those payloads remain byte-preserved.
+- Remaining workflow gaps include broader keybind parity, complete workspace/diagnostics discoverability and full raw-archive-payload edit detection. Friend/player/server safety profiles and Minecraft-only model browsing, in-game testing, runtime rendering, networking and mod-loader integrations remain outside the Blender project-authoring target.
+- The current desktop package and Death Claw regression are tested on Blender 5.3.0. Android device validation remains separate and has not been claimed.
 
 ## 6. Implementation rules
 
