@@ -1,5 +1,6 @@
 """New CPM model/project creation and lifecycle helpers."""
 import binascii
+import hashlib
 import json
 import os
 import struct
@@ -20,6 +21,68 @@ _ADDON_ID = __package__.split(".")[0]
 def _addon_preferences(context):
     addon = context.preferences.addons.get(_ADDON_ID)
     return addon.preferences if addon is not None else None
+
+
+def _archive_manifest(filepath):
+    records = []
+    with zipfile.ZipFile(filepath, "r") as archive:
+        for member in archive.infolist():
+            if member.is_dir():
+                continue
+            records.append((member.filename, hashlib.sha256(archive.read(member)).hexdigest()))
+    records.sort()
+    payload = json.dumps(records, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _current_project_manifest(context):
+    from . import export_cpmproject
+    handle, path = tempfile.mkstemp(suffix=".cpmproject")
+    os.close(handle)
+    try:
+        os.unlink(path)
+        result = export_cpmproject.load(context, filepath=path)
+        if "FINISHED" not in result or not os.path.isfile(path):
+            raise RuntimeError("CPM project could not be serialized for change detection")
+        return _archive_manifest(path)
+    finally:
+        if os.path.exists(path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
+def mark_project_clean(context, filepath=None):
+    """Store a canonical exported-content baseline after import or save."""
+    scene = context.scene
+    try:
+        if filepath and os.path.isfile(filepath):
+            manifest = _archive_manifest(filepath)
+        else:
+            manifest = _current_project_manifest(context)
+        scene["cpmproject_saved_manifest"] = manifest
+        return True
+    except Exception:
+        scene["cpmproject_saved_manifest"] = ""
+        return False
+
+
+def project_is_dirty(context):
+    """Compare the current serialized CPM project with its last clean baseline."""
+    scene = context.scene
+    if not any(obj.get("cpm_import_id") for obj in scene.objects):
+        return False
+    if scene.get("cpmproject_is_new", False) or not scene.get("cpmproject_last_filepath", ""):
+        return True
+    baseline = str(scene.get("cpmproject_saved_manifest", "") or "")
+    if not baseline:
+        return True
+    try:
+        return _current_project_manifest(context) != baseline
+    except Exception:
+        # An invalid/unexportable project must never be silently discarded.
+        return True
 
 
 def record_recent_project(context, filepath):
@@ -297,6 +360,7 @@ class CPMNewProject(Operator):
             scene["cpmproject_name"] = "Untitled CPM Project"
             scene["cpmproject_is_new"] = True
             scene["cpmproject_last_filepath"] = ""
+            scene["cpmproject_saved_manifest"] = ""
             self.report({"INFO"}, "Created new {} CPM project".format(
                 "slim" if self.skin_type == "slim" else "classic"))
             return {"FINISHED"}
