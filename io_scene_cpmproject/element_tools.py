@@ -481,6 +481,68 @@ class CPMEditCopyTransform(Operator):
         return {"FINISHED"}
 
 
+class CPMEditScaleProperties(Operator):
+    bl_idname = "minecraft.edit_cpm_scale_properties"
+    bl_label = "Edit CPM Scale Properties"
+    bl_options = {"REGISTER", "UNDO"}
+
+    mesh_scale: bpy.props.FloatVectorProperty(
+        name="Mesh Scale", size=3, min=0.000001, max=1024.0,
+        default=(1.0, 1.0, 1.0), precision=4,
+    )
+    render_scale: bpy.props.FloatVectorProperty(
+        name="Render Scale", size=3, min=0.000001, max=1024.0,
+        default=(1.0, 1.0, 1.0), precision=4,
+    )
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and "cpm_source_json" in obj
+                    and "cpm_mesh_scale" in obj and "cpm_rscale" in obj)
+
+    def invoke(self, context, event):
+        obj = context.active_object
+        try:
+            self.mesh_scale = tuple(float(value) for value in obj.get("cpm_mesh_scale", (1, 1, 1)))
+            self.render_scale = tuple(float(value) for value in obj.get("cpm_rscale", (1, 1, 1)))
+        except (TypeError, ValueError, OverflowError):
+            self.mesh_scale = self.render_scale = (1.0, 1.0, 1.0)
+        return context.window_manager.invoke_props_dialog(self, width=380)
+
+    def draw(self, context):
+        self.layout.label(text="CPM scale is inherited by nested child elements.")
+        self.layout.prop(self, "mesh_scale")
+        self.layout.prop(self, "render_scale")
+
+    def execute(self, context):
+        obj = context.active_object
+        mesh = tuple(float(value) for value in self.mesh_scale)
+        render = tuple(float(value) for value in self.render_scale)
+        combined = tuple(mesh[i] * render[i] for i in range(3))
+        if any(not math.isfinite(value) or value <= 1e-6 or value > 1024.0 for value in combined):
+            self.report({"ERROR"}, "Combined CPM scale must be finite and between 0.000001 and 1024")
+            return {"CANCELLED"}
+        old_mesh = list(obj.get("cpm_mesh_scale", (1, 1, 1)))
+        old_render = list(obj.get("cpm_rscale", (1, 1, 1)))
+        obj["cpm_mesh_scale"] = list(mesh)
+        obj["cpm_rscale"] = list(render)
+        try:
+            result = bpy.ops.minecraft.apply_cpm_scale_properties("EXEC_DEFAULT")
+        except (RuntimeError, TypeError) as exc:
+            obj["cpm_mesh_scale"] = old_mesh
+            obj["cpm_rscale"] = old_render
+            self.report({"ERROR"}, "Could not apply CPM scale: " + str(exc))
+            return {"CANCELLED"}
+        if "FINISHED" not in result:
+            obj["cpm_mesh_scale"] = old_mesh
+            obj["cpm_rscale"] = old_render
+            self.report({"ERROR"}, "CPM scale application was cancelled")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class CPMEditTextureProperties(Operator):
     bl_idname = "minecraft.edit_cpm_texture_properties"
     bl_label = "Edit CPM Texture Properties"
@@ -681,7 +743,7 @@ class CPMSetItemRenderer(Operator):
         return {"FINISHED"}
 
 
-CLASSES = (CPMApplyRootScale, CPMEditCopyTransform, CPMEditTextureProperties, CPMSetItemRenderer)
+CLASSES = (CPMApplyRootScale, CPMEditCopyTransform, CPMEditScaleProperties, CPMEditTextureProperties, CPMSetItemRenderer)
 
 
 def register():
