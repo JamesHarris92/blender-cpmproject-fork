@@ -53,6 +53,7 @@ try:
     assert bpy.data.images.get(old_skin_image) is None
     classic_arm = next(obj for obj in classic_roots if obj.get("cpm_root_id") == "left_arm")
     assert round(float(classic_arm.dimensions.x), 4) == 4.0, classic_arm.dimensions[:]
+    assert project_lifecycle.project_is_dirty(bpy.context)
 
     classic_path = os.path.join(os.path.dirname(fixture), "batch11b-new-classic.cpmproject")
     result = bpy.ops.minecraft.export_cpmproject(
@@ -88,12 +89,14 @@ try:
     assert bpy.data.objects.get("UserObject") is user_object
     slim_arm = next(obj for obj in slim_roots if obj.get("cpm_root_id") == "left_arm")
     assert round(float(slim_arm.dimensions.x), 4) == 3.0, slim_arm.dimensions[:]
+    assert project_lifecycle.project_is_dirty(bpy.context)
 
     slim_path = os.path.join(os.path.dirname(fixture), "batch11b-new-slim.cpmproject")
     result = bpy.ops.minecraft.export_cpmproject(
         "EXEC_DEFAULT", filepath=slim_path)
     assert "FINISHED" in result, result
     assert scene["cpmproject_last_filepath"] == slim_path
+    assert not project_lifecycle.project_is_dirty(bpy.context)
     assert len(preferences.recent_projects) == 3
     assert preferences.recent_projects[0].filepath == slim_path
     with zipfile.ZipFile(slim_path) as archive:
