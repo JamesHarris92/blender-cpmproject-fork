@@ -160,6 +160,11 @@ def _remove_previous_project(scene, previous, current_import_id):
     for action in old_actions:
         if action.users == 0:
             bpy.data.actions.remove(action)
+    # Remove orphaned meshes before their materials; mesh material slots
+    # keep material/image user counts alive even after their objects are unlinked.
+    for mesh in old_meshes:
+        if mesh.users == 0:
+            bpy.data.meshes.remove(mesh)
     for material in old_materials:
         if material.users == 0:
             bpy.data.materials.remove(material)
@@ -179,9 +184,6 @@ def _remove_previous_project(scene, previous, current_import_id):
         image = bpy.data.images.get(name)
         if image is not None and image.users == 0:
             bpy.data.images.remove(image)
-    for mesh in old_meshes:
-        if mesh.users == 0:
-            bpy.data.meshes.remove(mesh)
 
 
 class CPMNewProject(Operator):
