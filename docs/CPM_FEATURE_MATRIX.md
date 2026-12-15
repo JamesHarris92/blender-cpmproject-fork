@@ -44,7 +44,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Child `storeID`, lock and name-color controls plus nested-child hierarchy operations; subtree duplication assigns unique IDs and preserves parent links.
 - [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3. A native panel now edits per-face start/end, rotation, Auto UV, delete and copy-to-all; new panel/runtime regression is pending.
 - [~] Native per-face editor exposes `autoUV` and computes face rectangles from CPM cube dimensions using the audited direction rules; CPM editor/runtime behavior still needs exact Blender/CPM fixture verification.
-- [~] `itemRenderer` slot values verified against CPM's `ItemSlot` enum; full defaults and all property enum values remain under investigation.
+- [x] `itemRenderer` slot authoring exposes all eight pinned CPM `ItemSlot` values in a native enum dialog; unknown existing values can be explicitly kept and export validates the selected slot. In-game rendering remains outside Blender preview parity.
 - [~] Unknown future properties are retained through source JSON/archive preservation while known fields remain editable; not every unknown property has a native Blender control.
 
 ## Texture sheets and UV
