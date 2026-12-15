@@ -148,6 +148,13 @@ Implemented:
 - Latest artifact ID: `16880239096`; artifact package SHA-256: `3bf8a02203c0fadf463c8f942114ca5d173ddbe6c9e7790f2d4f3b80cd5a7929`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
+## Item-renderer authoring continuation — 2026-12-15
+
+- Inspected CPM 0.6.28 `com.tom.cpl.util.ItemSlot`: LEFT_HAND, RIGHT_HAND, HEAD, ANY_SLOT, TOOL_SLOT, LEFT_SHOULDER, RIGHT_SHOULDER and API_SLOT.
+- Added a native enum dialog for all eight `itemRenderer` values in the element inspector.
+- Supports removing the optional property and explicitly keeping an unknown pre-existing value; selected values synchronize to source JSON and continue through export validation.
+- Added a regression case for unknown-value preservation, setting `left_hand`, and removing the property.
+
 ## Remaining Batch 11B
 
 - Broader keybind parity for CPM camera/mouse/gizmo and editor transform-mode controls that do not map directly to existing Blender operators.
