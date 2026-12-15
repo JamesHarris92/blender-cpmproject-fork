@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compile Python source
-        run: python -m compileall -q __init__.py io_scene_cpmproject
+        run: python -m compileall -q __init__.py io_scene_cpmproject tests
       - name: Package exact tested branch source
         run: |
           mkdir -p dist/blender_cpmproject_addon
