@@ -1,0 +1,88 @@
+"""Blender 5.3 regression for CPM texture-sheet dimensions and custom grids.
+
+Run:
+  blender -b --factory-startup --python tests/batch11b_texture_sheet_validation_smoke.py -- /path/to/addon.zip
+"""
+import json
+import os
+import sys
+import bpy
+
+if "--" not in sys.argv or len(sys.argv) <= sys.argv.index("--") + 1:
+    raise SystemExit("Pass the installable CPM add-on ZIP after --")
+addon_zip = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
+assert "FINISHED" in bpy.ops.preferences.addon_install(filepath=addon_zip, overwrite=True)
+assert "FINISHED" in bpy.ops.preferences.addon_enable(module="blender_cpmproject_addon")
+
+try:
+    from blender_cpmproject_addon.io_scene_cpmproject import texture_sheet_tools
+    scene = bpy.context.scene
+
+    skin = bpy.data.images.new("CPM_Test_Skin", width=128, height=128, alpha=True)
+    cape = bpy.data.images.new("CPM_Test_Cape", width=128, height=64, alpha=True)
+    icon = bpy.data.images.new("CPM_Test_ListIcon", width=16, height=16, alpha=True)
+    elytra = bpy.data.images.new("CPM_Test_Elytra", width=64, height=32, alpha=True)
+    scene["cpmproject_skin_image"] = skin.name
+    scene["cpm_texture_images"] = json.dumps({
+        "cape": cape.name,
+        "list_icon": icon.name,
+        "elytra": elytra.name,
+    })
+    scene["cpm_texture_settings"] = json.dumps({
+        "skin": {"customGridSize": True},
+        "cape": {"customGridSize": False},
+        "list_icon": {"customGridSize": False},
+        "elytra": {"customGridSize": False},
+    })
+    config = {
+        "skinSize": {"x": 64, "y": 64},
+        "capeSize": {"x": 64, "y": 32},
+        "list_iconSize": {"x": 8, "y": 8},
+        "elytraSize": {"x": 64, "y": 32},
+        "textures": {},
+    }
+    messages = texture_sheet_tools.validate_and_update_config(scene, config)
+    assert config["skinSize"] == {"x": 64, "y": 64}
+    assert config["capeSize"] == {"x": 128, "y": 64}
+    assert config["list_iconSize"] == {"x": 16, "y": 16}
+    assert config["elytraSize"] == {"x": 64, "y": 32}
+    assert any("custom UV grid" in message for message in messages)
+
+    # Aspect mismatch is rejected without changing the image or grid.
+    scene["cpm_texture_settings"] = json.dumps({
+        "skin": {"customGridSize": True},
+        "cape": {"customGridSize": True},
+    })
+    config["capeSize"] = {"x": 64, "y": 32}
+    try:
+        texture_sheet_tools.validate_and_update_config(scene, config)
+        raise AssertionError("Mismatched custom-grid aspect ratio was accepted")
+    except ValueError as exc:
+        assert "aspect ratio" in str(exc)
+    assert tuple(cape.size) == (128, 64)
+    assert config["capeSize"] == {"x": 64, "y": 32}
+
+    # The 8192-pixel per-dimension CPM limit is enforced without resizing.
+    oversized = bpy.data.images.new("CPM_Test_Oversized", width=8193, height=1, alpha=True)
+    scene["cpm_texture_images"] = json.dumps({"cape": oversized.name})
+    scene["cpm_texture_settings"] = json.dumps({"cape": {"customGridSize": False}})
+    try:
+        texture_sheet_tools.validate_and_update_config(scene, config)
+        raise AssertionError("Texture larger than 8192px was accepted")
+    except ValueError as exc:
+        assert "8192" in str(exc)
+    assert tuple(oversized.size) == (8193, 1)
+
+    # Export validation rejects bad sheets before a destination is replaced.
+    scene["cpm_texture_images"] = json.dumps({"cape": cape.name})
+    scene["cpm_texture_settings"] = json.dumps({"cape": {"customGridSize": True}})
+    config["capeSize"] = {"x": 64, "y": 64}
+    try:
+        texture_sheet_tools.validate_and_update_config(scene, config)
+        raise AssertionError("Invalid custom grid was accepted")
+    except ValueError:
+        pass
+
+    print("BATCH11B_TEXTURE_SHEET_VALIDATION_PASS")
+finally:
+    bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
