@@ -488,9 +488,8 @@ class CPMElementPropertiesPanel(Panel):
         _draw_cpm_idprop(box, obj, 'cpm_offset', 'CPM Offset')
         _draw_cpm_idprop(box, obj, 'cpm_mc_scale', 'CPM MC Scale')
         box.operator(element_tools.CPMEditTextureProperties.bl_idname, icon='MATERIAL')
+        box.operator(element_tools.CPMEditScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
         for key, label in (
-            ('cpm_mesh_scale', 'Mesh Scale'),
-            ('cpm_rscale', 'Render Scale'),
             ('cpm_hidden', 'Hidden'),
             ('cpm_extrude', 'Extrude'),
         ):
