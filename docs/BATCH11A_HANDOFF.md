@@ -42,13 +42,22 @@ CI:
 - Artifact: `cpmproject-addon-7497fdd0fff1829a01b5355505309a70f296672e`.
 - SHA-256: `ee385079eef7752f549995d3935eab83f00681234b047688b2851a670cdc424f`.
 
-## Remaining for Batch 11B
+## Batch 11B follow-up — 2026-12-15
 
-- Global/friend/player/server safety-profile editing.
-- Keybind configuration.
-- New classic/slim project creation and full project lifecycle (open/recent/save/save-as/export options).
-- Description/icon authoring workflow and unsaved-change protection.
+The following Batch 11B authoring features have since been implemented and regression-tested:
+- Global OFF/LOW/MEDIUM/HIGH and custom safety profiles in Blender add-on preferences. Friend/player/server overrides are Minecraft runtime concepts and remain outside the Blender authoring scope.
+- Nine configurable Blender-native keymaps for supported CPM geometry, visibility, lock, pivot and animation copy/paste operations; broader mapping remains partial.
+- New Classic/Slim, Open, Save, Save As, persistent recent projects and serialized dirty-state confirmation.
+- Native description editor for name, text, preview camera and copy protection; validated 256x256 icon replace/edit/remove workflow.
+- Project lifecycle and dirty-state tests, description/icon round-trip tests, and Death Claw regression on the exact installable package.
+
+See `BATCH11B_HANDOFF.md` for exact implementation, remaining work, CI run and package SHA-256.
+
+## Remaining parity work
+
 - Complete discoverable Blender workspace for model tree, properties, textures, UV, animation, templates, tags, settings, validation and export.
-- Remaining diagnostics, recovery and optimization work.
+- Broader keybind parity and export-option coverage.
+- Full diagnostics, malformed-project recovery and remaining optimization work.
+- Dirty-state fingerprint currently excludes opaque preserved archive payload Text blocks, which remain byte-preserved but are not normal editable controls.
 
-Android validation remains the user's device-side test and is not inferred from desktop success. Batch 11A is the settings/safety portion of the parity push; it does not complete CPM Blender authoring parity or 1.0.
+Android validation remains the user's device-side test and is not inferred from desktop success. Batch 11A is only the settings/safety portion of the parity push; neither Batch 11A nor 11B completes CPM Blender authoring parity or 1.0.
