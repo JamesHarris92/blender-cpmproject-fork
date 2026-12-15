@@ -388,7 +388,7 @@ class CPMBakeMaterialsToSkin(Operator):
             scene["cpm_skin_pixel_hash"] = ""
             try:
                 color_image.pack()
-            except RuntimeError as pack_error:
+            except (RuntimeError, TypeError, ValueError) as pack_error:
                 self.report({"WARNING"}, "Baked image could not be packed automatically: " + str(pack_error))
             committed = True
             self.report({"INFO"}, "Baked {} CPM elements into {}x{} skin texture".format(
