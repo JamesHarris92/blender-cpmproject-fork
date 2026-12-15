@@ -131,12 +131,21 @@ Implemented:
 - Updates source JSON and UV baselines so a box-UV edit exports as CPM `u`, `v`, `mirror` fields rather than unnecessarily emitting a new `faceUV` map.
 - Extended `tests/batch11b_texture_sheet_validation_smoke.py` to cover U/V/mirror changes and explicit per-face override replacement.
 
+### Per-face UV authoring continuation
+
+- Added a per-face UV editor for the six CPM cube directions.
+- Supports rectangle start/end coordinates, rotation (0/90/180/270), Auto UV sizing based on CPM cube dimensions, deleting a face UV entry (which hides that face), and copying the selected face definition to all six directions.
+- When no `faceUV` object exists, the editor derives the starting rectangles from the current Blender UV map so editing one face does not hide the other faces.
+- Preserves unknown fields in existing per-face records and updates both CPM source JSON and Blender UV/hidden-face baselines.
+- Fixed UV tools to read `cpm_skin_size` as Blender's array-valued Scene property rather than assuming it was JSON text.
+- Extended `tests/batch11b_texture_sheet_validation_smoke.py` for box UV, mirror, per-face rectangle, rotation, Auto UV, delete/copy, and non-destructive override replacement.
+
 ### Verification boundary
 
-- Latest implementation source commit: `7072d8b94eaf01a969b143e9dcbf50fab0f31927`.
-- GitHub Actions run `49541985205` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on workflow commit `552c69a2dbc2d490ddd2ef61b28b7462b931a9e9`.
-- Downloaded exact package ZIP integrity passed.
-- Latest artifact ID: `16880431813`; artifact package SHA-256: `cef020c84c6139843e7db2fd39020d67a295e4f9236708a75acc8d3ddc4c44c7`.
+- Latest implementation source commit: `c5a2709fe27e72d33ff015e6b2835985962b27e6`.
+- GitHub Actions run `49542795182` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on docs commit `20dd1e2661e438c313dfa97b0167ade5bd52667c`.
+- Downloaded exact package ZIP integrity and local Python compileall passed.
+- Latest artifact ID: `16880239096`; artifact package SHA-256: `3bf8a02203c0fadf463c8f942114ca5d173ddbe6c9e7790f2d4f3b80cd5a7929`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Remaining Batch 11B
