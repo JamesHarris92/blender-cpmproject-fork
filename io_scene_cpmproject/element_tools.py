@@ -85,6 +85,125 @@ class CPMEditOffset(Operator):
         return {"FINISHED"}
 
 
+class CPMApplyRootScale(Operator):
+    bl_idname = "minecraft.apply_cpm_root_scale"
+    bl_label = "Apply CPM Root Scale"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get("cpm_import_id") and "cpm_root_index" in obj
+                    and any(abs(float(value) - 1.0) > 1e-6 for value in obj.scale))
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_confirm(self, event)
+
+    def execute(self, context):
+        root = context.active_object
+        scale_values = tuple(float(value) for value in root.scale)
+        if any(value <= 0.0 for value in scale_values):
+            self.report({"ERROR"}, "CPM root scale must be positive")
+            return {"CANCELLED"}
+        if max(scale_values) - min(scale_values) > 1e-6:
+            self.report({"ERROR"}, "Only uniform CPM root scaling can be applied safely")
+            return {"CANCELLED"}
+        factor = scale_values[0]
+        if abs(factor - 1.0) <= 1e-6:
+            return {"FINISHED"}
+
+        import_id = str(root.get("cpm_import_id", ""))
+        descendants = []
+
+        def collect(parent):
+            for child in parent.children:
+                if child.get("cpm_import_id") != import_id:
+                    continue
+                descendants.append(child)
+                collect(child)
+
+        collect(root)
+        plans = []
+        try:
+            from . import export_cpmproject, texture_sheet_tools
+            skin_size = texture_sheet_tools._skin_grid(context.scene)
+            for obj in descendants:
+                if "cpm_source_json" not in obj:
+                    plans.append((obj, None, None))
+                    continue
+                if obj.type != "MESH":
+                    raise ValueError("{} is a CPM element but not a mesh".format(obj.name))
+                if any(mod.show_viewport for mod in obj.modifiers):
+                    raise ValueError("{} has enabled modifiers; disable them before applying root scale".format(obj.name))
+                if len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6 or any(
+                    len(poly.vertices) != 4 for poly in obj.data.polygons
+                ):
+                    raise ValueError("{} is not a supported six-quad CPM cube".format(obj.name))
+                source = json.loads(obj.get("cpm_source_json", "{}"))
+                if not isinstance(source, dict):
+                    raise ValueError("{} has invalid CPM source JSON".format(obj.name))
+                for key in ("pos", "size"):
+                    vector = source.get(key)
+                    if not isinstance(vector, dict):
+                        raise ValueError("{} has no valid {} vector".format(obj.name, key))
+                    updated = dict(vector)
+                    for axis in ("x", "y", "z"):
+                        updated[axis] = float(vector.get(axis, 0.0 if key == "pos" else 1.0)) * factor
+                    source[key] = updated
+                if isinstance(source.get("offset"), dict):
+                    updated = dict(source["offset"])
+                    for axis in ("x", "y", "z"):
+                        updated[axis] = float(updated.get(axis, 0.0)) * factor
+                    source["offset"] = updated
+                if "mcScale" in source:
+                    source["mcScale"] = float(source["mcScale"]) * factor
+                if "faceUV" not in source:
+                    if obj.data.uv_layers and obj.data.uv_layers.active is not None:
+                        face_uv = export_cpmproject.extract_face_uv(obj, skin_size)
+                        source["faceUV"] = face_uv or {}
+                    elif bool(source.get("texture", True)) and int(source.get("textureSize", 1) or 0) > 0:
+                        raise ValueError("{} has no UV map; cannot preserve its texture during root scaling".format(obj.name))
+                plans.append((obj, source, export_cpmproject._cpm_mesh_signature))
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
+            self.report({"ERROR"}, "Could not apply CPM root scale: " + str(exc))
+            return {"CANCELLED"}
+
+        for obj, source, mesh_signature in plans:
+            old_location = tuple(float(value) for value in obj.location)
+            baseline = obj.get("cpm_import_location")
+            if baseline is None or len(baseline) != 3:
+                baseline = old_location
+            obj.location = tuple(value * factor for value in old_location)
+            obj["cpm_import_location"] = [float(value) * factor for value in baseline]
+            if source is None:
+                continue
+            if obj.data.users > 1:
+                obj.data = obj.data.copy()
+            for vertex in obj.data.vertices:
+                vertex.co *= factor
+            obj.data.update()
+            if "cpm_offset" in obj:
+                obj["cpm_offset"] = [float(value) * factor for value in obj["cpm_offset"]]
+            if "cpm_mc_scale" in obj:
+                obj["cpm_mc_scale"] = float(obj["cpm_mc_scale"]) * factor
+            obj["cpm_source_json"] = json.dumps(
+                source, separators=(",", ":"), ensure_ascii=False)
+            if "faceUV" in source:
+                obj["cpm_face_uv"] = json.dumps(
+                    source["faceUV"], separators=(",", ":"), ensure_ascii=False)
+            if obj.data.uv_layers and obj.data.uv_layers.active is not None:
+                obj["cpm_uv_baseline"] = json.dumps(
+                    [[round(float(value), 8) for value in loop.uv]
+                     for loop in obj.data.uv_layers.active.data],
+                    separators=(",", ":"))
+            obj["cpm_mesh_baseline"] = mesh_signature(obj.data)
+        root.scale = (1.0, 1.0, 1.0)
+        context.view_layer.update()
+        self.report({"INFO"}, "Applied uniform CPM root scale {} to {} descendant objects".format(
+            factor, len(descendants)))
+        return {"FINISHED"}
+
+
 class CPMEditMCScale(Operator):
     bl_idname = "minecraft.edit_cpm_mc_scale"
     bl_label = "Edit CPM MC Scale"
@@ -548,7 +667,7 @@ class CPMSetItemRenderer(Operator):
         return {"FINISHED"}
 
 
-CLASSES = (CPMEditCopyTransform, CPMEditTextureProperties, CPMSetItemRenderer)
+CLASSES = (CPMApplyRootScale, CPMEditCopyTransform, CPMEditTextureProperties, CPMSetItemRenderer)
 
 
 def register():
