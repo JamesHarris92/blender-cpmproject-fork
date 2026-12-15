@@ -178,7 +178,18 @@ class CPMRunSafetyChecks(Operator):
         scene = context.scene
         elements = [obj for obj in scene.objects if obj.get("cpm_import_id") and
                     ("cpm_root_index" in obj or "cpm_source_json" in obj)]
-        images = [img for img in bpy.data.images if img.size[0] > 0 and img.size[1] > 0]
+        image_names = set()
+        skin_name = scene.get("cpmproject_skin_image")
+        if skin_name:
+            image_names.add(str(skin_name))
+        try:
+            sheet_names = json.loads(scene.get("cpm_texture_images", "{}"))
+            if isinstance(sheet_names, dict):
+                image_names.update(str(name) for name in sheet_names.values())
+        except (TypeError, ValueError):
+            pass
+        images = [bpy.data.images.get(name) for name in image_names]
+        images = [img for img in images if img is not None and img.size[0] > 0 and img.size[1] > 0]
         max_texture = max((max(int(img.size[0]), int(img.size[1])) for img in images), default=64)
         animated = False
         try:
@@ -241,12 +252,13 @@ class CPMProjectSettingsPanel(Panel):
     def draw(self, context):
         layout = self.layout
         scene = context.scene
-        layout.label(text="Project: " + ("Loaded" if scene.get("cpm_import_id") else "No CPM project"))
+        has_project = any(obj.get("cpm_import_id") for obj in scene.objects)
+        layout.label(text="Project: " + ("Loaded" if has_project else "No CPM project"))
         layout.operator(CPMEditProjectSettings.bl_idname, icon="PREFERENCES")
         layout.operator(CPMRunSafetyChecks.bl_idname, icon="SHIELD")
         level = scene.get("cpm_safety_report_level")
         if level:
-            layout.label(text="Last safety estimate: " + str(level))
+            layout.label(text="Last safety estimate: " + str(level) + " (size pending)")
         report = bpy.data.texts.get("CPM_Safety_Report")
         if report is not None:
             layout.label(text="Open Text Editor: CPM_Safety_Report", icon="TEXT")
