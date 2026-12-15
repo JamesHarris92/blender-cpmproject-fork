@@ -424,9 +424,14 @@ class CPMEditTextureProperties(Operator):
             return {"CANCELLED"}
         old_single = bool(source.get("singleTex", False))
         new_single = bool(self.single_texture)
-        texture_active = bool(self.texture_enabled) and int(self.texture_size) > 0
-        if texture_active and "faceUV" not in source and (
-            old_single != new_single or int(source.get("textureSize", 1)) != int(self.texture_size)
+        try:
+            old_texture_size = int(source.get("textureSize", 1))
+            new_texture_size = int(self.texture_size)
+        except (TypeError, ValueError, OverflowError):
+            self.report({"ERROR"}, "CPM texture size must be an integer")
+            return {"CANCELLED"}
+        if new_texture_size > 0 and "faceUV" not in source and (
+            old_single != new_single or old_texture_size != new_texture_size
         ):
             if not obj.data.uv_layers or obj.data.uv_layers.active is None:
                 self.report({"ERROR"}, "Texture mapping changes require an active UV map")
