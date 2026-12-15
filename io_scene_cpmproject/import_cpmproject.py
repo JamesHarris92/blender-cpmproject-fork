@@ -929,19 +929,56 @@ def refresh_copy_transform_preview(scene):
             for data_path, enabled_axes in axes.items():
                 if not isinstance(enabled_axes, (list, tuple)):
                     continue
+                base_key = 'cpm_copy_transform_base_' + data_path
+                base_values = obj.get(base_key)
                 for axis, enabled in enumerate(enabled_axes[:3]):
-                    if enabled:
+                    if not enabled:
+                        continue
+                    try:
+                        obj.driver_remove(data_path, axis)
+                    except (TypeError, ValueError, RuntimeError):
+                        pass
+                    if base_values is not None and axis < len(base_values):
                         try:
-                            obj.driver_remove(data_path, axis)
-                        except (TypeError, ValueError, RuntimeError):
+                            values = list(getattr(obj, data_path))
+                            values[axis] = float(base_values[axis])
+                            setattr(obj, data_path, values)
+                        except (AttributeError, TypeError, ValueError, IndexError, RuntimeError):
                             pass
+                raw_effect = obj.get('cpm_copy_transform', '')
+                try:
+                    effect = json.loads(raw_effect) if raw_effect else {}
+                except (TypeError, ValueError):
+                    effect = {}
+                channel_flags = {
+                    'location': ('px', 'py', 'pz'),
+                    'rotation_euler': ('rx', 'ry', 'rz'),
+                    'scale': ('sx', 'sy', 'sz'),
+                }.get(data_path, ())
+                if not isinstance(effect, dict) or not any(effect.get(flag, False) for flag in channel_flags):
+                    if base_key in obj:
+                        del obj[base_key]
         if bool(obj.get('cpm_copy_transform_color_driver', False)):
             try:
                 obj.driver_remove('["cpm_anim_color_rgb"]')
             except (TypeError, ValueError, RuntimeError):
                 pass
-        obj.pop('cpm_copy_transform_driver_axes', None)
-        obj.pop('cpm_copy_transform_color_driver', None)
+            base_color = obj.get('cpm_copy_transform_base_color_rgb')
+            if base_color is not None:
+                obj['cpm_anim_color_rgb'] = int(base_color)
+                _apply_copy_color_material_preview(obj, obj)
+            raw_effect = obj.get('cpm_copy_transform', '')
+            try:
+                effect = json.loads(raw_effect) if raw_effect else {}
+            except (TypeError, ValueError):
+                effect = {}
+            if not isinstance(effect, dict) or not effect.get('color', effect.get('r', False)):
+                if 'cpm_copy_transform_base_color_rgb' in obj:
+                    del obj['cpm_copy_transform_base_color_rgb']
+        if 'cpm_copy_transform_driver_axes' in obj:
+            del obj['cpm_copy_transform_driver_axes']
+        if 'cpm_copy_transform_color_driver' in obj:
+            del obj['cpm_copy_transform_color_driver']
     _apply_copy_transform_preview(scene, import_id)
     _validate_copy_transform_references(scene, import_id)
     apply_cpm_visibility_copy_frame(scene)
