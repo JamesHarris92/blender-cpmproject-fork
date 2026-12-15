@@ -1273,10 +1273,16 @@ def load(context,
                     skin_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
                     skin_temp_path = skin_file.name
                     skin_file.close()
-                    skin.filepath_raw = skin_file.name
-                    skin.file_format = 'PNG'
-                    skin.save()
-                    zip_file.write(skin_file.name, 'skin.png')
+                    original_skin_path = skin.filepath_raw
+                    original_skin_format = skin.file_format
+                    try:
+                        skin.filepath_raw = skin_file.name
+                        skin.file_format = 'PNG'
+                        skin.save()
+                        zip_file.write(skin_file.name, 'skin.png')
+                    finally:
+                        skin.filepath_raw = original_skin_path
+                        skin.file_format = original_skin_format
 
             try:
                 imported_texture_map = json.loads(scene.get('cpm_texture_images', '{}'))
@@ -1307,10 +1313,16 @@ def load(context,
                     temp_path = temp.name
                     temp.close()
                     extra_temp_paths.append(temp_path)
-                    image.filepath_raw = temp_path
-                    image.file_format = 'PNG'
-                    image.save()
-                    zip_file.write(temp_path, sheet_name + '.png')
+                    original_image_path = image.filepath_raw
+                    original_image_format = image.file_format
+                    try:
+                        image.filepath_raw = temp_path
+                        image.file_format = 'PNG'
+                        image.save()
+                        zip_file.write(temp_path, sheet_name + '.png')
+                    finally:
+                        image.filepath_raw = original_image_path
+                        image.file_format = original_image_format
 
             # Write editable CPM JSON documents back to their original archive paths.
             try:
@@ -1353,10 +1365,16 @@ def load(context,
                     icon_path = icon_file.name
                     icon_file.close()
                     extra_temp_paths.append(icon_path)
-                    icon_image.filepath_raw = icon_path
-                    icon_image.file_format = 'PNG'
-                    icon_image.save()
-                    zip_file.write(icon_path, 'desc_icon.png')
+                    original_icon_path = icon_image.filepath_raw
+                    original_icon_format = icon_image.file_format
+                    try:
+                        icon_image.filepath_raw = icon_path
+                        icon_image.file_format = 'PNG'
+                        icon_image.save()
+                        zip_file.write(icon_path, 'desc_icon.png')
+                    finally:
+                        icon_image.filepath_raw = original_icon_path
+                        icon_image.file_format = original_icon_format
 
             # Preserve texture-sheet settings, including animation definitions and custom grids.
             raw_texture_settings = scene.get('cpm_texture_settings', '')
