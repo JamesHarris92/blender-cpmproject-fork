@@ -1,5 +1,6 @@
 """Native CPM child item-renderer slot authoring."""
 import json
+import math
 
 import bpy
 from bpy.props import EnumProperty
