@@ -15,7 +15,9 @@ sys.path.insert(0, package_parent)
 import blender_cpmproject_addon as addon
 
 addon.register()
+from blender_cpmproject_addon.io_scene_cpmproject import keymap_tools
 try:
+    assert len(keymap_tools._addon_keymaps) == 9, len(keymap_tools._addon_keymaps)
     entry = bpy.context.preferences.addons.get("blender_cpmproject_addon")
     assert entry is not None, "Addon preferences entry was not registered"
     prefs = entry.preferences
@@ -58,3 +60,4 @@ try:
     print("BATCH11B_SAFETY_PROFILES_PASS")
 finally:
     addon.unregister()
+    assert not keymap_tools._addon_keymaps
