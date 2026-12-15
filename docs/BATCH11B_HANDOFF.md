@@ -24,6 +24,8 @@ Starting point: Batch 11A handoff and current parity audit.
 - Import now records the absolute current project path and filename; Export/Save As updates the current path after a successful export.
 - Save writes to the last opened/exported path, and falls back to the Save As file selector for a new project.
 - New-project creation resets the current path so the first Save opens Save As.
+- Recent projects are persisted in add-on preferences (up to 10, deduplicated by absolute path) and shown in the CPM workspace. Open Recent uses the same replace/cleanup path as normal Open; entries can be removed.
+- Open and New show a replacement confirmation whenever a CPM project is loaded. This is conservative replacement protection, not exact dirty-state detection; detecting unsaved edits remains open.
 - New Classic/Slim project test passed against the Death Claw fixture: six vanilla roots, 64x64 white editable skin, classic 4-unit and slim 3-unit arm widths, export/re-import config checks, and preservation of an unrelated Blender object.
 - Replacing a loaded project removed old CPM objects, old skin image, and stale project data without deleting unrelated scene objects.
 
@@ -60,20 +62,21 @@ Blender 5.3.0:
 - ZIP integrity passed.
 - New-project regression: Death Claw was replaced by a six-root Classic project (4-unit arms), then a six-root Slim project (3-unit arms); both exported and re-opened with the correct skinType and six roots.
 - Open/Save/Save As regression: importing Death Claw recorded its path; Classic project Save As set the path; Save rewrote that file; Slim Save As updated its path. All returned FINISHED.
+- Recent-project regression: import, Save As, Save and Save As produced a deduplicated three-entry history; Open Recent replaced the current project and cleaned old CPM data; remove-entry worked. Preferences were saved and reloaded in a fresh Blender process with the recent path intact.
 - New-project cleanup removed the old imported skin image and CPM objects while preserving a separate user-created Blender object.
 - Safety-profile/keymap regression: default MEDIUM, custom profile create/edit/delete, all nine keymaps registered, and keymaps removed on add-on disable.
 - Death Claw settings/export/safety regression still passed after the lifecycle work; 170 CPM-tagged objects imported, export measured 148 KiB, safety estimate LOW.
 - GitHub Actions run 49510799666 passed source compilation and exact-branch packaging.
 
 Exact package:
-- Artifact ID: 16865200673.
-- File: `cpmproject-addon-batch11b-lifecycle-open-save.zip`.
-- SHA-256: `cfcf65c7b3ead678b23a4f5508ab6fe482c2888586e038744e246d63894eec11`.
+- Artifact ID: 16863894416.
+- File: `cpmproject-addon-batch11b-recents.zip`.
+- SHA-256: `b216764a857b112b30bb887f8f3da48ea5aa0e517b82426a61cedbc7570734d7`.
 
 ## Remaining Batch 11B
 
 - Broader keybind parity for CPM camera/mouse/gizmo and editor transform-mode controls that do not map directly to existing Blender operators.
-- Recent-file history, dirty-state tracking/unsaved-change protection, description/icon authoring and broader lifecycle polish.
+- Exact dirty-state tracking/unsaved-change warnings, description/icon authoring and broader lifecycle polish.
 - Complete discoverable workspace and actionable validation/diagnostics.
 - Additional recovery and performance work.
 - Global profile runtime enforcement is not claimed; CPM's original profile checks govern Minecraft model-loading contexts, not Blender project authoring.
