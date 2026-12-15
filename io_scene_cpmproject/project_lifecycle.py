@@ -136,14 +136,10 @@ def _project_signature(context):
         editable = json.loads(scene.get("cpm_editable_json_files", "{}"))
     except (TypeError, ValueError):
         editable = {}
-    try:
-        archive_entries = json.loads(scene.get("cpmproject_archive_entries", "[]"))
-    except (TypeError, ValueError):
-        archive_entries = []
+    # Only editable JSON documents participate in the fingerprint. Opaque
+    # preserved archive payloads may be very large base64 Text blocks and are
+    # immutable through the normal Blender authoring UI.
     text_names = set(str(name) for name in editable.values())
-    for entry in archive_entries:
-        if isinstance(entry, dict) and entry.get("text"):
-            text_names.add(str(entry["text"]))
     texts = {}
     for name in sorted(text_names):
         text_block = bpy.data.texts.get(name)
