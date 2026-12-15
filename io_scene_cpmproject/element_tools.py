@@ -86,6 +86,42 @@ class CPMEditOffset(Operator):
         return {"FINISHED"}
 
 
+def _has_cpm_rectangular_uvs(obj, skin_size):
+    uv_layer = obj.data.uv_layers.active
+    if uv_layer is None:
+        return False
+    width, height = skin_size
+    for face in obj.data.polygons:
+        if bool(getattr(face, "hide", False)):
+            continue
+        if len(face.vertices) != 4:
+            return False
+        points = [
+            (float(uv_layer.data[face.loop_start + corner].uv[0]) * width,
+             (1.0 - float(uv_layer.data[face.loop_start + corner].uv[1])) * height)
+            for corner in range(4)
+        ]
+        min_u = min(point[0] for point in points)
+        max_u = max(point[0] for point in points)
+        min_v = min(point[1] for point in points)
+        max_v = max(point[1] for point in points)
+        if max_u - min_u <= 1e-6 or max_v - min_v <= 1e-6:
+            return False
+        corners = ((min_u, min_v), (min_u, max_v),
+                   (max_u, min_v), (max_u, max_v))
+        unmatched = list(corners)
+        for point in points:
+            match = next((i for i, corner in enumerate(unmatched)
+                          if abs(point[0] - corner[0]) <= 0.05
+                          and abs(point[1] - corner[1]) <= 0.05), None)
+            if match is None:
+                return False
+            unmatched.pop(match)
+        if unmatched:
+            return False
+    return True
+
+
 class CPMApplyRootScale(Operator):
     bl_idname = "minecraft.apply_cpm_root_scale"
     bl_label = "Apply CPM Root Scale"
@@ -166,6 +202,8 @@ class CPMApplyRootScale(Operator):
                     source["mcScale"] = float(source["mcScale"]) * factor
                 if "faceUV" not in source:
                     if obj.data.uv_layers and obj.data.uv_layers.active is not None:
+                        if not _has_cpm_rectangular_uvs(obj, skin_size):
+                            raise ValueError("{} has non-rectangular UVs; create CPM faceUV overrides before applying root scale".format(obj.name))
                         face_uv = export_cpmproject.extract_face_uv(obj, skin_size)
                         source["faceUV"] = face_uv or {}
                     elif bool(source.get("texture", True)) and int(source.get("textureSize", 1) or 0) > 0:
