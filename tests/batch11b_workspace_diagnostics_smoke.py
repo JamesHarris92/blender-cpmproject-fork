@@ -6,6 +6,7 @@ Run:
 import json
 import os
 import sys
+import zipfile
 import bpy
 
 if "--" not in sys.argv or len(sys.argv) <= sys.argv.index("--") + 1:
@@ -25,8 +26,17 @@ try:
     source.write(json.dumps({
         "version": 1,
         "skinSize": {"x": 64, "y": 64},
-        "elements": [{"id": "head"}],
+        "elements": [{
+            "id": "head", "show": True,
+            "pos": {"x": 0, "y": 0, "z": 0},
+            "rotation": {"x": 0, "y": 0, "z": 0},
+            "children": [],
+        }],
     }))
+    scene["cpmproject_archive_entries"] = "[]"
+    scene["cpm_texture_settings"] = "{}"
+    scene["cpm_texture_images"] = "{}"
+    scene["cpmproject_skin_image"] = ""
 
     root = bpy.data.objects.new("CPM_Diagnostics_Head", None)
     scene.collection.objects.link(root)
@@ -88,6 +98,17 @@ try:
     assert all(abs(value - 1.5) < 1e-5 for value in dimensions), dimensions
     assert all(abs(a - b) < 1e-5 for a, b in zip(centers, (2.5, 4.5, -3.5))), centers
     assert child["cpm_mesh_baseline"]
+
+    # Export writes the separately edited CPM offset and MC Scale fields.
+    from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
+    output = "/tmp/cpm-batch11b-offset-mcscale-roundtrip.cpmproject"
+    result = export_cpmproject.load(bpy.context, filepath=output)
+    assert "FINISHED" in result, result
+    with zipfile.ZipFile(output) as archive:
+        exported = json.loads(archive.read("config.json"))
+    exported_child = exported["elements"][0]["children"][0]
+    assert exported_child["offset"] == {"x": 2.0, "y": 3.0, "z": 4.0}
+    assert exported_child["mcScale"] == 0.5
 
     # ItemRenderer enum exposes CPM's eight ItemSlot values and preserves unknowns.
     child_source = json.loads(child["cpm_source_json"])
