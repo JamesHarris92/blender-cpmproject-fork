@@ -29,3 +29,45 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  blender-5-3-smoke:
+    needs: python-syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download packaged add-on
+        uses: actions/download-artifact@v4
+        with:
+          name: cpmproject-addon-${{ github.sha }}
+          path: dist/
+      - name: Install Blender runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-6 libxi6 libxrender1 libxfixes3 libxkbcommon0 libxkbcommon-x11-0 libgl1 libegl1 libsm6 libice6 libxext6 libxxf86vm1 libxcb1 libdbus-1-3 libfontconfig1 libfreetype6 libopenal1
+      - name: Download Blender 5.3.0
+        run: |
+          curl --fail --location --retry 3 \
+            https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz \
+            --output /tmp/blender-5.3.0-linux-x64.tar.xz
+          tar -xf /tmp/blender-5.3.0-linux-x64.tar.xz -C /tmp
+          /tmp/blender-5.3.0-linux-x64/blender --background --factory-startup --python-expr "import bpy; print('BLENDER_RUNTIME', bpy.app.version_string)"
+      - name: Build add-on ZIP for Blender smoke tests
+        run: |
+          cd dist
+          zip -qr cpmproject-addon.zip blender_cpmproject_addon
+      - name: Run Blender 5.3.0 regression fixtures
+        run: |
+          BLENDER=/tmp/blender-5.3.0-linux-x64/blender
+          ADDON_ZIP="$PWD/dist/cpmproject-addon.zip"
+          for test in \
+            batch11b_animated_texture_regions_smoke.py \
+            batch11b_description_smoke.py \
+            batch11b_safety_profiles_smoke.py \
+            batch11b_texture_sheet_validation_smoke.py \
+            batch11b_workspace_diagnostics_smoke.py \
+            batch11b_material_bake_smoke.py
+          do
+            echo "=== Running $test ==="
+            "$BLENDER" --background --factory-startup --python-exit-code 1 \
+              --python "tests/$test" -- "$ADDON_ZIP"
+          done
