@@ -29,6 +29,8 @@ try:
         bpy.context, filepath=fixture, import_uvs=True, import_textures=True)
     assert "FINISHED" in result, result
     old_import_id = str(scene["cpm_import_id"])
+    old_skin_image = str(scene.get("cpmproject_skin_image", ""))
+    assert old_skin_image and bpy.data.images.get(old_skin_image) is not None
     assert sum(1 for obj in scene.objects if obj.get("cpm_import_id") == old_import_id) > 100
 
     result = bpy.ops.minecraft.new_cpmproject("EXEC_DEFAULT", skin_type="default")
@@ -40,6 +42,7 @@ try:
         "head", "body", "left_arm", "right_arm", "left_leg", "right_leg"}
     assert not any(obj.get("cpm_import_id") == old_import_id for obj in scene.objects)
     assert bpy.data.objects.get("UserObject") is user_object
+    assert bpy.data.images.get(old_skin_image) is None
     classic_arm = next(obj for obj in classic_roots if obj.get("cpm_root_id") == "left_arm")
     assert round(float(classic_arm.dimensions.x), 4) == 4.0, classic_arm.dimensions[:]
 
