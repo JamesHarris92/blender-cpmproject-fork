@@ -36,6 +36,7 @@ Starting point: Batch 11A handoff and current parity audit.
 - Open, Open Recent and New check the fingerprint and ask for confirmation only when authorable CPM data has changed. Invalid/unreadable project state is treated as dirty.
 - The first implementation serialized the full project to a temporary ZIP on every check and proved too slow; replaced it with an in-memory fingerprint. Death Claw fingerprinting measured about two seconds in this desktop test environment.
 - Opaque preserved archive payload Text blocks are deliberately excluded from the fingerprint to avoid scanning large base64 payloads. They remain byte-preserved by import/export and are not exposed as normal editable authoring controls.
+- CPM image export now restores each image's original `filepath_raw` and `file_format` after temporary PNG writes. This prevents edited images from retaining a deleted temp path and breaking later dirty-state checks. Save delegates to the canonical Export operator so save-path tracking, preview restoration and clean-baseline handling stay unified.
 
 ### Description and model icon authoring
 
@@ -81,16 +82,18 @@ Blender 5.3.0:
 - Recent-project regression: import, Save As, Save and Save As produced a deduplicated three-entry history; Open Recent replaced the current project and cleaned old CPM data; remove-entry worked. Preferences were saved and reloaded in a fresh Blender process with the recent path intact.
 - Description regression: imported a fixture with unknown JSON fields and a 256x256 icon; edited name/description/copy protection/camera vectors; verified JSON synchronization and unknown-field preservation; replaced the icon, rejected a 128x128 replacement without losing the valid icon, then removed the icon from the exported archive.
 - Dirty-state regression: a fresh import was clean; description edits and mesh transforms were detected as dirty; Save As/Save restored a clean baseline; new projects were dirty until saved. The test passed on the current Death Claw fixture.
+- Edited-image save regression: skin and description-icon pixels were changed, exported, and their original Blender image paths/formats were verified restored; subsequent dirty-state checks and Save succeeded.
+- Final exact-package test set passed: safety profiles/keymaps, project creation/Open/Save/Save As/recent history/dirty transitions, description/icon authoring, and Death Claw regression (170 objects, 148 KiB export, LOW safety estimate).
 - Full post-description regression: safety profiles/keymaps, recent projects, and Death Claw settings/export/safety tests passed on the current package. Death Claw remained 170 CPM-tagged objects, export 148 KiB, safety estimate LOW.
 - New-project cleanup removed the old imported skin image and CPM objects while preserving a separate user-created Blender object.
 - Safety-profile/keymap regression: default MEDIUM, custom profile create/edit/delete, all nine keymaps registered, and keymaps removed on add-on disable.
 - Death Claw settings/export/safety regression still passed after the lifecycle work; 170 CPM-tagged objects imported, export measured 148 KiB, safety estimate LOW.
-- GitHub Actions run 49516732431 passed source compilation and exact-branch packaging for the dirty-state implementation.
+- GitHub Actions run 49520124861 passed source compilation and exact-branch packaging for the Save/image-path fix.
 
 Exact package:
-- Artifact ID: 16865844070.
-- File: `cpmproject-addon-batch11b-dirty-parity.zip`.
-- SHA-256: `b8c314863baee9d197bc29303c4e66ed83bfe1e3fb0d23b28c764181caf2b063`.
+- Artifact ID: 16867598912.
+- File: `cpmproject-addon-batch11b-save-final.zip`.
+- SHA-256: `74f3565ba5c0ef2377b3169e41d3a66fca02485c8cb4bf2fd8ed69725edf2103`.
 
 ## Remaining Batch 11B
 
