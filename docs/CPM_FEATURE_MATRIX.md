@@ -1,6 +1,6 @@
 # CPM base-feature compatibility matrix
 
-Reference: CPM source repository `tom5454/CustomPlayerModels`, inspected at master commit `129b76fc7561fb0947107fe45a954881ac774921`. The project codec currently reports `.cpmproject` version 1. This matrix is the acceptance checklist for the Blender bridge, not a claim that these features are implemented.
+Reference: CPM source repository `tom5454/CustomPlayerModels`, pinned to release 0.6.28 commit `d7981b502b64916ca116b74d32d85d797f4e52c8`. The project codec reports `.cpmproject` version 1. This matrix is the acceptance checklist for Blender-native authoring parity; Minecraft-only runtime integrations are outside the Blender add-on scope.
 
 **Status definitions**
 - [x] Verified implementation and round-trip coverage exists.
@@ -79,12 +79,11 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 ## Project properties and player behavior
 - [~] Raw config fields retained.
 - [x] Skin type (default/slim) and custom-skin-type behavior (unknown values follow CPM's classic/default fallback).
-- [~] Entity scaling and all `scalingEx` options are retained as editable Scene JSON and exported; field-by-field UI/range validation remains.
-- [ ] Render position, rotation and scale.
-- [~] First-person left/right hand position, rotation and scale are retained as editable Scene JSON and exported; field-by-field UI/range validation remains.
-- [~] Project toggles are retained/exported; CPM's duplicate-dependent `removeArmorOffset` default is implemented and fixture-tested.
-- [~] `modelId` edits and clearing are exported; other version-specific settings remain under review.
-- [ ] Validate numeric ranges and CPM defaults.
+- [x] Entity scaling and every `scalingEx` option have typed controls; CPM zero-disabled and per-option ranges are validated.
+- [x] Render position, rotation and scale have editable vector controls.
+- [x] First-person left/right hand position, rotation and scale have editable vector controls.
+- [x] Project toggles, skin type, model ID and duplicate-dependent `removeArmorOffset` are editable and exported.
+- [x] CPM property ranges and defaults were compared with `PropertiesLoaderV1` and `ScalingOptions` from pinned 0.6.28 source; unknown `scalingEx` and hand fields remain preserved.
 
 ## Descriptions, tags, templates
 - [x] Description, tag, and template JSON documents are exposed through Scene custom properties and retained as editable Text datablocks; unknown document fields are preserved.
@@ -306,3 +305,15 @@ For each feature group:
 **Artifact SHA-256:** `c6d9cd3588b674f3a963286dfffa541e3978a302f0d5514cf949a6535fa2f41a`
 
 **Status:** Batch 9 Blender authoring implementation accepted. The runtime-only limitations documented in `docs/BATCH9_HANDOFF.md` remain preview approximations/preserved-only, and Android validation is deferred. Do not mark Minecraft runtime parity or Android readiness as complete.
+
+## Batch 11A acceptance — project/player settings and safety (Blender 5.3.0)
+- [x] Native dialog exposes every project property in CPM 0.6.28 `PropertiesLoaderV1`: skin type, entity scaling, all 24 non-entity `scalingEx` values, render position/rotation/scale, left/right first-person hand position/rotation/scale, model ID and all CPM project toggles.
+- [x] Scaling option keys, zero-disabled semantics and health's 0.1–4 range were checked against upstream `ScalingOptions`; other scaling options use CPM's 0.01–10 range when enabled.
+- [x] Unknown `scalingEx` and first-person hand fields survive dialog edits and export.
+- [x] Export records compressed project size in KiB; the safety report applies CPM 0.6.28 MEDIUM/LOW/NONE thresholds for animated textures, largest CPM texture dimension, model element count and compressed export size.
+- [x] Animated texture detection reads `config.json` texture-sheet `anim` metadata; it does not infer from animation documents.
+- [x] Death Claw Blender 5.3.0 smoke: import 173 objects; edit settings; export; assert edited settings and unknown fields in config.json; verify export-size measurement; verify safety report and synthetic animated-texture detection; register/unregister.
+- [x] CI syntax compilation and exact-branch package validation passed.
+- [~] Safety estimate is based on the last completed export size; edits after export require exporting again to refresh the measured size. This report is a CPM editor-safety estimate, not Minecraft runtime validation.
+- [ ] Global/friend/player/server safety-profile management and keybind settings remain for Batch 11B.
+
