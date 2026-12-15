@@ -25,9 +25,11 @@ try:
     user_object = bpy.context.object
     user_object.name = "UserObject"
 
-    result = import_cpmproject.load(
-        bpy.context, filepath=fixture, import_uvs=True, import_textures=True)
+    result = bpy.ops.minecraft.import_cpmproject(
+        "EXEC_DEFAULT", filepath=fixture, import_uvs=True, import_textures=True)
     assert "FINISHED" in result, result
+    assert scene["cpmproject_last_filepath"] == fixture
+    assert scene["cpmproject_name"] == os.path.basename(fixture)
     old_import_id = str(scene["cpm_import_id"])
     old_skin_image = str(scene.get("cpmproject_skin_image", ""))
     assert old_skin_image and bpy.data.images.get(old_skin_image) is not None
@@ -47,7 +49,12 @@ try:
     assert round(float(classic_arm.dimensions.x), 4) == 4.0, classic_arm.dimensions[:]
 
     classic_path = os.path.join(os.path.dirname(fixture), "batch11b-new-classic.cpmproject")
-    result = export_cpmproject.load(bpy.context, filepath=classic_path)
+    result = bpy.ops.minecraft.export_cpmproject(
+        "EXEC_DEFAULT", filepath=classic_path)
+    assert "FINISHED" in result, result
+    assert scene["cpmproject_last_filepath"] == classic_path
+    assert scene["cpmproject_name"] == os.path.basename(classic_path)
+    result = bpy.ops.minecraft.save_cpmproject("EXEC_DEFAULT")
     assert "FINISHED" in result, result
     with zipfile.ZipFile(classic_path) as archive:
         config = json.loads(archive.read("config.json"))
@@ -67,8 +74,10 @@ try:
     assert round(float(slim_arm.dimensions.x), 4) == 3.0, slim_arm.dimensions[:]
 
     slim_path = os.path.join(os.path.dirname(fixture), "batch11b-new-slim.cpmproject")
-    result = export_cpmproject.load(bpy.context, filepath=slim_path)
+    result = bpy.ops.minecraft.export_cpmproject(
+        "EXEC_DEFAULT", filepath=slim_path)
     assert "FINISHED" in result, result
+    assert scene["cpmproject_last_filepath"] == slim_path
     with zipfile.ZipFile(slim_path) as archive:
         config = json.loads(archive.read("config.json"))
         assert config["skinType"] == "slim"
