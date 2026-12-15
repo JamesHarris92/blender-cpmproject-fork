@@ -192,24 +192,13 @@ class CPMRunSafetyChecks(Operator):
         images = [img for img in images if img is not None and img.size[0] > 0 and img.size[1] > 0]
         max_texture = max((max(int(img.size[0]), int(img.size[1])) for img in images), default=64)
         animated = False
-        try:
-            mapping = json.loads(scene.get("cpm_editable_json_files", "{}"))
-        except (TypeError, ValueError):
-            mapping = {}
-        if isinstance(mapping, dict):
-            for text_name in mapping.values():
-                text = bpy.data.texts.get(text_name)
-                if text is None:
-                    continue
-                try:
-                    animated = animated or _walk_contains_animated(json.loads(text.as_string()))
-                except (TypeError, ValueError):
-                    continue
         source_name = scene.get("cpmproject_source_text")
         source_text = bpy.data.texts.get(str(source_name)) if source_name else None
         if source_text is not None:
             try:
-                animated = animated or _walk_contains_animated(json.loads(source_text.as_string()))
+                source_config = json.loads(source_text.as_string())
+                texture_config = source_config.get("textures", {}) if isinstance(source_config, dict) else {}
+                animated = _walk_contains_animated(texture_config)
             except (TypeError, ValueError):
                 pass
         cube_count = len(elements)
