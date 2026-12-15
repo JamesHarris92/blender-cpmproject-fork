@@ -1,56 +1,66 @@
 # Batch 10 handoff — templates, generators, tags and model utilities
 
-Target reference: CPM 0.6.28, upstream commit `d7981b502b64916ca116b74d32d85d797f4e52c8`.
-Branch: `rebuild/six-batch`.
+Target reference: CPM 0.6.28, upstream commit d7981b502b64916ca116b74d32d85d797f4e52c8.
+Target branch: rebuild/six-batch.
+Latest source commit at this checkpoint: bf2196edc117a58ca8f2f054a594b98b86760641.
 
-## Batch split
+## Implemented
 
-- **10A — external template loading, typed arguments and native tag authoring.** Implemented as the first pass.
-- **10B — template application/generation and built-in model utilities.** In progress. Geometry generation is grouped with model utilities because both depend on shared element-creation and regeneration workflows.
+### 10A — external templates and tags
+- HTTPS-only template URLs; reject credentials and non-HTTPS schemes.
+- Worker-thread network fetch; Blender state/datablocks are changed on the main-thread timer.
+- 12-second timeout, 4 MiB cap, HTTPS redirect validation, cancellation, 24-hour per-user cache.
+- Typed COLOR, TEX, FLOAT1, FLOAT2, ANGLE and BOOL argument controls.
+- Persisted implicit CPM __tex mapping (u, v, ts) for templates with embedded texture data.
+- Native item/block/entity/biome tag editor with create/delete and add/remove entries.
+- Validate lowercase namespace:path identifiers and preserve unknown tag/template fields.
 
-## 10A implementation
+### 10B — template generation and authoring
+- Instantiate CPM template cube lists as nested Blender cube hierarchies, including vanilla roots and supported custom CPM roots.
+- Validate finite geometry values; cap at 512 cubes and 32 hierarchy levels; reject missing parents and cycles.
+- Assign unique storeIDs and persist generated kind, template key, cube ID, raw template cube data and argument metadata in source JSON.
+- COLOR placeholders and TEX UV/texture-size mapping are applied. FLOAT1/FLOAT2/ANGLE/BOOL are preserved as per-element metadata; no unsupported visual behavior is guessed.
+- Regeneration stages new geometry before removing the previous generation; the stable template key survives export/re-import.
+- Convert selected CPM elements (including required ancestors) into a local Blender Text template.
+- Add typed arguments, assign source storeIDs to argument parts, mark display elements, and export template_settings.json through the editable-document bridge.
 
-### Native tag authoring
-- Added an editable CPM Tags panel for item, block, entity and biome categories.
-- Create/delete tag definitions and add/remove tag entries.
-- Validate CPM lowercase namespace:path identifiers and preserve unknown fields in existing tag records.
-- Scene-backed changes feed the existing import/export document bridge for `tags/<category>.json`.
+### Built-in model utilities
+- Generate vanilla head/body/arm/leg skin layers using CPM dimensions, UVs and mcScale=0.25.
+- Generate second layers as children with CPM offsets, texture-box UV offsets, texture-size handling and mcScale=0.25.
+- Generate armor-layer copy-transform chains for existing armor roots.
+- Mirror selected cube elements with new storeIDs, reflected mesh geometry and recalculated box UVs.
+- Reset box/per-face/single-texture UVs from source data and project skin dimensions.
+- Add item-renderer slots for left/right hand, head, any/tool, left/right shoulder and API slots.
+- Repair Blender NLA strip blend modes from CPM additive metadata (ADD / REPLACE).
 
+## Blender 5.3.0 regression
 
-- HTTPS-only external template URL validation; URLs containing credentials and non-HTTPS schemes are rejected.
-- Network fetch runs on a worker thread; Blender datablocks and scene state are only changed by a Blender timer callback.
-- 12-second request timeout, 4 MiB response cap, HTTPS redirect check, and cancellation token handling.
-- Persistent per-user template cache with a 24-hour freshness window; malformed cache entries are ignored and fetched again.
-- Template JSON validation covers root object, cube list, argument list, unique argument names, supported CPM types, argument data objects, and optional root map.
-- CPM typed argument UI supports COLOR, TEX, FLOAT1, FLOAT2, ANGLE and BOOL.
-- Values are persisted in `templates.json` project data using CPM's actual argument map representation: scalar argument values are stored under `value`; TEX stores `u`, `v`, and `ts`.
-- Unknown project template entries and argument fields are retained when the editor updates the selected entry.
-- Added a nested Templates panel under the CPM workspace.
+Tests passed:
+- Add-on registration/unregistration and operator registration.
+- Tag create/add/remove/delete, retaining unknown fields.
+- Nested template generation, COLOR binding, TEX UV/texture-size mapping, repeatable regeneration and fresh-process regeneration.
+- Local template conversion, argument authoring, storeID part assignment and display-element marking; template_settings.json survived export and fresh import.
+- Custom-root template conversion/application using a Death Claw-derived fixture with armor_body.
+- Skin/second-layer/armor generation; nested armor copy-transform chain exported two valid source storeID references.
+- Death Claw utilities: six skin layers, one second layer, one mirrored element, one left-shoulder item-renderer slot; 182 additive NLA strips repaired.
+- Generated metadata and six-quad meshes restored on fresh-process import.
+- Untouched Death Claw round trip: 173 objects, 223 Actions, 150 Text datablocks. The empty animations/ ZIP directory entry is omitted; all other non-config payloads are byte-identical and only config.json changes.
+- Remote worker mock passed, including rejection of HTTPS-to-HTTP redirects.
+- Extracted installable package registration/unregistration and 13 operator-presence checks passed.
 
-## 10A exact source/build
+## Remaining verification and boundaries
 
-- Final source commit for this checkpoint: `030adc44381fe125265155ba2ee8d69f8b14bbfb`.
-- CI run: `49262444238` — passed Python compile and exact-branch package.
-- Installable artifact: `cpmproject-addon-batch10a.zip`.
-- SHA-256: `b04bf625b5d1f2833e6e0cc4695055589340c8d735131d85d0bfc44b270e00ca`.
-- ZIP integrity check passed.
-- Synthetic checks passed for template structure, typed argument defaults/serialization, invalid argument types, duplicate names, HTTPS-only URL validation, and tag identifier validation.
+- LIVE HTTPS fetch remains unverified. The direct request from the Blender execution environment to the committed GitHub raw fixture failed at DNS resolution (Temporary failure in name resolution). Worker/cache/validation logic passed with a mocked response; that is not a live network test.
+- Embedded template texture bytes are retained in the template document but are not yet decoded into a separate Blender image/material preview. TEX UV/scale mapping is implemented.
+- FLOAT1/FLOAT2/ANGLE/BOOL values are stored as metadata rather than mapped to speculative visual behavior.
+- Armor generation requires the selected CPM armor root to exist. Death Claw has no armor root, so armor tests used a derived fixture containing armor_body.
+- Blender NLA ADD is a useful additive-strip repair, not exact CPM runtime scheduling/priority parity.
+- Parrot/effect entities are not rendered as Minecraft runtime entities; existing Batch 9 test controls remain.
+- No Android device test is claimed. Full UI redesign and Android validation remain separate release gates.
 
-## 10A boundaries
+## Package checkpoint
 
-- No Blender executable is available in this execution environment; Blender runtime registration, live network fetching, UI behavior and real-project round-trip remain unverified.
-- Template geometry has not yet been instantiated into Blender elements. That is part of 10B.
-- Cache is per-user and 24 hours; no remote ETag/conditional request handling yet.
-- The current loader only accepts direct JSON template documents over HTTPS; CPM-specific resolver aliases and alternate resource schemes are not implemented.
-
-## 10B remaining
-
-- Apply external template geometry with typed arguments, generated-element/storeID membership and repeatable regeneration.
-- Template setup/conversion and editable display-element/argument part assignments.
-- Built-in CPM model utilities: skin/second/armor layers, item-hold positions, parrots/slots, mirror, UV fill, and additive-animation repair where the Blender model has a safe equivalent.
-- Undo-safe operations, Death Claw and synthetic regression, fresh-process export/re-import, and final installable artifact.
-- Android testing remains a separate user-device release gate.
-
-## Implementation constraints
-
-Use CPM 0.6.28 source as the reference. Preserve unknown template/tag fields. Do not execute arbitrary remote code: template inputs are JSON data only. Generated objects must have stable identity and repeatable delete/regenerate behavior. Unsupported operations must be rejected rather than silently approximated.
+- Local installable package: cpmproject-addon-batch10.zip
+- SHA-256: b4cecbbb7fe66fef02cdf5beb2c0a9d1f4d6bee111c28c220bebba6ea5a9b6e3
+- ZIP integrity passed. Extracted package registered/unregistered in Blender 5.3.0.
+- This package was built locally; it is not a downloaded GitHub Actions artifact. GitHub Actions status for the latest branch commit must be checked separately.
