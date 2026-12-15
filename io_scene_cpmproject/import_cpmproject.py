@@ -892,6 +892,7 @@ def _apply_copy_transform_preview(scene, import_id):
                     variable.targets[0].id = source
                     variable.targets[0].data_path = '["cpm_anim_color_rgb"]'
                     driver.expression = 'source_color'
+                    target['cpm_copy_transform_color_driver'] = True
                     if _apply_copy_color_material_preview(target, source):
                         applied.append({'object': target.name, 'source': source.name, 'channel': 'color', 'axis': 0})
                     else:
@@ -910,6 +911,40 @@ def _apply_copy_transform_preview(scene, import_id):
         {'applied': applied, 'unsupported': unsupported},
         separators=(',', ':')
     )
+
+
+def refresh_copy_transform_preview(scene):
+    """Rebuild Blender preview drivers after native copyTransform authoring."""
+    import_id = str(scene.get('cpm_import_id', ''))
+    if not import_id:
+        return
+    active_objects = [obj for obj in bpy.data.objects if obj.get('cpm_import_id', '') == import_id]
+    for obj in active_objects:
+        axes = {}
+        try:
+            axes = json.loads(obj.get('cpm_copy_transform_driver_axes', '{}'))
+        except (TypeError, ValueError):
+            axes = {}
+        if isinstance(axes, dict):
+            for data_path, enabled_axes in axes.items():
+                if not isinstance(enabled_axes, (list, tuple)):
+                    continue
+                for axis, enabled in enumerate(enabled_axes[:3]):
+                    if enabled:
+                        try:
+                            obj.driver_remove(data_path, axis)
+                        except (TypeError, ValueError, RuntimeError):
+                            pass
+        if bool(obj.get('cpm_copy_transform_color_driver', False)):
+            try:
+                obj.driver_remove('["cpm_anim_color_rgb"]')
+            except (TypeError, ValueError, RuntimeError):
+                pass
+        obj.pop('cpm_copy_transform_driver_axes', None)
+        obj.pop('cpm_copy_transform_color_driver', None)
+    _apply_copy_transform_preview(scene, import_id)
+    _validate_copy_transform_references(scene, import_id)
+    apply_cpm_visibility_copy_frame(scene)
 
 
 def _apply_cpm_template_membership(scene, import_id, editable_json_files):
