@@ -63,15 +63,15 @@ The source-level audit is recorded in CPM_0.6.28_PARITY_AUDIT.md. It pins upstre
 - Batch 11A: complete project/player property editing and CPM editor-safety checks.
 - Batch 11B: remaining safety profiles/keybinds, project lifecycle, full Blender workflow UI, diagnostics, optimization and final release gates.
 
-Do not start by assuming the older feature matrix is authoritative: it contains stale contradictory rows. Use the 0.6.28 audit as the current categorized plan, then reconcile the matrix as implementation progresses.
+The feature matrix has since been reconciled against this audit and the Batch 7–11B handoffs. Continue updating both as verified implementation changes; do not count preserved-only fields as native authoring parity.
 
 ## Milestone status — 2026-12-15
 
 - [x] Batch 9 — Blender animation authoring implementation and desktop regression accepted.
 - [x] Batch 10 — implementation and Blender 5.3.0 desktop regression checkpoint packaged; one live HTTPS verification remains blocked by DNS in the execution environment.
 - [x] Batch 11A — project/player settings and CPM safety report implemented and desktop-smoke-tested.
-- [ ] Batch 11B — global/friend/player/server safety profiles, keybinds, project lifecycle, full authoring UI, diagnostics and optimization.
-  - [~] Global safety profile preferences: built-in OFF/LOW/MEDIUM/HIGH profiles, custom profile create/edit/delete, and a CPM workspace panel; Minecraft identity-specific overrides remain out of Blender scope.
+- [ ] Batch 11B — full authoring UI, broader keybind parity, diagnostics, optimization and final release gates; the core workflow/settings slices below are implemented.
+  - [x] Global safety profile preferences: built-in OFF/LOW/MEDIUM/HIGH profiles, custom profile create/edit/delete, persistence and CPM workspace controls; Minecraft identity-specific overrides remain out of Blender scope.
   - [~] Nine configurable Blender keymap entries for CPM cube creation, deletion, visibility, locking, pivot centering and animation frame/component copy-paste; unsupported runtime-only bindings are excluded.
   - [x] Fixed add-on enable-time registration failure caused by iterating `bpy.data.scenes` while Blender restricts data access.
 
@@ -94,11 +94,11 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 - Unknown project property fields remain preserved through edits and export.
 
 **11B (remaining parity work):**
-- [~] Global OFF/LOW/MEDIUM/HIGH and editable custom safety profiles in Blender add-on preferences; Minecraft friend/player/server overrides remain runtime-specific.
+- [x] Global OFF/LOW/MEDIUM/HIGH and editable custom safety profiles in Blender add-on preferences; Minecraft friend/player/server overrides remain runtime-specific.
 - [~] Nine configurable Blender-native CPM authoring keymaps for supported geometry, visibility, lock, pivot and animation copy/paste operations.
 - [x] Native description editor for name, description, camera and CPM copy protection; full JSON edit view and validated 256x256 icon replace/edit/remove workflow.
 - [~] New classic/slim project creation with six vanilla roots and editable 64x64 skin; Open, Save, Save As, persistent recent-project history and dirty-state confirmation are implemented. Opaque preserved archive payload blocks are excluded from the fast fingerprint.
-- Complete global safety-profile and keybind parity beyond the implemented Blender-native subset.
+- Broader keybind parity beyond the nine implemented Blender-native shortcuts.
 - Broader lifecycle polish and a decision on whether opaque preserved archive payload edits need a separate detection path; authorable CPM state already triggers dirty warnings.
 - A discoverable Blender-native workspace for model tree, properties, texture/UV, animation, templates, tags, settings, validation and export.
 - Complete actionable validation/diagnostics and recovery behavior, plus measured optimization of import/export, redraw and memory.
