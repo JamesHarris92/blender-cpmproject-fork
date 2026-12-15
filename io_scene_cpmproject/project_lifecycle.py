@@ -106,6 +106,18 @@ def _capture_previous_project(scene):
         action for action in bpy.data.actions
         if str(action.get("cpm_import_id", "")) in old_ids
     ]
+    old_images = set()
+    skin_name = scene.get("cpmproject_skin_image")
+    if skin_name:
+        old_images.add(str(skin_name))
+    icon_name = scene.get("cpm_desc_icon_image")
+    if icon_name:
+        old_images.add(str(icon_name))
+    try:
+        old_images.update(str(name) for name in json.loads(
+            scene.get("cpm_texture_images", "{}")).values())
+    except (TypeError, ValueError):
+        pass
     old_materials = {
         material for obj in scene.objects
         if str(obj.get("cpm_import_id", "")) in old_ids and obj.type == "MESH"
@@ -115,11 +127,11 @@ def _capture_previous_project(scene):
         obj.data for obj in scene.objects
         if str(obj.get("cpm_import_id", "")) in old_ids and obj.type == "MESH"
     }
-    return old_ids, old_texts, old_actions, old_materials, old_meshes
+    return old_ids, old_texts, old_actions, old_materials, old_meshes, old_images
 
 
 def _remove_previous_project(scene, previous, current_import_id):
-    old_ids, old_texts, old_actions, old_materials, old_meshes = previous
+    old_ids, old_texts, old_actions, old_materials, old_meshes, old_images = previous
     if not old_ids:
         return
     for obj in list(scene.objects):
@@ -151,6 +163,22 @@ def _remove_previous_project(scene, previous, current_import_id):
     for material in old_materials:
         if material.users == 0:
             bpy.data.materials.remove(material)
+    current_images = set()
+    skin_name = scene.get("cpmproject_skin_image")
+    if skin_name:
+        current_images.add(str(skin_name))
+    icon_name = scene.get("cpm_desc_icon_image")
+    if icon_name:
+        current_images.add(str(icon_name))
+    try:
+        current_images.update(str(name) for name in json.loads(
+            scene.get("cpm_texture_images", "{}")).values())
+    except (TypeError, ValueError):
+        pass
+    for name in old_images - current_images:
+        image = bpy.data.images.get(name)
+        if image is not None and image.users == 0:
+            bpy.data.images.remove(image)
     for mesh in old_meshes:
         if mesh.users == 0:
             bpy.data.meshes.remove(mesh)
