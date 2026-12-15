@@ -211,8 +211,15 @@ class CPMNewProject(Operator):
                 "cpm_anim_default_values": "{}",
             }
             for key, value in defaults.items():
-                if key not in scene:
-                    scene[key] = value
+                scene[key] = value
+            scene["cpm_template_url"] = ""
+            scene["cpm_template_loaded"] = "{}"
+            scene["cpm_template_selected"] = ""
+            scene["cpm_template_argument_values"] = "{}"
+            scene["cpm_template_status"] = "No template loaded"
+            scene["cpm_animation_bake_summary"] = "{}"
+            scene["cpm_test_layer_map"] = "{}"
+            scene["cpm_test_active_animations"] = "[]"
             scene["cpmproject_name"] = "Untitled CPM Project"
             scene["cpmproject_is_new"] = True
             scene["cpmproject_last_filepath"] = ""
