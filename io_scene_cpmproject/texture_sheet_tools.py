@@ -128,6 +128,87 @@ class CPMValidateTextureSheets(Operator):
         return {"FINISHED"}
 
 
+class CPMEditTextureGrid(Operator):
+    bl_idname = "minecraft.edit_cpm_texture_grid"
+    bl_label = "Edit CPM Texture UV Grid"
+    bl_options = {"REGISTER", "UNDO"}
+
+    sheet: EnumProperty(
+        name="Texture Sheet",
+        items=tuple((key, label, "") for key, label, _size, _w, _h in SHEETS),
+        default="skin",
+    )
+    grid_x: bpy.props.IntProperty(name="Grid Width", default=64, min=1, max=8192)
+    grid_y: bpy.props.IntProperty(name="Grid Height", default=64, min=1, max=8192)
+    custom_grid: bpy.props.BoolProperty(
+        name="Use Custom UV Grid",
+        default=False,
+        description="Allow logical UV dimensions to differ from image pixels while preserving aspect ratio",
+    )
+
+    def invoke(self, context, event):
+        scene = context.scene
+        source_name = str(scene.get("cpmproject_source_text", "CPMProject_Source_Config"))
+        source_text = bpy.data.texts.get(source_name)
+        try:
+            config = json.loads(source_text.as_string()) if source_text else {}
+        except (TypeError, ValueError):
+            config = {}
+        definition = next(item for item in SHEETS if item[0] == self.sheet)
+        size = config.get(definition[2], {"x": definition[3], "y": definition[4]})
+        if isinstance(size, dict):
+            self.grid_x = int(size.get("x", definition[3]))
+            self.grid_y = int(size.get("y", definition[4]))
+        settings = _read_json(scene.get("cpm_texture_settings", ""), {})
+        sheet_settings = settings.get(self.sheet, {}) if isinstance(settings, dict) else {}
+        self.custom_grid = bool(sheet_settings.get("customGridSize", False)) if isinstance(sheet_settings, dict) else False
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "grid_x")
+        layout.prop(self, "grid_y")
+        layout.prop(self, "custom_grid")
+        layout.label(text="Custom grids must match the image aspect ratio.")
+
+    def execute(self, context):
+        scene = context.scene
+        source_name = str(scene.get("cpmproject_source_text", "CPMProject_Source_Config"))
+        source_text = bpy.data.texts.get(source_name)
+        try:
+            config = json.loads(source_text.as_string()) if source_text else {}
+        except (TypeError, ValueError):
+            self.report({"ERROR"}, "The CPM source config is not valid JSON")
+            return {"CANCELLED"}
+        if not isinstance(config, dict):
+            self.report({"ERROR"}, "The CPM source config must be a JSON object")
+            return {"CANCELLED"}
+        definition = next(item for item in SHEETS if item[0] == self.sheet)
+        size_key = definition[2]
+        old_size = config.get(size_key, {})
+        size = dict(old_size) if isinstance(old_size, dict) else {}
+        size.update({"x": int(self.grid_x), "y": int(self.grid_y)})
+        config[size_key] = size
+        if source_text is None:
+            source_text = bpy.data.texts.new(source_name)
+            scene["cpmproject_source_text"] = source_name
+        source_text.clear()
+        source_text.write(json.dumps(config, separators=(",", ":"), ensure_ascii=False))
+        settings = _read_json(scene.get("cpm_texture_settings", ""), {})
+        sheet_settings = settings.get(self.sheet, {})
+        if not isinstance(sheet_settings, dict):
+            sheet_settings = {}
+        sheet_settings["customGridSize"] = bool(self.custom_grid)
+        settings[self.sheet] = sheet_settings
+        scene["cpm_texture_settings"] = json.dumps(settings, separators=(",", ":"), ensure_ascii=False)
+        try:
+            from . import project_lifecycle
+            project_lifecycle.mark_project_dirty(context)
+        except (AttributeError, TypeError, ValueError):
+            pass
+        return {"FINISHED"}
+
+
 class CPMOpenTextureSheet(Operator):
     bl_idname = "minecraft.open_cpm_texture_sheet"
     bl_label = "Open CPM Texture Sheet in Image Editor"
@@ -190,14 +271,17 @@ class CPMTextureSheetsPanel(Panel):
             box.label(text="Custom grid: {}".format("Enabled" if custom_grid else "Disabled"))
             if width > MAX_TEXTURE_SIZE or height > MAX_TEXTURE_SIZE:
                 box.label(text="Exceeds CPM 8192px limit", icon="ERROR")
-            row = box.row()
-            op = row.operator(CPMOpenTextureSheet.bl_idname, text="Edit Image", icon="IMAGE")
-            op.sheet = sheet
+            row = box.row(align=True)
+            grid_op = row.operator(CPMEditTextureGrid.bl_idname, text="Edit UV Grid", icon="UV")
+            grid_op.sheet = sheet
+            image_op = row.operator(CPMOpenTextureSheet.bl_idname, text="Edit Image", icon="IMAGE")
+            image_op.sheet = sheet
         layout.operator(CPMValidateTextureSheets.bl_idname, icon="CHECKMARK")
 
 
 CLASSES = (
     CPMValidateTextureSheets,
+    CPMEditTextureGrid,
     CPMOpenTextureSheet,
     CPMTextureSheetsPanel,
 )
