@@ -35,7 +35,7 @@ try:
     root["cpm_root_store_id"] = 0
     root["cpm_name"] = "head"
 
-    bpy.ops.mesh.primitive_cube_add()
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
     child = bpy.context.active_object
     child.name = "CPM_Diagnostics_Cube"
     child.parent = root
@@ -47,14 +47,47 @@ try:
         "offset": {"x": 0, "y": 0, "z": 0},
         "rotation": {"x": 0, "y": 0, "z": 0},
         "size": {"x": 1, "y": 1, "z": 1},
+        "mcScale": 0.0,
     })
     child["cpm_name"] = "Diagnostic Cube"
+    child["cpm_import_location"] = list(child.location)
+    child["cpm_offset"] = [0.0, 0.0, 0.0]
+    child["cpm_mc_scale"] = 0.0
+    for vertex in child.data.vertices:
+        vertex.co.x += 2.5
+        vertex.co.y += 4.5
+        vertex.co.z -= 3.5
 
     assert model_tree.CPMModelTreePanel.poll(bpy.context)
     result = bpy.ops.minecraft.select_cpm_tree_element(
         "EXEC_DEFAULT", object_name=child.name)
     assert "FINISHED" in result, result
     assert bpy.context.view_layer.objects.active == child
+
+    # CPM offset is authored independently from position and maps into Blender axes.
+    result = bpy.ops.minecraft.edit_cpm_offset(
+        "EXEC_DEFAULT", x=2.0, y=3.0, z=4.0)
+    assert "FINISHED" in result, result
+    child_source = json.loads(child["cpm_source_json"])
+    assert child_source["offset"] == {"x": 2.0, "y": 3.0, "z": 4.0}
+    assert tuple(round(float(value), 5) for value in child.location) == (2.0, 4.0, -3.0)
+    assert list(child["cpm_import_location"]) == [2.0, 4.0, -3.0]
+
+    # MC Scale expands the mesh uniformly around its original CPM cube center.
+    result = bpy.ops.minecraft.edit_cpm_mc_scale("EXEC_DEFAULT", value=0.5)
+    assert "FINISHED" in result, result
+    child_source = json.loads(child["cpm_source_json"])
+    assert child_source["mcScale"] == 0.5
+    bounds = [
+        (min(float(vertex.co[axis]) for vertex in child.data.vertices),
+         max(float(vertex.co[axis]) for vertex in child.data.vertices))
+        for axis in range(3)
+    ]
+    dimensions = [maximum - minimum for minimum, maximum in bounds]
+    centers = [(maximum + minimum) / 2.0 for minimum, maximum in bounds]
+    assert all(abs(value - 1.5) < 1e-5 for value in dimensions), dimensions
+    assert all(abs(a - b) < 1e-5 for a, b in zip(centers, (2.5, 4.5, -3.5))), centers
+    assert child["cpm_mesh_baseline"]
 
     # ItemRenderer enum exposes CPM's eight ItemSlot values and preserves unknowns.
     child_source = json.loads(child["cpm_source_json"])
