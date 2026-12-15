@@ -1,4 +1,4 @@
-# Batch 11B handoff — global safety profiles (first checkpoint)
+# Batch 11B handoff — safety profiles, keymaps and project creation
 
 Reference: CPM 0.6.28, upstream commit `d7981b502b64916ca116b74d32d85d797f4e52c8`.
 Branch: `rebuild/six-batch`.
@@ -24,6 +24,16 @@ Starting point: Batch 11A handoff and current parity audit.
 - Bindings are registered in Blender's add-on key configuration, displayed through the standard Keymap UI in add-on preferences, and removed cleanly when the add-on is disabled.
 - CPM camera navigation, mouse gizmos and transform-mode shortcuts are not duplicated because Blender already owns those interactions or no equivalent CPM operator exists.
 
+### New classic/slim project creation
+
+- Added Classic and Slim project-creation buttons to the CPM workspace.
+- Generates a CPM v1 archive with the six vanilla roots (head, body, left/right arms, left/right legs), correct classic/slim arm geometry, default project/player settings and an editable 64x64 opaque-white skin PNG.
+- Imports through the same validated CPM importer used for real projects, so the new model gets normal CPM object metadata, materials, UVs and export behavior.
+- When replacing an existing CPM project, removes only objects/data belonging to previous CPM import IDs and preserves unrelated Blender scene objects.
+- Cleans stale editable/archive Text datablocks, imported Actions, orphaned meshes/materials/images and disables the old animated-texture preview before replacement.
+- Sets blank description/tag/template/animation document defaults for the new project.
+- The new-project operator asks for confirmation when a CPM project is already loaded.
+
 ## Registration fix discovered during validation
 
 Installing/enabling the exact add-on package exposed an existing registration error in `template_tools.register()`: it iterated `bpy.data.scenes` while Blender runs add-on registration with restricted data access. Removed eager scene iteration; template scene values are initialized lazily by the existing panel/operators. This restores package enablement in Blender 5.3.0.
@@ -39,18 +49,21 @@ Blender 5.3.0:
 - Death Claw regression imported 170 CPM-tagged model objects, edited project settings, exported and re-opened `config.json`; unknown fields survived.
 - Export size was 148 KiB and the CPM safety estimate ran successfully (LOW).
 - ZIP integrity passed.
-- GitHub Actions run 49508215128 passed source compilation and exact-branch packaging.
+- New-project regression: Death Claw was replaced by a six-root Classic project (4-unit arms), then a six-root Slim project (3-unit arms); both exported and re-opened with the correct skinType and six roots.
+- New-project cleanup removed the old imported skin image and CPM objects while preserving a separate user-created Blender object.
+- Safety-profile/keymap regression: default MEDIUM, custom profile create/edit/delete, all nine keymaps registered, and keymaps removed on add-on disable.
+- Death Claw settings/export/safety regression still passed after the lifecycle work; 170 CPM-tagged objects imported, export measured 148 KiB, safety estimate LOW.
+- GitHub Actions run 49510799666 passed source compilation and exact-branch packaging.
 
 Exact package:
-- Artifact ID: 16862093451.
-- File: `cpmproject-addon-batch11b-safety-profiles-fixed.zip`.
-- SHA-256: `f49703032f5f12e76864ba168d83e64342432da95fa1940068da6ad24ed97dfb`.
+- Artifact ID: 16864941063.
+- File: `cpmproject-addon-batch11b-project-lifecycle-tested.zip`.
+- SHA-256: `87e04ca7d0f7d1d56925f2bbb622b2acfcd84d6d9ff9bf205fbeb766c82f361f`.
 
 ## Remaining Batch 11B
 
-- Keybind configuration for supported Blender-native authoring operations.
-- New classic/slim project creation and lifecycle (open/recent/save/save-as/export options).
-- Description/icon authoring and unsaved-change protection.
+- Broader keybind parity for CPM camera/mouse/gizmo and editor transform-mode controls that do not map directly to existing Blender operators.
+- Remaining project lifecycle: open/recent/save/save-as state, description/icon authoring and unsaved-change protection.
 - Complete discoverable workspace and actionable validation/diagnostics.
 - Additional recovery and performance work.
 - Global profile runtime enforcement is not claimed; CPM's original profile checks govern Minecraft model-loading contexts, not Blender project authoring.
