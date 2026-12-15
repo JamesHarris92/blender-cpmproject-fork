@@ -217,6 +217,11 @@ try:
     assert list(child["cpm_offset"]) == [4.0, 6.0, 8.0]
     assert abs(float(child["cpm_mc_scale"]) - 1.0) < 1e-5
     assert list(child["cpm_import_location"]) == [4.0, 8.0, -6.0]
+    root.scale = (2.0, 1.0, 1.0)
+    result = bpy.ops.minecraft.apply_cpm_root_scale("EXEC_DEFAULT")
+    assert "CANCELLED" in result
+    assert tuple(float(value) for value in root.scale) == (2.0, 1.0, 1.0)
+    root.scale = (1.0, 1.0, 1.0)
 
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
