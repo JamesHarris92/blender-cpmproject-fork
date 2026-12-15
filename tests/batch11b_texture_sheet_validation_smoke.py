@@ -109,6 +109,40 @@ try:
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.meshes.remove(mesh)
 
+    # Box UV editor writes native CPM U/V/mirror fields and refreshes the baseline.
+    bpy.ops.mesh.primitive_cube_add()
+    box_obj = bpy.context.active_object
+    box_obj.name = "CPM_Box_UV_Test"
+    box_obj["cpm_import_id"] = "box-uv-test"
+    box_obj["cpm_source_json"] = json.dumps({
+        "u": 0, "v": 0, "mirror": False, "singleTex": False,
+        "size": {"x": 1, "y": 2, "z": 3},
+        "mcScale": 0,
+    })
+    box_before = [tuple(loop.uv) for loop in box_obj.data.uv_layers.active.data]
+    result = bpy.ops.minecraft.edit_cpm_box_uv(
+        "EXEC_DEFAULT", u=12, v=8, mirror=True)
+    assert "FINISHED" in result, result
+    box_source = json.loads(box_obj["cpm_source_json"])
+    assert box_source["u"] == 12 and box_source["v"] == 8 and box_source["mirror"]
+    assert box_obj["cpm_mirror"] is True
+    assert box_obj["cpm_uv_baseline"]
+    box_after = [tuple(loop.uv) for loop in box_obj.data.uv_layers.active.data]
+    assert box_before != box_after
+
+    # Per-face UV data is protected unless the user explicitly replaces it.
+    box_source["faceUV"] = {"north": {"sx": 0, "sy": 0, "ex": 1, "ey": 1, "rot": 0}}
+    box_obj["cpm_source_json"] = json.dumps(box_source)
+    result = bpy.ops.minecraft.edit_cpm_box_uv(
+        "EXEC_DEFAULT", u=4, v=5, mirror=False)
+    assert "CANCELLED" in result
+    result = bpy.ops.minecraft.edit_cpm_box_uv(
+        "EXEC_DEFAULT", u=4, v=5, mirror=False, replace_face_uv=True)
+    assert "FINISHED" in result, result
+    assert "faceUV" not in json.loads(box_obj["cpm_source_json"])
+    bpy.data.objects.remove(box_obj, do_unlink=True)
+    bpy.data.meshes.remove(box_obj.data)
+
     # Export validation rejects bad sheets before a destination is replaced.
     scene["cpm_texture_images"] = json.dumps({"cape": cape.name})
     scene["cpm_texture_settings"] = json.dumps({"cape": {"customGridSize": True}})
