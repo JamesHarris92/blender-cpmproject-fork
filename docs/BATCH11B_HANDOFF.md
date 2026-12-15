@@ -123,13 +123,20 @@ Implemented:
 - Diagnostics cover root-index duplication, invalid source JSON, missing/invalid child storeIDs, duplicate storeIDs, missing/ambiguous `copyTransform` targets, unsupported mesh topology, missing UV maps, active modifiers, unsupported root/parent scaling, root-count mismatches, texture-sheet dimension/grid errors, and malformed editable project documents.
 - Added `tests/batch11b_workspace_diagnostics_smoke.py` for a synthetic hierarchy, element selection, clean diagnostics report and missing copyTransform target.
 
+### Additional box-UV authoring
+
+- Added a native CPM box-UV dialog for selected child cubes: editable U/V offsets and mirror state.
+- Regenerates the standard box UV layout using the same `process_uv`/ `process_single_tex` code used by CPM import.
+- Existing per-face UV overrides are protected: the operation refuses to replace them unless the user explicitly enables “Replace Per-Face UV Overrides”.
+- Updates source JSON and UV baselines so a box-UV edit exports as CPM `u`, `v`, `mirror` fields rather than unnecessarily emitting a new `faceUV` map.
+- Extended `tests/batch11b_texture_sheet_validation_smoke.py` to cover U/V/mirror changes and explicit per-face override replacement.
+
 ### Verification boundary
 
-- GitHub Actions run `49540891256` passed source compilation and exact-branch packaging for commit `130977f0d5a748aafce1629967ab1bafeb154431`.
+- Latest source commit: `9c32f358cc37bd41c90943adf7d139621ac468e7`; GitHub Actions run `49541583045` passed source compilation and exact-branch packaging.
 - Downloaded exact package ZIP integrity passed; local Python compileall passed.
-- Artifact ID: `16879942713`.
-- Package SHA-256: `9288963a2d17333ef1e0523e86e4a42577f925dd0f88159ca03fc8b51e768e64`.
-- The model-tree/diagnostics Blender 5.3 smoke script is added but has not been run against Blender in this execution environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
+- Latest artifact ID: `16880870533`; package SHA-256: `918bccbd52e3e3b81692fc64549dc7bad1fabf495bbfba623317d45f2b429d28`.
+- The animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts have been added but have not been run against Blender in this execution environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Remaining Batch 11B
 
