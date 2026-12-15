@@ -82,6 +82,12 @@ try:
     scene.cpm_description_camera_zoom_ui = 3.25
     scene.cpm_description_camera_look_ui = (7.0, 8.0, 9.0)
     scene.cpm_description_camera_pos_ui = (10.0, 11.0, 12.0)
+    from blender_cpmproject_addon.io_scene_cpmproject import description_tools
+    synced_text = description_tools._sync_description_document(scene)
+    synced_doc = json.loads(synced_text.as_string())
+    assert synced_doc["name"] == "Edited CPM Name"
+    assert synced_doc["cam"]["copyProt"] == "uuid_lock"
+    assert synced_doc["unknownFutureField"] == {"keep": True}
 
     old_icon_name = str(scene.get("cpm_desc_icon_image", "") or "")
     result = bpy.ops.minecraft.import_cpm_description_icon(
