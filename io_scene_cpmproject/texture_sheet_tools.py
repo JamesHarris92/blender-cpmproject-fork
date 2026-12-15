@@ -73,13 +73,19 @@ def validate_and_update_config(scene, config):
         raw_grid = config.get(size_key, {"x": default_w, "y": default_h})
         if not isinstance(raw_grid, dict):
             raise ValueError("CPM {} must be an x/y size object".format(size_key))
-        try:
-            grid_w = int(raw_grid.get("x", default_w))
-            grid_h = int(raw_grid.get("y", default_h))
-        except (TypeError, ValueError, OverflowError):
-            raise ValueError("CPM {} dimensions must be positive integers".format(size_key))
-        if grid_w <= 0 or grid_h <= 0:
-            raise ValueError("CPM {} dimensions must be positive integers".format(size_key))
+        def positive_integer(value, axis):
+            if isinstance(value, bool):
+                raise ValueError("CPM {}.{} must be a positive integer".format(size_key, axis))
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError("CPM {}.{} must be a positive integer".format(size_key, axis))
+            if not number.is_integer() or number <= 0:
+                raise ValueError("CPM {}.{} must be a positive integer".format(size_key, axis))
+            return int(number)
+
+        grid_w = positive_integer(raw_grid.get("x", default_w), "x")
+        grid_h = positive_integer(raw_grid.get("y", default_h), "y")
         if custom_grid:
             if width * grid_h != height * grid_w:
                 raise ValueError(
@@ -90,7 +96,10 @@ def validate_and_update_config(scene, config):
                 label, grid_w, grid_h, width, height))
         else:
             if (grid_w, grid_h) != (width, height):
-                config[size_key] = {"x": width, "y": height}
+                updated_size = dict(raw_grid)
+                updated_size["x"] = width
+                updated_size["y"] = height
+                config[size_key] = updated_size
                 messages.append("{}: logical UV grid updated to image size {}x{}".format(
                     label, width, height))
     return messages
