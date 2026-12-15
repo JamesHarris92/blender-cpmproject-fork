@@ -587,7 +587,27 @@ class CPMOpenRecentProject(Operator):
         if not os.path.isfile(filepath):
             self.report({"ERROR"}, "Recent CPM project no longer exists: " + filepath)
             return {"CANCELLED"}
-        return bpy.ops.minecraft.import_cpmproject("EXEC_DEFAULT", filepath=filepath)
+        scene = context.scene
+        previous = _capture_previous_project(scene)
+        try:
+            from . import import_cpmproject, texture_animation_tools
+            result = import_cpmproject.load(
+                context, filepath=filepath, import_uvs=True, import_textures=True)
+            if "FINISHED" not in result:
+                return result
+            current_import_id = str(scene.get("cpm_import_id", ""))
+            _remove_previous_project(scene, previous, current_import_id)
+            scene["cpmproject_last_filepath"] = os.path.abspath(filepath)
+            scene["cpmproject_name"] = os.path.basename(filepath)
+            scene["cpmproject_is_new"] = False
+            record_recent_project(context, filepath)
+            texture_animation_tools.load_from_scene(scene)
+            mark_project_clean(context)
+            self.report({"INFO"}, "Opened " + os.path.basename(filepath))
+            return result
+        except Exception as exc:
+            self.report({"ERROR"}, "Could not open recent CPM project: " + str(exc))
+            return {"CANCELLED"}
 
 
 class CPMRemoveRecentProject(Operator):
