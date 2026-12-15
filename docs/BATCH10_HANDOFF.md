@@ -51,7 +51,7 @@ Tests passed:
 ## Remaining verification and boundaries
 
 - LIVE HTTPS fetch remains unverified. The direct request from the Blender execution environment to the committed GitHub raw fixture failed at DNS resolution (Temporary failure in name resolution). Worker/cache/validation logic passed with a mocked response; that is not a live network test.
-- Embedded template texture bytes are retained in the template document but are not yet decoded into a separate Blender image/material preview. TEX UV/scale mapping is implemented.
+- Embedded template texture bytes are retained in the template document but are not yet decoded into a separate Blender image/material preview. TEX argument UV/scale mapping is implemented.
 - FLOAT1/FLOAT2/ANGLE/BOOL values are stored as metadata rather than mapped to speculative visual behavior.
 - Armor generation requires the selected CPM armor root to exist. Death Claw has no armor root, so armor tests used a derived fixture containing armor_body.
 - Blender NLA ADD is a useful additive-strip repair, not exact CPM runtime scheduling/priority parity.
@@ -61,6 +61,6 @@ Tests passed:
 ## Package checkpoint
 
 - Local installable package: cpmproject-addon-batch10.zip
-- SHA-256: b4cecbbb7fe66fef02cdf5beb2c0a9d1f4d6bee111c28c220bebba6ea5a9b6e3
-- ZIP integrity passed. Extracted package registered/unregistered in Blender 5.3.0.
+- SHA-256: d8c055456bb5aa4dd2e65f43c3d458e0f5842532ff997b8e7e3680401e52bc77
+- ZIP integrity, Python compile, extracted-package registration and 13 operator checks passed locally.
 - This package was built locally; it is not a downloaded GitHub Actions artifact. GitHub Actions status for the latest branch commit must be checked separately.
