@@ -115,6 +115,22 @@ Reference check: CPM 0.6.28 `ETextures.MAX_TEX_SIZE` is 8192; editable sheets ar
 - Artifact ID: `16879642262`; package SHA-256: `1eb0072e7d28ed1e36e059e1a0829ee543b6230af94745b90360f0a187e15d5c`.
 - The new Blender 5.3 runtime smoke test has been added but not executed in this environment. Do not mark the texture resolution/grid/UI rows complete until it passes on the exact installable artifact.
 
+## Model tree and diagnostics continuation — 2026-12-15
+
+Implemented:
+- Added a Blender-native Model Tree panel that lists the active CPM import's root parts and nested child cubes in hierarchy order. Clicking a row selects the corresponding Blender object for inspection/editing.
+- Added a Validation and Diagnostics panel with a generated `CPM_Diagnostics_Report` Text datablock.
+- Diagnostics cover root-index duplication, invalid source JSON, missing/invalid child storeIDs, duplicate storeIDs, missing/ambiguous `copyTransform` targets, unsupported mesh topology, missing UV maps, active modifiers, unsupported root/parent scaling, root-count mismatches, texture-sheet dimension/grid errors, and malformed editable project documents.
+- Added `tests/batch11b_workspace_diagnostics_smoke.py` for a synthetic hierarchy, element selection, clean diagnostics report and missing copyTransform target.
+
+### Verification boundary
+
+- GitHub Actions run `49540891256` passed source compilation and exact-branch packaging for commit `130977f0d5a748aafce1629967ab1bafeb154431`.
+- Downloaded exact package ZIP integrity passed; local Python compileall passed.
+- Artifact ID: `16879942713`.
+- Package SHA-256: `9288963a2d17333ef1e0523e86e4a42577f925dd0f88159ca03fc8b51e768e64`.
+- The model-tree/diagnostics Blender 5.3 smoke script is added but has not been run against Blender in this execution environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
+
 ## Remaining Batch 11B
 
 - Broader keybind parity for CPM camera/mouse/gizmo and editor transform-mode controls that do not map directly to existing Blender operators.
