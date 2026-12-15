@@ -2,7 +2,8 @@
 
 Target reference: CPM 0.6.28, upstream commit d7981b502b64916ca116b74d32d85d797f4e52c8.
 Target branch: rebuild/six-batch.
-Latest source commit at this checkpoint: bf2196edc117a58ca8f2f054a594b98b86760641.
+Latest source implementation commit: bf2196edc117a58ca8f2f054a594b98b86760641.
+Latest handoff/roadmap commit before this update: e0afe95cac7c93f166bd016b068815f113a68ea6.
 
 ## Implemented
 
@@ -50,7 +51,7 @@ Tests passed:
 
 ## Remaining verification and boundaries
 
-- LIVE HTTPS fetch remains unverified. The direct request from the Blender execution environment to the committed GitHub raw fixture failed at DNS resolution (Temporary failure in name resolution). Worker/cache/validation logic passed with a mocked response; that is not a live network test.
+- LIVE HTTPS fetch remains unverified. The direct request from the Blender execution environment to the committed GitHub raw fixture failed at DNS resolution (Temporary failure in name resolution). Worker/cache/validation logic passed with a mocked response; that is not a real network test.
 - Embedded template texture bytes are retained in the template document but are not yet decoded into a separate Blender image/material preview. TEX argument UV/scale mapping is implemented.
 - FLOAT1/FLOAT2/ANGLE/BOOL values are stored as metadata rather than mapped to speculative visual behavior.
 - Armor generation requires the selected CPM armor root to exist. Death Claw has no armor root, so armor tests used a derived fixture containing armor_body.
@@ -60,7 +61,9 @@ Tests passed:
 
 ## Package checkpoint
 
-- Local installable package: cpmproject-addon-batch10.zip
-- SHA-256: d8c055456bb5aa4dd2e65f43c3d458e0f5842532ff997b8e7e3680401e52bc77
-- ZIP integrity, Python compile, extracted-package registration and 13 operator checks passed locally.
-- This package was built locally; it is not a downloaded GitHub Actions artifact. GitHub Actions status for the latest branch commit must be checked separately.
+- Official CI artifact: cpmproject-addon-batch10-ci.zip
+- Artifact ID: 16860171489
+- SHA-256: cd0092a45244ce6d1b44b7110a263a1320240609ebb0bac3a481f64eb8225f17
+- GitHub Actions run 49501470140 completed successfully: Python syntax compilation and exact-branch package/upload steps passed.
+- Extracted CI package registered/unregistered in Blender 5.3.0 with all 13 expected operators present.
+- Local package checkpoint SHA-256: d8c055456bb5aa4dd2e65f43c3d458e0f5842532ff997b8e7e3680401e52bc77.
