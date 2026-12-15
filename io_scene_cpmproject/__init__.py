@@ -13,12 +13,14 @@ from . import import_cpmproject
 from . import export_cpmproject
 from . import template_tools
 from . import tag_tools
+from . import project_settings
 
 import importlib
 importlib.reload(import_cpmproject)
 importlib.reload(export_cpmproject)
 importlib.reload(template_tools)
 importlib.reload(tag_tools)
+importlib.reload(project_settings)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -3394,11 +3396,13 @@ def register():
     # Child panels require their parent CPM tools panel to be registered first.
     template_tools.register()
     tag_tools.register()
+    project_settings.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    project_settings.unregister()
     tag_tools.unregister()
     template_tools.unregister()
     try:
