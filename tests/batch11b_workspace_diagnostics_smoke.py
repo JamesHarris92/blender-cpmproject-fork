@@ -214,7 +214,9 @@ try:
     assert root_scaled_source["size"] == {"x": 2.0, "y": 2.0, "z": 2.0}
     assert root_scaled_source["mcScale"] == 1.0
     assert "faceUV" in root_scaled_source
-    assert all(abs(float(value) - 1.0) < 1e-5 for value in child["cpm_offset"][:0])  # empty-safe array check
+    assert list(child["cpm_offset"]) == [4.0, 6.0, 8.0]
+    assert abs(float(child["cpm_mc_scale"]) - 1.0) < 1e-5
+    assert list(child["cpm_import_location"]) == [4.0, 8.0, -6.0]
 
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
