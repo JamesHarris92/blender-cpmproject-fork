@@ -225,6 +225,57 @@ try:
     assert tuple(float(value) for value in root.scale) == (2.0, 1.0, 1.0)
     root.scale = (1.0, 1.0, 1.0)
 
+    # Explicit CPM mesh/render scale remains valid on a parent with nested children.
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
+    grandchild = bpy.context.active_object
+    grandchild.name = "CPM_Diagnostics_Nested_Cube"
+    grandchild.parent = child
+    grandchild.location = (0.5, 0.0, 0.0)
+    grandchild["cpm_import_id"] = "diagnostics-fixture"
+    grandchild["cpm_store_id"] = "8"
+    grandchild["cpm_source_json"] = json.dumps({
+        "name": "Nested Diagnostic Cube", "storeID": 8,
+        "pos": {"x": 0.5, "y": 0, "z": 0},
+        "offset": {"x": 0, "y": 0, "z": 0},
+        "rotation": {"x": 0, "y": 0, "z": 0},
+        "size": {"x": 1, "y": 1, "z": 1},
+        "scale": {"x": 1, "y": 1, "z": 1},
+        "rscale": {"x": 1, "y": 1, "z": 1},
+        "texture": False, "textureSize": 0,
+    })
+    grandchild["cpm_mesh_scale"] = [1.0, 1.0, 1.0]
+    grandchild["cpm_rscale"] = [1.0, 1.0, 1.0]
+    grandchild["cpm_import_scale"] = list(grandchild.scale)
+    grandchild["cpm_import_location"] = list(grandchild.location)
+    grandchild["cpm_import_rotation"] = list(grandchild.rotation_euler)
+    from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
+    grandchild["cpm_mesh_baseline"] = export_cpmproject._cpm_mesh_signature(grandchild.data)
+
+    child["cpm_mesh_scale"] = [1.0, 1.0, 1.0]
+    child["cpm_rscale"] = [1.0, 1.0, 1.0]
+    child["cpm_import_scale"] = list(child.scale)
+    for selected in list(bpy.context.selected_objects):
+        selected.select_set(False)
+    child.select_set(True)
+    bpy.context.view_layer.objects.active = child
+    result = bpy.ops.minecraft.edit_cpm_scale_properties(
+        "EXEC_DEFAULT", mesh_scale=(2.0, 2.0, 2.0),
+        render_scale=(1.0, 1.0, 1.0))
+    assert "FINISHED" in result, result
+    assert tuple(round(float(value), 5) for value in child.scale) == (2.0, 2.0, 2.0)
+    assert list(child["cpm_import_scale"]) == [2.0, 2.0, 2.0]
+
+    # Parent scale is serialized as CPM scale/rscale, not rejected as an arbitrary Blender scale.
+    output = "/tmp/cpm-batch11b-nested-scale-roundtrip.cpmproject"
+    result = export_cpmproject.load(bpy.context, filepath=output)
+    assert "FINISHED" in result, result
+    with zipfile.ZipFile(output) as archive:
+        nested_export = json.loads(archive.read("config.json"))
+    exported_parent = nested_export["elements"][0]["children"][0]
+    assert exported_parent["scale"] == {"x": 2.0, "y": 2.0, "z": 2.0}
+    assert exported_parent["rscale"] == {"x": 1.0, "y": 1.0, "z": 1.0}
+    assert exported_parent["children"][0]["pos"] == {"x": 0.5, "y": 0.0, "z": 0.0}
+
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
     report = bpy.data.texts.get(diagnostics.REPORT_NAME)
