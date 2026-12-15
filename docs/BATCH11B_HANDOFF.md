@@ -143,9 +143,9 @@ Implemented:
 ### Verification boundary
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
-- GitHub Actions run `49544372028` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on matrix commit `895e41cc9949388a690796738cc717850aeb6592`.
+- GitHub Actions run `49544729270` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on offset/MC Scale export test commit `8d0baf29983cf3c8d46a478f968c2fcaceb17e33`.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16881716341`; artifact package SHA-256: `a7ee67245199cc20da344f705887d78ed883ec8d79f656747297f6dffc0b28de`.
+- Latest artifact ID: `16882460875`; artifact package SHA-256: `3ac4844e9029464a57f60ab7d3e8970e780a2e139dc6eafe022c0a172697eae7`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
