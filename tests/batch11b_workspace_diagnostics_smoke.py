@@ -83,6 +83,7 @@ try:
     assert child_source["offset"] == {"x": 2.0, "y": 3.0, "z": 4.0}
     assert tuple(round(float(value), 5) for value in child.location) == (2.0, 4.0, -3.0)
     assert list(child["cpm_import_location"]) == [2.0, 4.0, -3.0]
+    child.location.x += 1.0  # Preserve a separate unsaved position edit.
 
     # MC Scale expands the mesh uniformly around its original CPM cube center.
     result = bpy.ops.minecraft.edit_cpm_mc_scale("EXEC_DEFAULT", value=0.5)
@@ -155,6 +156,7 @@ try:
         exported = json.loads(archive.read("config.json"))
     exported_child = exported["elements"][0]["children"][0]
     assert exported_child["offset"] == {"x": 4.0, "y": 6.0, "z": 8.0}
+    assert exported_child["pos"] == {"x": 2.0, "y": 0.0, "z": 0.0}
     assert exported_child["size"] == {"x": 2.0, "y": 2.0, "z": 2.0}
     assert exported_child["mcScale"] == 1.0
     assert "faceUV" in exported_child
@@ -208,7 +210,7 @@ try:
     result = bpy.ops.minecraft.apply_cpm_root_scale("EXEC_DEFAULT")
     assert "FINISHED" in result, result
     assert all(abs(float(value) - 1.0) < 1e-5 for value in root.scale)
-    assert tuple(round(float(value), 5) for value in child.location) == (4.0, 8.0, -6.0)
+    assert tuple(round(float(value), 5) for value in child.location) == (6.0, 8.0, -6.0)
     root_scaled_source = json.loads(child["cpm_source_json"])
     assert root_scaled_source["offset"] == {"x": 4.0, "y": 6.0, "z": 8.0}
     assert root_scaled_source["size"] == {"x": 2.0, "y": 2.0, "z": 2.0}
