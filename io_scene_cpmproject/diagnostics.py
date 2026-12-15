@@ -94,8 +94,14 @@ def build_report(context):
             if enabled_modifiers:
                 warnings.append("{} has active modifiers not supported by CPM export: {}".format(
                     obj.name, ", ".join(enabled_modifiers)))
-            if len(obj.children) and any(abs(float(axis) - 1.0) > 1e-6 for axis in obj.scale):
-                errors.append("{} scales a parent with nested children; CPM parent scaling is unsupported".format(obj.name))
+            if len(obj.children):
+                imported_scale = obj.get("cpm_import_scale")
+                if imported_scale is None or len(imported_scale) != 3:
+                    if any(abs(float(axis) - 1.0) > 1e-6 for axis in obj.scale):
+                        errors.append("{} has an untracked parent scale with nested children".format(obj.name))
+                else:
+                    if any(abs(float(obj.scale[i]) - float(imported_scale[i])) > 1e-6 for i in range(3)):
+                        errors.append("{} has a parent scale edit not applied through CPM mesh/render scale properties".format(obj.name))
 
         if "cpm_root_index" in obj and any(abs(float(axis) - 1.0) > 1e-6 for axis in obj.scale):
             errors.append("{} has unsupported root scale".format(obj.name))
