@@ -18,6 +18,170 @@ SLOTS = (
 )
 
 
+class CPMEditOffset(Operator):
+    bl_idname = "minecraft.edit_cpm_offset"
+    bl_label = "Edit CPM Offset"
+    bl_options = {"REGISTER", "UNDO"}
+
+    x: bpy.props.FloatProperty(name="X", default=0.0, min=-48.0, max=48.0, precision=3)
+    y: bpy.props.FloatProperty(name="Y", default=0.0, min=-48.0, max=48.0, precision=3)
+    z: bpy.props.FloatProperty(name="Z", default=0.0, min=-48.0, max=48.0, precision=3)
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get("cpm_import_id") and "cpm_source_json" in obj)
+
+    def invoke(self, context, event):
+        try:
+            source = json.loads(context.active_object.get("cpm_source_json", "{}"))
+            offset = source.get("offset", {}) if isinstance(source, dict) else {}
+            self.x = float(offset.get("x", 0.0))
+            self.y = float(offset.get("y", 0.0))
+            self.z = float(offset.get("z", 0.0))
+        except (TypeError, ValueError, OverflowError):
+            self.x = self.y = self.z = 0.0
+        return context.window_manager.invoke_props_dialog(self, width=320)
+
+    def draw(self, context):
+        self.layout.label(text="Offset is independent of CPM position.")
+        self.layout.prop(self, "x")
+        self.layout.prop(self, "y")
+        self.layout.prop(self, "z")
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            self.report({"ERROR"}, "Selected CPM element has invalid source JSON")
+            return {"CANCELLED"}
+        if not isinstance(source, dict):
+            self.report({"ERROR"}, "Selected CPM element source data is not an object")
+            return {"CANCELLED"}
+        values = (float(self.x), float(self.y), float(self.z))
+        if any(abs(value) > 48.0 for value in values):
+            self.report({"ERROR"}, "CPM offset components must be between -48 and 48")
+            return {"CANCELLED"}
+        original = source.get("offset", {})
+        if not isinstance(original, dict):
+            original = {}
+        old = tuple(float(original.get(axis, 0.0)) for axis in ("x", "y", "z"))
+        delta = (values[0] - old[0], values[1] - old[1], values[2] - old[2])
+        blender_delta = (delta[0], delta[2], -delta[1])
+        obj.location = tuple(float(obj.location[i]) + blender_delta[i] for i in range(3))
+        baseline = obj.get("cpm_import_location")
+        if baseline is not None and len(baseline) == 3:
+            obj["cpm_import_location"] = [
+                float(baseline[i]) + blender_delta[i] for i in range(3)]
+        else:
+            obj["cpm_import_location"] = list(obj.location)
+        source["offset"] = {"x": values[0], "y": values[1], "z": values[2]}
+        obj["cpm_offset"] = list(values)
+        obj["cpm_source_json"] = json.dumps(
+            source, separators=(",", ":"), ensure_ascii=False)
+        return {"FINISHED"}
+
+
+class CPMEditMCScale(Operator):
+    bl_idname = "minecraft.edit_cpm_mc_scale"
+    bl_label = "Edit CPM MC Scale"
+    bl_options = {"REGISTER", "UNDO"}
+
+    value: bpy.props.FloatProperty(
+        name="MC Scale", default=0.0, min=-48.0, max=48.0, precision=3,
+        description="Expands or contracts the CPM cube uniformly around its center",
+    )
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and "cpm_source_json" in obj)
+
+    def invoke(self, context, event):
+        try:
+            source = json.loads(context.active_object.get("cpm_source_json", "{}"))
+            self.value = float(source.get("mcScale", 0.0)) if isinstance(source, dict) else 0.0
+        except (TypeError, ValueError, OverflowError):
+            self.value = 0.0
+        return context.window_manager.invoke_props_dialog(self, width=320)
+
+    def execute(self, context):
+        obj = context.active_object
+        obj.update_from_editmode()
+        if len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6 or any(
+            len(poly.vertices) != 4 for poly in obj.data.polygons
+        ):
+            self.report({"ERROR"}, "MC Scale requires an unchanged six-quad CPM cube")
+            return {"CANCELLED"}
+        if any(mod.show_viewport for mod in obj.modifiers):
+            self.report({"ERROR"}, "Disable modifiers before editing CPM MC Scale")
+            return {"CANCELLED"}
+        if obj.data.shape_keys is not None:
+            self.report({"ERROR"}, "MC Scale is not supported on shape-key meshes")
+            return {"CANCELLED"}
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            self.report({"ERROR"}, "Selected CPM element has invalid source JSON")
+            return {"CANCELLED"}
+        if not isinstance(source, dict):
+            self.report({"ERROR"}, "Selected CPM element source data is not an object")
+            return {"CANCELLED"}
+        try:
+            size_data = source.get("size", {})
+            offset_data = source.get("offset", {})
+            size = [float(size_data[key]) for key in ("x", "y", "z")]
+            offset = [float(offset_data.get(key, 0.0)) for key in ("x", "y", "z")]
+            old_value = float(source.get("mcScale", 0.0))
+            new_value = float(self.value)
+            if not -48.0 <= new_value <= 48.0:
+                raise ValueError("CPM MC Scale must be between -48 and 48")
+            # add_cube() in the pinned CPM importer builds its local bounds
+            # from size + mcScale and keeps the original cube center fixed.
+            dimensions = (size[0], size[2], size[1])
+            centers = (
+                offset[0] + size[0] / 2.0,
+                offset[2] + size[2] / 2.0,
+                -offset[1] - size[1] / 2.0,
+            )
+            old_dimensions = tuple(component + old_value for component in dimensions)
+            new_dimensions = tuple(component + new_value for component in dimensions)
+            if any(old <= 0.0 or new <= 0.0
+                   for old, new in zip(old_dimensions, new_dimensions)):
+                raise ValueError("MC Scale would create a zero or inverted CPM cube dimension")
+            if obj.data.users > 1:
+                obj.data = obj.data.copy()
+            for vertex in obj.data.vertices:
+                for axis in range(3):
+                    ratio = new_dimensions[axis] / old_dimensions[axis]
+                    vertex.co[axis] = centers[axis] + (
+                        float(vertex.co[axis]) - centers[axis]) * ratio
+            obj.data.update()
+            source["mcScale"] = new_value
+            obj["cpm_mc_scale"] = new_value
+            obj["cpm_source_json"] = json.dumps(
+                source, separators=(",", ":"), ensure_ascii=False)
+            from . import export_cpmproject
+            obj["cpm_mesh_baseline"] = export_cpmproject._cpm_mesh_signature(obj.data)
+            if bool(source.get("singleTex", False)) and "faceUV" not in source:
+                from . import import_cpmproject
+                skin_size = context.scene.get("cpm_skin_size", (64, 64))
+                import_cpmproject.process_single_tex(
+                    obj, [int(source.get("u", 0)), int(source.get("v", 0))],
+                    size, [int(skin_size[0]), int(skin_size[1])],
+                    int(source.get("textureSize", 1)), new_value)
+                obj["cpm_uv_baseline"] = json.dumps(
+                    [[round(float(value), 8) for value in loop.uv]
+                     for loop in obj.data.uv_layers.active.data],
+                    separators=(",", ":"))
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
+            self.report({"ERROR"}, "Could not apply CPM MC Scale: " + str(exc))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class CPMSetItemRenderer(Operator):
     bl_idname = "minecraft.set_cpm_item_renderer"
     bl_label = "Set CPM Item Renderer"
