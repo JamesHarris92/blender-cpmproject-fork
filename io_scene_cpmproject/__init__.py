@@ -79,8 +79,16 @@ class ImportCPMProject(Operator, ImportHelper):
             return {"RUNNING_MODAL"}
         args = self.as_keywords()
         try:
+            previous = project_lifecycle._capture_previous_project(context.scene)
+            try:
+                import_cpmproject.set_cpm_texture_animation_preview(context.scene, False)
+            except (AttributeError, TypeError, ValueError):
+                pass
             result = import_cpmproject.load(context, **args)
             if "FINISHED" in result:
+                current_import_id = str(context.scene.get("cpm_import_id", ""))
+                project_lifecycle._remove_previous_project(
+                    context.scene, previous, current_import_id)
                 context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
                 context.scene["cpmproject_name"] = os.path.basename(self.filepath)
                 context.scene["cpmproject_is_new"] = False
