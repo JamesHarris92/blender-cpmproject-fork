@@ -1,5 +1,6 @@
 """CPM 0.6.28 editable texture-sheet validation and Blender image-editor access."""
 import json
+import math
 
 import bpy
 from bpy.props import BoolProperty, EnumProperty, IntProperty
@@ -347,6 +348,162 @@ class CPMEditBoxUV(Operator):
         return {"FINISHED"}
 
 
+class CPMEditFaceUV(Operator):
+    bl_idname = "minecraft.edit_cpm_face_uv"
+    bl_label = "Edit CPM Per-Face UV"
+    bl_options = {"REGISTER", "UNDO"}
+
+    action: EnumProperty(
+        name="Action",
+        items=(("EDIT", "Edit Face", ""), ("DELETE", "Delete Face", ""),
+               ("COPY_ALL", "Copy to All Faces", "")),
+        default="EDIT",
+        options={"HIDDEN"},
+    )
+    start_u: IntProperty(name="Start U", default=0)
+    start_v: IntProperty(name="Start V", default=0)
+    end_u: IntProperty(name="End U", default=1)
+    end_v: IntProperty(name="End V", default=1)
+    rotation: EnumProperty(
+        name="Rotation",
+        items=(("0", "0°", ""), ("90", "90°", ""),
+               ("180", "180°", ""), ("270", "270°", "")),
+        default="0",
+    )
+    auto_uv: BoolProperty(name="Auto UV", default=False)
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and "cpm_source_json" in obj and obj.data.uv_layers.active is not None)
+
+    def _face_data(self, context):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            source = {}
+        if not isinstance(source, dict):
+            return {}, {}
+        current = source.get("faceUV", {})
+        if isinstance(current, dict) and current:
+            return source, dict(current)
+        try:
+            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
+            from . import export_cpmproject
+            extracted = export_cpmproject.extract_face_uv(
+                obj, (int(skin_size[0]), int(skin_size[1])))
+        except (TypeError, ValueError, IndexError, OverflowError):
+            extracted = None
+        return source, dict(extracted or {})
+
+    def invoke(self, context, event):
+        if self.action != "EDIT":
+            return self.execute(context)
+        direction = context.scene.cpm_face_uv_direction
+        _source, face_uv = self._face_data(context)
+        face = face_uv.get(direction, {})
+        if isinstance(face, dict):
+            try:
+                self.start_u = int(face.get("sx", 0))
+                self.start_v = int(face.get("sy", 0))
+                self.end_u = int(face.get("ex", self.start_u + 1))
+                self.end_v = int(face.get("ey", self.start_v + 1))
+                self.rotation = str(int(face.get("rot", 0)))
+            except (TypeError, ValueError, OverflowError):
+                self.start_u = self.start_v = 0
+                self.end_u = self.end_v = 1
+                self.rotation = "0"
+            self.auto_uv = bool(face.get("autoUV", False))
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, context):
+        layout = self.layout
+        row = layout.row(align=True)
+        row.prop(self, "start_u")
+        row.prop(self, "start_v")
+        row = layout.row(align=True)
+        row.prop(self, "end_u")
+        row.prop(self, "end_v")
+        layout.prop(self, "rotation")
+        layout.prop(self, "auto_uv")
+        layout.label(text="Auto UV sizes the face from the cube dimensions.")
+
+    def execute(self, context):
+        obj = context.active_object
+        direction = context.scene.cpm_face_uv_direction
+        source, face_uv = self._face_data(context)
+        if not isinstance(source, dict):
+            self.report({"ERROR"}, "Selected CPM element has invalid source JSON")
+            return {"CANCELLED"}
+        if self.action == "DELETE":
+            if direction not in face_uv:
+                self.report({"WARNING"}, "The selected face has no CPM UV override")
+                return {"CANCELLED"}
+            face_uv.pop(direction, None)
+        elif self.action == "COPY_ALL":
+            selected = face_uv.get(direction)
+            if not isinstance(selected, dict):
+                self.report({"ERROR"}, "Create or select a face UV before copying it")
+                return {"CANCELLED"}
+            for target in ("west", "south", "east", "north", "down", "up"):
+                face_uv[target] = dict(selected)
+        else:
+            if self.end_u <= self.start_u or self.end_v <= self.start_v:
+                self.report({"ERROR"}, "Per-face UV end coordinates must be greater than start coordinates")
+                return {"CANCELLED"}
+            face = dict(face_uv.get(direction, {}))
+            end_u, end_v = int(self.end_u), int(self.end_v)
+            if self.auto_uv:
+                try:
+                    size = source.get("size", {})
+                    dx, dy, dz = (math.ceil(float(size[key])) for key in ("x", "y", "z"))
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    self.report({"ERROR"}, "Cube dimensions are invalid for Auto UV")
+                    return {"CANCELLED"}
+                if direction in ("north", "south"):
+                    end_u, end_v = self.start_u + dx, self.start_v + dy
+                elif direction in ("up", "down"):
+                    end_u, end_v = self.start_u + dx, self.start_v + dz
+                else:
+                    end_u, end_v = self.start_u + dz, self.start_v + dy
+            if end_u <= self.start_u or end_v <= self.start_v:
+                self.report({"ERROR"}, "Auto UV produced an empty face rectangle")
+                return {"CANCELLED"}
+            face.update({
+                "sx": int(self.start_u), "sy": int(self.start_v),
+                "ex": end_u, "ey": end_v,
+                "rot": str(self.rotation), "autoUV": bool(self.auto_uv),
+            })
+            face_uv[direction] = face
+
+        try:
+            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
+            skin_size = (int(skin_size[0]), int(skin_size[1]))
+            if skin_size[0] <= 0 or skin_size[1] <= 0:
+                raise ValueError("CPM UV grid dimensions must be positive")
+            from . import import_cpmproject
+            source["faceUV"] = face_uv
+            obj["cpm_source_json"] = json.dumps(
+                source, separators=(",", ":"), ensure_ascii=False)
+            obj["cpm_face_uv"] = json.dumps(
+                face_uv, separators=(",", ":"), ensure_ascii=False)
+            import_cpmproject.process_faceuv(obj, face_uv, skin_size)
+            obj["cpm_uv_baseline"] = json.dumps(
+                [[round(float(value), 8) for value in loop.uv]
+                 for loop in obj.data.uv_layers.active.data],
+                separators=(",", ":"))
+            obj["cpm_face_visibility_baseline"] = json.dumps(
+                [not bool(getattr(face, "hide", False)) for face in obj.data.polygons],
+                separators=(",", ":"))
+            obj.data.update()
+        except (TypeError, ValueError, IndexError, OverflowError) as exc:
+            self.report({"ERROR"}, "Could not apply per-face UV data: " + str(exc))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class CPMOffsetElementUV(Operator):
     bl_idname = "minecraft.offset_cpm_element_uv"
     bl_label = "Offset CPM Element UV"
@@ -434,6 +591,16 @@ class CPMTextureSheetsPanel(Panel):
         if selected is not None and selected.type == "MESH" and selected.get("cpm_import_id"):
             layout.operator(CPMEditBoxUV.bl_idname, icon="UV")
             layout.operator(CPMOffsetElementUV.bl_idname, icon="TRANSFORM_MOVE")
+            layout.separator()
+            layout.prop(scene, "cpm_face_uv_direction", text="Face")
+            row = layout.row(align=True)
+            edit_op = row.operator(CPMEditFaceUV.bl_idname, text="Edit Face")
+            edit_op.action = "EDIT"
+            delete_op = row.operator(CPMEditFaceUV.bl_idname, text="", icon="TRASH")
+            delete_op.action = "DELETE"
+            copy_op = row.operator(CPMEditFaceUV.bl_idname, text="Copy to All")
+            copy_op.action = "COPY_ALL"
+            layout.label(text="Missing face entries are hidden in CPM.", icon="INFO")
         layout.operator(CPMValidateTextureSheets.bl_idname, icon="CHECKMARK")
 
 
@@ -442,6 +609,7 @@ CLASSES = (
     CPMEditTextureGrid,
     CPMOpenTextureSheet,
     CPMEditBoxUV,
+    CPMEditFaceUV,
     CPMOffsetElementUV,
     CPMTextureSheetsPanel,
 )
@@ -450,8 +618,19 @@ CLASSES = (
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
+    bpy.types.Scene.cpm_face_uv_direction = EnumProperty(
+        name="CPM UV Face",
+        items=(
+            ("west", "West", ""), ("south", "South", ""),
+            ("east", "East", ""), ("north", "North", ""),
+            ("down", "Down", ""), ("up", "Up", ""),
+        ),
+        default="north",
+    )
 
 
 def unregister():
+    if hasattr(bpy.types.Scene, "cpm_face_uv_direction"):
+        del bpy.types.Scene.cpm_face_uv_direction
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
