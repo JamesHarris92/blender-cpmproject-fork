@@ -144,9 +144,9 @@ Implemented:
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
 - Latest implementation source commit: `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; CopyTransform preview refresh: `63ae7910923599cf178708006faca3fb450e0760`.
-- Latest CopyTransform cleanup test commit: `201222fe760cbc63a10c5ab70ec70c69b5450c1f`; CI run `49546340217` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
+- Latest texture-properties source commit: `3cddaf1034e5738296c5f94e4c0f91cf86fcd9c2`; GitHub Actions run `49547308777` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16883215773`; artifact package SHA-256: `0b69b91c5b655d84b0489d6a4a6a62da38463149d50b98739df3e9f6dd7b998c`.
+- Latest artifact ID: `16883485017`; artifact package SHA-256: `a2d4ee5144ee88bb3f7a99ca245bb60956b06a91dbe262b9a37fe3d7c166b646`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -173,6 +173,14 @@ Implemented:
 - Updates both `cpm_copy_transform` and source JSON, preserving unknown effect fields. Writes both `r` and `color` color flags because pinned CPM 0.6.28 loader/serializer use both spellings.
 - Added a preview refresh routine that removes old drivers, restores underlying base transforms/colors, rebuilds drivers from the new effect, reruns reference validation and reapplies visibility.
 - Added regression syntax coverage for source selection, axis flags, visibility, additive/multiplier, unknown-field preservation, and driver cleanup/base-transform restoration when the effect is removed.
+
+## Typed texture-property authoring continuation — 2026-12-15
+
+- Added an element-inspector dialog for texture enablement, textureSize (0–64), singleTex, recolor, glow and RGB color.
+- Synchronizes all values into the child source JSON and Blender custom properties while preserving unknown fields.
+- Rebuilds CPM box/singleTex UV mapping when textureSize or singleTex mode changes (including while the texture is temporarily disabled); per-face UV overrides remain authoritative.
+- Refreshes the per-element material preview after changes, including flat-color, recolor and glow modes.
+- Extended the workspace/diagnostics smoke script to exercise singleTex UV generation, recolor/glow material node creation, RGB serialization and textureSize=0 flat-color mode.
 
 ## Remaining Batch 11B
 
