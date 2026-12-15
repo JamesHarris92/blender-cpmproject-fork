@@ -4,6 +4,7 @@ import json
 import os
 import struct
 import tempfile
+import time
 import zipfile
 import zlib
 
@@ -13,6 +14,38 @@ from bpy.types import Operator, Panel
 
 
 _ROOT_IDS = ("head", "body", "left_arm", "right_arm", "left_leg", "right_leg")
+_ADDON_ID = __package__.split(".")[0]
+
+
+def _addon_preferences(context):
+    addon = context.preferences.addons.get(_ADDON_ID)
+    return addon.preferences if addon is not None else None
+
+
+def record_recent_project(context, filepath):
+    """Remember an opened/exported project in the user's add-on preferences."""
+    if not filepath:
+        return
+    preferences = _addon_preferences(context)
+    if preferences is None:
+        return
+    normalized = os.path.normcase(os.path.abspath(filepath))
+    for index in range(len(preferences.recent_projects) - 1, -1, -1):
+        existing = preferences.recent_projects[index]
+        try:
+            existing_path = os.path.normcase(os.path.abspath(existing.filepath))
+        except (TypeError, ValueError):
+            existing_path = ""
+        if existing_path == normalized:
+            preferences.recent_projects.remove(index)
+    item = preferences.recent_projects.add()
+    item.filepath = os.path.abspath(filepath)
+    item.name = os.path.basename(filepath) or filepath
+    item.last_opened = time.strftime("%Y-%m-%d %H:%M")
+    preferences.recent_projects.move(len(preferences.recent_projects) - 1, 0)
+    while len(preferences.recent_projects) > 10:
+        preferences.recent_projects.remove(len(preferences.recent_projects) - 1)
+    preferences.active_recent_index = 0
 
 
 def _png_chunk(kind, payload):
@@ -293,6 +326,7 @@ class CPMSaveProject(Operator):
                 scene["cpmproject_name"] = os.path.basename(filepath)
                 scene["cpmproject_is_new"] = False
                 self.report({"INFO"}, "Saved " + os.path.basename(filepath))
+                record_recent_project(context, filepath)
             return result
         except Exception as exc:
             self.report({"ERROR"}, "CPM save failed: " + str(exc)[:240])
@@ -319,6 +353,18 @@ class CPMProjectLifecyclePanel(Panel):
         row.enabled = has_project
         row.operator(CPMSaveProject.bl_idname, text="Save", icon="FILE_TICK")
         row.operator("minecraft.export_cpmproject", text="Save As", icon="FILE")
+        preferences = _addon_preferences(context)
+        if preferences is not None and preferences.recent_projects:
+            recent = layout.box()
+            recent.label(text="Recent Projects")
+            row = recent.row()
+            row.template_list(
+                "UI_UL_list", "cpm_recent_projects",
+                preferences, "recent_projects",
+                preferences, "active_recent_index", rows=3)
+            col = row.column(align=True)
+            col.operator(CPMOpenRecentProject.bl_idname, text="", icon="FILE_FOLDER")
+            col.operator(CPMRemoveRecentProject.bl_idname, text="", icon="REMOVE")
         row = layout.row(align=True)
         op = row.operator(CPMNewProject.bl_idname, text="Classic", icon="OUTLINER_OB_ARMATURE")
         op.skin_type = "default"
@@ -326,7 +372,54 @@ class CPMProjectLifecyclePanel(Panel):
         op.skin_type = "slim"
 
 
-CLASSES = (CPMNewProject, CPMSaveProject, CPMProjectLifecyclePanel)
+class CPMOpenRecentProject(Operator):
+    bl_idname = "minecraft.open_cpmproject_recent"
+    bl_label = "Open Recent CPM Project"
+    bl_options = {"REGISTER"}
+
+    def execute(self, context):
+        preferences = _addon_preferences(context)
+        if preferences is None or not preferences.recent_projects:
+            self.report({"WARNING"}, "No recent CPM projects")
+            return {"CANCELLED"}
+        index = preferences.active_recent_index
+        if index >= len(preferences.recent_projects):
+            return {"CANCELLED"}
+        filepath = preferences.recent_projects[index].filepath
+        if not os.path.isfile(filepath):
+            self.report({"ERROR"}, "Recent CPM project no longer exists: " + filepath)
+            return {"CANCELLED"}
+        return bpy.ops.minecraft.import_cpmproject("EXEC_DEFAULT", filepath=filepath)
+
+
+class CPMRemoveRecentProject(Operator):
+    bl_idname = "minecraft.remove_cpmproject_recent"
+    bl_label = "Remove Recent CPM Project"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        preferences = _addon_preferences(context)
+        return preferences is not None and bool(preferences.recent_projects)
+
+    def execute(self, context):
+        preferences = _addon_preferences(context)
+        index = preferences.active_recent_index
+        if not preferences.recent_projects or index >= len(preferences.recent_projects):
+            return {"CANCELLED"}
+        preferences.recent_projects.remove(index)
+        preferences.active_recent_index = min(
+            index, max(0, len(preferences.recent_projects) - 1))
+        return {"FINISHED"}
+
+
+CLASSES = (
+    CPMNewProject,
+    CPMSaveProject,
+    CPMOpenRecentProject,
+    CPMRemoveRecentProject,
+    CPMProjectLifecyclePanel,
+)
 
 
 def register():
