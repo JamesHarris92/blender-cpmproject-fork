@@ -17,7 +17,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Atomic, validated export and duplicate-entry/path collision tests (Blender 5.3 Batch 6 fixtures).
 - [x] Unsupported-version detection and clear compatibility report (version 1 only; errors reported by the import operator).
 - [ ] Full preservation tests for every known project file.
-- [~] New classic/slim project creation initializes six vanilla roots and a 64x64 editable skin; Open, Save, Save As and persistent recent-project history track paths and round-trip. Replacement is confirmed when a project is loaded; exact dirty-state detection remains incomplete.
+- [~] New classic/slim project creation initializes six vanilla roots and a 64x64 editable skin; Open, Save, Save As and persistent recent-project history track paths and round-trip. Dirty-state fingerprints cover CPM geometry, transforms, UVs, Actions, editable JSON, images and project properties; opaque preserved archive payloads are excluded.
 
 ## Geometry, roots, hierarchy, transforms
 - [~] Six vanilla roots: head, body, left/right arms, left/right legs (basic import).
