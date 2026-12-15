@@ -129,6 +129,8 @@ class CPMApplyRootScale(Operator):
             skin_size = texture_sheet_tools._skin_grid(context.scene)
             for obj in descendants:
                 if "cpm_source_json" not in obj:
+                    if obj.type == "MESH" and any(mod.show_viewport for mod in obj.modifiers):
+                        raise ValueError("{} has enabled modifiers; disable them before applying root scale".format(obj.name))
                     plans.append((obj, None, None))
                     continue
                 if obj.type != "MESH":
@@ -176,6 +178,14 @@ class CPMApplyRootScale(Operator):
             obj.location = tuple(value * factor for value in old_location)
             obj["cpm_import_location"] = [float(value) * factor for value in baseline]
             if source is None:
+                if obj.type == "MESH":
+                    if obj.data.users > 1:
+                        obj.data = obj.data.copy()
+                    for vertex in obj.data.vertices:
+                        vertex.co *= factor
+                    obj.data.update()
+                    if "cpm_mesh_baseline" in obj:
+                        obj["cpm_mesh_baseline"] = export_cpmproject._cpm_mesh_signature(obj.data)
                 continue
             if obj.data.users > 1:
                 obj.data = obj.data.copy()
