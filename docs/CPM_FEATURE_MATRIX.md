@@ -48,7 +48,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## Texture sheets and UV
 - [x] Skin image import, packed image/material, UV-grid handling, and byte-exact untouched texture round-trip; edited PNG export avoids scene color management.
-- [~] Skin custom-grid metadata is preserved and exported; Blender 5.3 fixture verified the grid survives re-import and mismatched image/grid aspect ratios are rejected. Native animated-region authoring is now implemented; complete custom-grid/animated-sheet coverage remains.
+- [~] Skin custom-grid metadata is preserved/exported and the aspect-ratio guard passed earlier Blender 5.3 fixtures; native logical-grid editing is now exposed for all editable sheets, but the new full-sheet UI/validation smoke still needs Blender runtime execution.
 - [x] Cape sheet import/material, byte-exact untouched round-trip, and edited alpha-channel export/re-import verified in Blender 5.3.
 - [x] Elytra sheet import/material association and byte-exact round-trip verified.
 - [x] List icon sheet (8x8) import and byte-exact round-trip verified.
@@ -57,7 +57,8 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Alpha links, smooth BLENDED transparency, recolor multiply preview, and glow emission preview passed Blender 5.3 full add-on fixture tests, including transparent/semitransparent/opaque samples and edited-alpha export/re-import. CPM 1.21.11 uses Minecraft entityTranslucent. In-game visual equivalence remains untested.
 - [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
 - [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
-- [ ] CPM resolution limits and custom-grid aspect rules enforced per sheet; never silently resize.
+- [ ] CPM 8192px limit and per-sheet custom-grid aspect validation are implemented in the exporter; a Blender 5.3 smoke test is added, but exact-artifact runtime verification remains pending. No image is silently resized.
+- [ ] Texture-sheet panel exposes Paint and UV Editor handoffs, logical UV-grid/custom-grid editing, CPM-pixel UV offset and validation; the new controls still need Blender 5.3 runtime round-trip verification and full paint-tool parity.
 
 ## Batch 4 progress (Blender 5.3.0)
 - [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.
@@ -270,7 +271,7 @@ For each feature group:
 - [x] Restore per-face hidden state and refresh UV/visibility baselines.
 - [x] Verify standard, faceUV, and synthetic singleTex paths in Blender 5.3.0.
 - [x] Verify export and fresh-process re-import of Death Claw after UV restoration.
-- [~] UV painting, texture sheet authoring, and animation baking remain outstanding.
+- [~] Blender Image Editor paint/UV Editor handoffs, editable per-sheet logical UV grids, and CPM-pixel UV offset controls are implemented; dedicated CPM drawing tools and non-destructive material baking remain outstanding, and the new UI smoke is not yet runtime-verified.
 
 ## Batch 9A–9C acceptance progress — animation document authoring (Blender 5.3.0)
 - [x] Create a new animation document with unique path, metadata defaults, and configurable initial frame count.
