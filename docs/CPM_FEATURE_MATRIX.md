@@ -42,8 +42,8 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
 - [~] Child behavior: `itemRenderer` slot strings are validated/preserved; `copyTransform` source `storeID` and flags are editable, with Blender preview for position/rotation/scale, visibility, and color (flat, recolor, textured, glow). This is a preview approximation, not CPM in-game rendering.
 - [x] Child `storeID`, lock and name-color controls plus nested-child hierarchy operations; subtree duplication assigns unique IDs and preserves parent links.
-- [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.
-- [~] `autoUV` is retained, but independent CPM runtime behavior is not fully verified.
+- [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3. A native panel now edits per-face start/end, rotation, Auto UV, delete and copy-to-all; new panel/runtime regression is pending.
+- [~] Native per-face editor exposes `autoUV` and computes face rectangles from CPM cube dimensions using the audited direction rules; CPM editor/runtime behavior still needs exact Blender/CPM fixture verification.
 - [~] `itemRenderer` slot values verified against CPM's `ItemSlot` enum; full defaults and all property enum values remain under investigation.
 - [~] Unknown future properties are retained through source JSON/archive preservation while known fields remain editable; not every unknown property has a native Blender control.
 
@@ -272,7 +272,7 @@ For each feature group:
 - [x] Restore per-face hidden state and refresh UV/visibility baselines.
 - [x] Verify standard, faceUV, and synthetic singleTex paths in Blender 5.3.0.
 - [x] Verify export and fresh-process re-import of Death Claw after UV restoration.
-- [~] Blender Image Editor paint/UV Editor handoffs, editable per-sheet logical UV grids, CPM-pixel UV offset, and a native U/V/mirror box-UV dialog are implemented; dedicated CPM drawing tools and non-destructive material baking remain outstanding, and the new UI smoke is not yet runtime-verified.
+- [~] Blender Image Editor paint/UV Editor handoffs, editable per-sheet logical UV grids, CPM-pixel UV offset, native U/V/mirror box-UV dialog and per-face UV editor (rectangle, rotation, Auto UV, delete/copy) are implemented; dedicated CPM drawing tools and non-destructive material baking remain outstanding, and the new UI smoke is not yet runtime-verified.
 
 ## Batch 9A–9C acceptance progress — animation document authoring (Blender 5.3.0)
 - [x] Create a new animation document with unique path, metadata defaults, and configurable initial frame count.
