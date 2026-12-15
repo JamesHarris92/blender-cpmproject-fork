@@ -138,9 +138,8 @@ def _merge_face_uv(source, obj, skin_size):
             continue
         previous = existing.get(direction, {})
         face = dict(previous) if isinstance(previous, dict) else {}
-        auto_uv = face.get("autoUV", False)
         face.update(extracted[direction])
-        face["autoUV"] = bool(auto_uv)
+        face["autoUV"] = False
         merged[direction] = face
     for direction, value in existing.items():
         if direction not in _FACE_ORDER:
@@ -198,13 +197,14 @@ class CPMBakeMaterialsToSkin(Operator):
         original_skin = bpy.data.images.get(original_skin_name) if original_skin_name else None
         old_pixel_hash = scene.get("cpm_skin_pixel_hash", "")
         original_scene_props = {
-            "cpmproject_skin_image": (original_skin_name != "", original_skin_name),
+            "cpmproject_skin_image": ("cpmproject_skin_image" in scene, original_skin_name),
             "cpm_skin_pixel_hash": ("cpm_skin_pixel_hash" in scene, old_pixel_hash),
         }
 
         temp_materials = []
         new_images = []
         new_materials = []
+        materials_before = set(bpy.data.materials)
         object_materials = {obj: list(obj.data.materials) for obj in objects}
         object_props = {obj: _snapshot_idprops(obj) for obj in objects}
         plans = []
@@ -252,9 +252,9 @@ class CPMBakeMaterialsToSkin(Operator):
                     pixels[start:end] = [0.0] * (end - start)
             if width <= 0 or height <= 0 or width > 8192 or height > 8192:
                 raise ValueError("Skin bake target must be between 1 and 8192 pixels per side")
+            new_images.append(color_image)
             color_image.filepath_raw = ""
             color_image.alpha_mode = "STRAIGHT"
-            new_images.append(color_image)
 
             alpha_image = bpy.data.images.new(
                 "CPM_Bake_Alpha_Temp", width=width, height=height,
@@ -286,6 +286,12 @@ class CPMBakeMaterialsToSkin(Operator):
                     temp, principled, output, image_node = _prepare_temp_material(
                         material, fallback, color_image, temp_materials)
                     temp_slots.append((temp, principled, output, image_node))
+                obj.data.materials.clear()
+                for temp, _principled, _output, _image_node in temp_slots:
+                    obj.data.materials.append(temp)
+                for polygon in obj.data.polygons:
+                    if polygon.material_index >= len(temp_slots):
+                        polygon.material_index = 0
                 plans.append((obj, source, temp_slots, face_uv))
 
             if mode_before != "OBJECT":
@@ -301,6 +307,7 @@ class CPMBakeMaterialsToSkin(Operator):
 
             scene.render.engine = "CYCLES"
             bake.margin = 2
+            bake.target = "IMAGE_TEXTURES"
             bake.use_clear = False
             bake.use_pass_color = True
             bake.use_pass_direct = False
@@ -373,8 +380,8 @@ class CPMBakeMaterialsToSkin(Operator):
 
             scene["cpmproject_skin_image"] = color_image.name
             scene["cpm_skin_pixel_hash"] = ""
-            committed = True
             color_image.pack()
+            committed = True
             self.report({"INFO"}, "Baked {} CPM elements into {}x{} skin texture".format(
                 len(objects), width, height))
             return {"FINISHED"}
@@ -392,9 +399,7 @@ class CPMBakeMaterialsToSkin(Operator):
                     elif key in scene:
                         del scene[key]
                 for material in list(bpy.data.materials):
-                    if material not in new_materials and material not in temp_materials:
-                        continue
-                    if material.users == 0:
+                    if material not in materials_before and material.users == 0:
                         bpy.data.materials.remove(material)
                 for image in new_images:
                     if image is not None and image.users == 0:
