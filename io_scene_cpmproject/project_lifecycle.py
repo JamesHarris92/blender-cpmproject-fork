@@ -299,14 +299,14 @@ class CPMNewProject(Operator):
 
     def invoke(self, context, event):
         has_project = any(obj.get("cpm_import_id") for obj in context.scene.objects)
-        if has_project:
+        if has_project and project_is_dirty(context):
             return context.window_manager.invoke_props_dialog(self, width=420)
         return self.execute(context)
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text="This replaces the currently loaded CPM model.", icon="ERROR")
-        layout.label(text="Save or export it first if you want to keep it.")
+        layout.label(text="The current CPM project has unsaved changes.", icon="ERROR")
+        layout.label(text="Creating a new model will discard those changes.")
         layout.prop(self, "skin_type")
 
     def execute(self, context):
@@ -398,6 +398,7 @@ class CPMSaveProject(Operator):
                 scene["cpmproject_is_new"] = False
                 self.report({"INFO"}, "Saved " + os.path.basename(filepath))
                 record_recent_project(context, filepath)
+                mark_project_clean(context, filepath)
             return result
         except Exception as exc:
             self.report({"ERROR"}, "CPM save failed: " + str(exc)[:240])
@@ -449,7 +450,7 @@ class CPMOpenRecentProject(Operator):
     bl_options = {"REGISTER"}
 
     def invoke(self, context, event):
-        if any(obj.get("cpm_import_id") for obj in context.scene.objects):
+        if any(obj.get("cpm_import_id") for obj in context.scene.objects) and project_is_dirty(context):
             return context.window_manager.invoke_confirm(self, event)
         return self.execute(context)
 
