@@ -403,7 +403,7 @@ class CPMBakeMaterialsToSkin(Operator):
                     elif key in scene:
                         del scene[key]
                 for material in list(bpy.data.materials):
-                    if material not in materials_before and material.users == 0:
+                    if material not in materials_before and material not in temp_materials and material.users == 0:
                         bpy.data.materials.remove(material)
             self.report({"ERROR"}, "CPM material bake failed: " + str(exc))
             return {"CANCELLED"}
