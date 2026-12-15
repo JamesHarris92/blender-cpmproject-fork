@@ -45,6 +45,12 @@ _BUILTIN_PROFILES = {
 }
 
 
+class CPMRecentProject(PropertyGroup):
+    name: StringProperty(name="Project Name", default="CPM Project")
+    filepath: StringProperty(name="File Path", subtype="FILE_PATH")
+    last_opened: StringProperty(name="Last Opened", default="")
+
+
 class CPMSafetyProfile(PropertyGroup):
     name: StringProperty(name="Profile Name", default="Custom Profile")
     enable_model_loading: BoolProperty(name="Allow Model Loading", default=True)
@@ -76,6 +82,8 @@ class CPMSafetyPreferences(AddonPreferences):
     )
     custom_profiles: CollectionProperty(type=CPMSafetyProfile)
     active_profile_index: IntProperty(default=0, min=0)
+    recent_projects: CollectionProperty(type=CPMRecentProject)
+    active_recent_index: IntProperty(default=0, min=0)
 
     def draw(self, context):
         layout = self.layout
@@ -216,6 +224,7 @@ class CPMSafetyProfilesPanel(Panel):
 
 
 CLASSES = (
+    CPMRecentProject,
     CPMSafetyProfile,
     CPMSafetyPreferences,
     CPMAddSafetyProfile,
