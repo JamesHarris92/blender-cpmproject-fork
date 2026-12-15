@@ -479,6 +479,11 @@ class CPMElementPropertiesPanel(Panel):
         box.operator(CPMRestoreElementUVs.bl_idname, icon='UV')
         box.operator(CPMCenterElementPivot.bl_idname, icon='PIVOT_CURSOR')
         box.operator(CPMApplyScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
+        row = box.row(align=True)
+        row.operator(element_tools.CPMEditOffset.bl_idname, icon='TRANSFORM_MOVE')
+        row.operator(element_tools.CPMEditMCScale.bl_idname, icon='MOD_DISPLACE')
+        _draw_cpm_idprop(box, obj, 'cpm_offset', 'CPM Offset')
+        _draw_cpm_idprop(box, obj, 'cpm_mc_scale', 'CPM MC Scale')
         for key, label in (
             ('cpm_mesh_scale', 'Mesh Scale'),
             ('cpm_rscale', 'Render Scale'),
