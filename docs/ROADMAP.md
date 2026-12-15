@@ -96,7 +96,7 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 **11B (remaining parity work):**
 - [~] Global OFF/LOW/MEDIUM/HIGH and editable custom safety profiles in Blender add-on preferences; Minecraft friend/player/server overrides remain runtime-specific.
 - [~] Nine configurable Blender-native CPM authoring keymaps for supported geometry, visibility, lock, pivot and animation copy/paste operations.
-- [~] New classic/slim project creation with six vanilla roots and editable 64x64 skin; Open, Save and Save As path tracking are implemented, with replacement cleanup preserving unrelated scene objects. Recent-file history and dirty-state lifecycle remain.
+- [~] New classic/slim project creation with six vanilla roots and editable 64x64 skin; Open, Save, Save As, persistent recent-project history and replacement confirmation are implemented. Exact dirty-state tracking remains.
 - Complete global safety-profile and keybind parity beyond the implemented Blender-native subset.
 - Remaining project lifecycle: open/recent/save/save-as/export state, description/icon authoring workflow and unsaved-change protection.
 - A discoverable Blender-native workspace for model tree, properties, texture/UV, animation, templates, tags, settings, validation and export.
