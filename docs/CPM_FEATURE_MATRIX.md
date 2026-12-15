@@ -25,7 +25,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [~] Duplicate root IDs are matched by source element index and repeated imports are isolated by import-instance ID; complete unique `storeID` diagnostics remain.
 - [~] Nested CPM hierarchy authoring: reparent, duplicate/delete subtrees, add child cubes, and template-generated nesting are implemented; deep rotated/custom-root stress coverage remains incomplete.
 - [ ] A native CPM Model Tree panel now lists root and nested cube hierarchy and selects elements into the inspector; exact-artifact Blender 5.3 UI regression remains pending.
-- [~] Position/rotation controls, supported leaf-cube box-size commit, child mesh/render scale and safe leaf pivot centering are implemented. Rotated/scaled pivot edits, root scaling, nested-parent scaling and full CPM offset/MC-scale authoring remain guarded or incomplete.
+- [~] Position/rotation controls, supported leaf-cube box-size commit, child mesh/render scale, safe leaf pivot centering, separate CPM offset editing and CPM MC Scale geometry editing are implemented. Root scaling, nested-parent scaling and rotated/scaled pivot edits remain guarded; new offset/MC Scale controls await exact-artifact Blender 5.3 regression.
 - [x] Mirror behavior and slim/default skin geometry (classic/default arms are 4 units; slim arms are 3; unknown skin types follow CPM default behavior).
 - [x] Root editor visibility (`showInEditor`) and child hidden/editor-visibility state are separate CPM properties with Blender viewport/render controls and source-JSON export.
 - [x] Root/child lock, names, name color and generated/template metadata are exposed through the inspector; hierarchy and template operations preserve their source metadata.
@@ -40,7 +40,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
-- [~] Child behavior: `itemRenderer` slot strings are validated/preserved; `copyTransform` source `storeID` and flags are editable, with Blender preview for position/rotation/scale, visibility, and color (flat, recolor, textured, glow). This is a preview approximation, not CPM in-game rendering.
+- [~] Child behavior: `itemRenderer` has a native enum for all eight CPM slots; `copyTransform` has a typed native editor for source `storeID`, position/rotation/scale axes, visibility, color, additive and multiplier, with unknown fields preserved and Blender preview-driver refresh. Runtime rendering remains approximate and new editor regression is pending.
 - [x] Child `storeID`, lock and name-color controls plus nested-child hierarchy operations; subtree duplication assigns unique IDs and preserves parent links.
 - [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3. A native panel now edits per-face start/end, rotation, Auto UV, delete and copy-to-all; new panel/runtime regression is pending.
 - [~] Native per-face editor exposes `autoUV` and computes face rectangles from CPM cube dimensions using the audited direction rules; CPM editor/runtime behavior still needs exact Blender/CPM fixture verification.
@@ -185,8 +185,8 @@ For each feature group:
 - [x] Edited entity/scalingEx values are range-checked, first-person hand vectors are finite-checked, and empty settings JSON clears optional config objects.
 - [x] `copyTransform` metadata is schema-validated and unresolved/ambiguous storeID references are reported; `itemRenderer` values are checked against CPM slot names while unknown existing values are preserved.
 - [x] `copyTransform` position, rotation, and scale channels preview through Blender drivers, including source animation updates; export preserves the target's underlying base transforms.
-- [~] `copyTransform` visibility/color preview and actual itemRenderer visual rendering remain outstanding.
-- [~] Template definitions/settings are structurally validated but external template loading and generated geometry remain outstanding; tags and description JSON are structurally validated but not yet mapped to native Blender data; copyTransform remains metadata-only; full parent-scale semantics remain outstanding.
+- [~] `copyTransform` visibility/color preview is implemented but still needs exact material-mode/runtime comparison; actual itemRenderer visual rendering remains outside Blender preview.
+- [~] Template definitions/settings are structurally validated but external template loading and generated geometry remain limited; tags and description JSON have native authoring; copyTransform has native typed authoring/preview, while full parent-scale semantics remain outstanding.
 - [ ] Android Blender 5.3 performance/usability validation for Batch 6.
 
 - [x] All 12 CPM-defined custom root types passed Blender 5.3 import, root material/sheet association, and untouched export fixtures.
