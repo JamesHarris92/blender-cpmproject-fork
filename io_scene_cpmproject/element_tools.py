@@ -131,12 +131,16 @@ class CPMApplyRootScale(Operator):
                 if "cpm_source_json" not in obj:
                     if obj.type == "MESH" and any(mod.show_viewport for mod in obj.modifiers):
                         raise ValueError("{} has enabled modifiers; disable them before applying root scale".format(obj.name))
+                    if obj.type == "MESH" and obj.data.shape_keys is not None:
+                        raise ValueError("{} has shape keys; applying root scale would require key-block conversion".format(obj.name))
                     plans.append((obj, None, None))
                     continue
                 if obj.type != "MESH":
                     raise ValueError("{} is a CPM element but not a mesh".format(obj.name))
                 if any(mod.show_viewport for mod in obj.modifiers):
                     raise ValueError("{} has enabled modifiers; disable them before applying root scale".format(obj.name))
+                if obj.data.shape_keys is not None:
+                    raise ValueError("{} has shape keys; applying root scale would require key-block conversion".format(obj.name))
                 if len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6 or any(
                     len(poly.vertices) != 4 for poly in obj.data.polygons
                 ):
