@@ -282,6 +282,7 @@ class CPMNewProject(Operator):
                 "cpm_template_display_elements": "[]",
                 "cpm_anim_free_layers": "[]",
                 "cpm_anim_default_values": "{}",
+                "cpm_desc_icon_removed": False,
             }
             for key, value in defaults.items():
                 scene[key] = value
