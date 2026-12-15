@@ -144,9 +144,9 @@ Implemented:
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
 - Latest implementation source commit: `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; CopyTransform preview refresh: `63ae7910923599cf178708006faca3fb450e0760`.
-- Latest nested-scale/UV-preservation regression commit: `64729c89bc8079efae4a081f967a0c9d53997fcf`; GitHub Actions run `49550447803` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
+- Latest material-bake matrix commit: `45465191dcf003969eb0a6f8cc04859e830cab7e`; GitHub Actions run `49553792839` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16883852143`; artifact package SHA-256: `2169b8e43daebbc8f02963a044cb4c73e7779bfc3c4c3c2135a69b981131a3ce`.
+- Latest artifact ID: `16885433390`; artifact package SHA-256: `83acc5c984b32ad5fcbc5c348754d8421bab7d7e2b04deef02c9b3a7f08b2809`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -205,6 +205,18 @@ Implemented:
 - Non-rectangular UVs are rejected before any scene mutation rather than being approximated by a bounding box.
 - UV conversion is only required for texture-active elements; flat-color/texture-disabled elements can still have root scale applied without unnecessary UV conversion.
 - The workspace smoke fixture re-enables a texture before applying root scale so the faceUV preservation/export path is exercised.
+
+## Non-destructive material-to-skin bake — 2026-12-15
+
+- Added a Material Baking panel and Cycles operator that bakes all active-project CPM mesh materials into a new skin image.
+- Uses diffuse color-only bake plus a separate Principled Alpha-to-emission bake, then combines the alpha pass into the final RGBA image.
+- Starts from a copy of the existing skin sheet when present, preserving unused pixels; otherwise creates a sheet at the logical skin-grid dimensions. No resizing is performed.
+- Captures current rectangular UVs as per-face `faceUV` overrides, preserving existing unknown per-face fields while locking the baked UV coordinates.
+- Converts elements to texture-backed CPM fields (`texture=true`, `textureSize=1`, `singleTex=false`, `recolor=false`, white tint) while preserving glow settings.
+- Original materials remain as Blender datablock backups; new base/material previews use the baked image.
+- Preflight rejects animated skin sheets, non-Principled output graphs, non-rectangular UVs, modifiers, shape keys and unsupported topology. Failure paths restore original material slots, source properties, scene image references, render settings and selection state.
+- Added `tests/batch11b_material_bake_smoke.py`, covering animation rejection, bake execution, RGBA output, faceUV export data and original-material retention.
+- **Runtime status:** the bake test has been added and syntax-compiled, but has not yet been executed in Blender 5.3.0. The current CI workflow validates Python syntax and package integrity only.
 
 ## Remaining Batch 11B
 
