@@ -203,7 +203,6 @@ class CPMBakeMaterialsToSkin(Operator):
 
         temp_materials = []
         new_images = []
-        new_materials = []
         materials_before = set(bpy.data.materials)
         object_data = {obj: obj.data for obj in objects}
         object_materials = {obj: list(obj.data.materials) for obj in objects}
@@ -348,7 +347,6 @@ class CPMBakeMaterialsToSkin(Operator):
             color_image.update()
 
             base_material = _create_base_material(color_image)
-            new_materials.append(base_material)
             for obj, source, _slots, face_uv in plans:
                 source.update({
                     "texture": True,
@@ -424,20 +422,34 @@ class CPMBakeMaterialsToSkin(Operator):
             for key, value in bake_props.items():
                 setattr(bake, key, value)
             for obj, (hide_viewport, hide_render, hide_set) in hide_before.items():
-                obj.hide_viewport = hide_viewport
-                obj.hide_render = hide_render
-                obj.hide_set(hide_set)
+                try:
+                    obj.hide_viewport = hide_viewport
+                    obj.hide_render = hide_render
+                    obj.hide_set(hide_set)
+                except (ReferenceError, RuntimeError):
+                    pass
             for obj in list(context.selected_objects):
-                obj.select_set(False)
+                try:
+                    obj.select_set(False)
+                except (ReferenceError, RuntimeError):
+                    pass
             for obj in selected_before:
-                if obj.name in bpy.context.view_layer.objects:
+                if bpy.context.view_layer.objects.get(obj.name) is obj:
                     obj.select_set(True)
-            if active_before is not None and active_before.name in bpy.context.view_layer.objects:
+            if active_before is not None and bpy.context.view_layer.objects.get(active_before.name) is active_before:
                 context.view_layer.objects.active = active_before
             if mode_before != "OBJECT" and active_before is not None:
                 try:
-                    mode = "EDIT" if mode_before.startswith("EDIT") else mode_before
-                    bpy.ops.object.mode_set(mode=mode)
+                    mode_map = {
+                        "EDIT_MESH": "EDIT",
+                        "EDIT_CURVE": "EDIT",
+                        "EDIT_SURFACE": "EDIT",
+                        "EDIT_TEXT": "EDIT",
+                        "PAINT_TEXTURE": "TEXTURE_PAINT",
+                        "PAINT_VERTEX": "VERTEX_PAINT",
+                        "PAINT_WEIGHT": "WEIGHT_PAINT",
+                    }
+                    bpy.ops.object.mode_set(mode=mode_map.get(mode_before, mode_before))
                 except RuntimeError:
                     pass
 
