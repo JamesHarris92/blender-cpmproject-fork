@@ -1150,7 +1150,9 @@ def load(context,
                     editable_json_files = {}
                 icon_image_name = scene.get('cpm_desc_icon_image', '')
                 icon_is_editable = archive_path == 'desc_icon.png' and bool(icon_image_name) and bpy.data.images.get(icon_image_name) is not None
+                icon_removed = archive_path == 'desc_icon.png' and bool(scene.get('cpm_desc_icon_removed', False))
                 if (not archive_path or archive_path in ('config.json', 'skin.png') or archive_path in editable_json_files
+                        or icon_removed
                         or icon_is_editable
                         or (archive_path in known_texture_paths and archive_path[:-4].replace('_', '') in [k.replace('_', '') for k in imported_texture_map])
                         or archive_path.startswith('/') or '..' in normalized.split('/') or text_block is None):
