@@ -85,7 +85,7 @@ Blender 5.3.0:
 - New-project cleanup removed the old imported skin image and CPM objects while preserving a separate user-created Blender object.
 - Safety-profile/keymap regression: default MEDIUM, custom profile create/edit/delete, all nine keymaps registered, and keymaps removed on add-on disable.
 - Death Claw settings/export/safety regression still passed after the lifecycle work; 170 CPM-tagged objects imported, export measured 148 KiB, safety estimate LOW.
-- GitHub Actions run 49510799666 passed source compilation and exact-branch packaging.
+- GitHub Actions run 49516732431 passed source compilation and exact-branch packaging for the dirty-state implementation.
 
 Exact package:
 - Artifact ID: 16865844070.
