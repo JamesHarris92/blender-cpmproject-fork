@@ -1,0 +1,462 @@
+"""Non-destructive bake of Blender CPM element materials into skin.png."""
+import json
+
+import bpy
+from bpy.types import Operator, Panel
+
+
+_FACE_ORDER = ("west", "south", "east", "north", "down", "up")
+_OBJECT_SNAPSHOT_KEYS = (
+    "cpm_source_json", "cpm_face_uv", "cpm_uv_baseline",
+    "cpm_face_visibility_baseline", "cpm_base_material",
+    "cpm_texture", "cpm_texture_size", "cpm_single_tex",
+    "cpm_recolor", "cpm_color",
+)
+
+
+def _snapshot_idprops(obj):
+    return {key: (key in obj, obj.get(key)) for key in _OBJECT_SNAPSHOT_KEYS}
+
+
+def _restore_idprops(obj, snapshot):
+    for key, (existed, value) in snapshot.items():
+        if existed:
+            obj[key] = value
+        elif key in obj:
+            del obj[key]
+
+
+def _fallback_color(obj, source):
+    value = str(source.get("color", obj.get("cpm_color", "ffffff"))).strip().lstrip("#")
+    try:
+        rgb = int(value or "ffffff", 16) & 0xFFFFFF
+    except ValueError:
+        rgb = 0xFFFFFF
+    return (((rgb >> 16) & 255) / 255.0,
+            ((rgb >> 8) & 255) / 255.0,
+            (rgb & 255) / 255.0, 1.0)
+
+
+def _prepare_temp_material(material, fallback_color, target_image, temp_materials):
+    if material is None:
+        temp = bpy.data.materials.new("CPM_Bake_Temp")
+        temp.use_nodes = True
+        nodes = temp.node_tree.nodes
+        nodes.clear()
+        principled = nodes.new("ShaderNodeBsdfPrincipled")
+        principled.inputs["Base Color"].default_value = fallback_color
+        principled.inputs["Alpha"].default_value = fallback_color[3]
+        output = nodes.new("ShaderNodeOutputMaterial")
+        temp.node_tree.links.new(principled.outputs["BSDF"], output.inputs["Surface"])
+    else:
+        temp = material.copy()
+        temp.name = material.name + "_CPM_Bake_Temp"
+        temp.use_nodes = True
+        if not material.use_nodes:
+            diffuse = tuple(float(value) for value in material.diffuse_color)
+            nodes = temp.node_tree.nodes
+            nodes.clear()
+            principled = nodes.new("ShaderNodeBsdfPrincipled")
+            principled.inputs["Base Color"].default_value = diffuse
+            principled.inputs["Alpha"].default_value = diffuse[3] if len(diffuse) > 3 else 1.0
+            output = nodes.new("ShaderNodeOutputMaterial")
+            temp.node_tree.links.new(principled.outputs["BSDF"], output.inputs["Surface"])
+        else:
+            nodes = temp.node_tree.nodes
+            outputs = [node for node in nodes
+                       if node.type == "OUTPUT_MATERIAL" and node.is_active_output]
+            if not outputs:
+                raise ValueError("Material {} has no active Material Output node".format(material.name))
+            output = outputs[0]
+            surface_links = list(output.inputs["Surface"].links)
+            if len(surface_links) != 1 or surface_links[0].from_node.type != "BSDF_PRINCIPLED":
+                raise ValueError("Material {} must connect one Principled BSDF directly to Material Output".format(material.name))
+            principled = surface_links[0].from_node
+    alpha_socket = principled.inputs.get("Alpha")
+    if alpha_socket is None:
+        raise ValueError("A material is missing the Principled Alpha input")
+    image_node = temp.node_tree.nodes.new("ShaderNodeTexImage")
+    image_node.image = target_image
+    for node in temp.node_tree.nodes:
+        node.select = False
+    image_node.select = True
+    temp.node_tree.nodes.active = image_node
+    temp_materials.append(temp)
+    return temp, principled, output, image_node
+
+
+def _copy_alpha_to_temp_image(color_image, alpha_image):
+    color_pixels = color_image.pixels
+    alpha_pixels = alpha_image.pixels
+    total = len(color_pixels)
+    chunk_size = 65536
+    for start in range(0, total, chunk_size):
+        end = min(total, start + chunk_size)
+        colors = color_pixels[start:end]
+        result = [0.0] * len(colors)
+        for index in range(0, len(colors), 4):
+            alpha = float(colors[index + 3])
+            result[index] = alpha
+            result[index + 1] = alpha
+            result[index + 2] = alpha
+            result[index + 3] = 1.0
+        alpha_pixels[start:end] = result
+    alpha_image.update()
+
+
+def _apply_baked_alpha(color_image, alpha_image):
+    color_pixels = color_image.pixels
+    alpha_pixels = alpha_image.pixels
+    total = len(color_pixels)
+    chunk_size = 65536
+    for start in range(0, total, chunk_size):
+        end = min(total, start + chunk_size)
+        colors = list(color_pixels[start:end])
+        alphas = alpha_pixels[start:end]
+        for index in range(0, len(colors), 4):
+            colors[index + 3] = float(alphas[index])
+        color_pixels[start:end] = colors
+    color_image.update()
+
+
+def _merge_face_uv(source, obj, skin_size):
+    from . import element_tools, export_cpmproject
+
+    if not obj.data.uv_layers or obj.data.uv_layers.active is None:
+        raise ValueError("{} has no active UV map; bake requires UVs".format(obj.name))
+    if not element_tools._has_cpm_rectangular_uvs(obj, skin_size):
+        raise ValueError("{} has non-rectangular UVs that CPM cannot round-trip; make face UVs rectangular first".format(obj.name))
+    extracted = export_cpmproject.extract_face_uv(obj, skin_size) or {}
+    existing = source.get("faceUV", {})
+    if existing is None:
+        existing = {}
+    if not isinstance(existing, dict):
+        raise ValueError("{} has malformed faceUV source data".format(obj.name))
+    merged = {}
+    for direction in _FACE_ORDER:
+        if direction not in extracted:
+            continue
+        previous = existing.get(direction, {})
+        face = dict(previous) if isinstance(previous, dict) else {}
+        auto_uv = face.get("autoUV", False)
+        face.update(extracted[direction])
+        face["autoUV"] = bool(auto_uv)
+        merged[direction] = face
+    for direction, value in existing.items():
+        if direction not in _FACE_ORDER:
+            merged[direction] = value
+    return merged
+
+
+def _create_base_material(image):
+    material = bpy.data.materials.new("CPM_Baked_Skin_Base")
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    nodes.clear()
+    output = nodes.new("ShaderNodeOutputMaterial")
+    principled = nodes.new("ShaderNodeBsdfPrincipled")
+    texture = nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    texture.label = "CPM Baked Skin"
+    material.node_tree.links.new(texture.outputs["Color"], principled.inputs["Base Color"])
+    material.node_tree.links.new(texture.outputs["Alpha"], principled.inputs["Alpha"])
+    material.node_tree.links.new(principled.outputs["BSDF"], output.inputs["Surface"])
+    nodes.active = texture
+    texture.select = True
+    return material
+
+
+class CPMBakeMaterialsToSkin(Operator):
+    bl_idname = "minecraft.bake_cpm_materials_to_skin"
+    bl_label = "Bake Materials to CPM Skin"
+    bl_options = {"REGISTER", "UNDO"}
+    bl_description = "Bake all active CPM element base colors and alpha into a new skin texture; original materials remain as backups"
+
+    @classmethod
+    def poll(cls, context):
+        import_id = str(context.scene.get("cpm_import_id", ""))
+        return bool(import_id and any(
+            obj.get("cpm_import_id") == import_id
+            and "cpm_source_json" in obj and obj.type == "MESH"
+            for obj in context.scene.objects
+        ))
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_confirm(self, event)
+
+    def execute(self, context):
+        scene = context.scene
+        import_id = str(scene.get("cpm_import_id", ""))
+        objects = [obj for obj in scene.objects
+                   if obj.get("cpm_import_id") == import_id
+                   and "cpm_source_json" in obj and obj.type == "MESH"]
+        if not objects:
+            self.report({"ERROR"}, "No CPM mesh elements found")
+            return {"CANCELLED"}
+
+        original_skin_name = str(scene.get("cpmproject_skin_image", "") or "")
+        original_skin = bpy.data.images.get(original_skin_name) if original_skin_name else None
+        old_pixel_hash = scene.get("cpm_skin_pixel_hash", "")
+        original_scene_props = {
+            "cpmproject_skin_image": (original_skin_name != "", original_skin_name),
+            "cpm_skin_pixel_hash": ("cpm_skin_pixel_hash" in scene, old_pixel_hash),
+        }
+
+        temp_materials = []
+        new_images = []
+        new_materials = []
+        object_materials = {obj: list(obj.data.materials) for obj in objects}
+        object_props = {obj: _snapshot_idprops(obj) for obj in objects}
+        plans = []
+        old_engine = scene.render.engine
+        bake = scene.render.bake
+        bake_props = {
+            key: getattr(bake, key) for key in (
+                "margin", "use_clear", "use_pass_color",
+                "use_pass_direct", "use_pass_indirect",
+            )
+        }
+        selected_before = list(context.selected_objects)
+        active_before = context.view_layer.objects.active
+        mode_before = context.mode
+        hide_before = {
+            obj: (bool(obj.hide_viewport), bool(obj.hide_render), bool(obj.hide_get()))
+            for obj in objects
+        }
+        color_image = None
+        alpha_image = None
+        base_material = None
+        committed = False
+
+        try:
+            from . import export_cpmproject, import_cpmproject, texture_sheet_tools
+
+            settings = texture_sheet_tools._texture_settings(scene)
+            skin_settings = settings.get("skin", {})
+            if isinstance(skin_settings, dict) and skin_settings.get("anim"):
+                raise ValueError("Animated skin sheets must be baked separately; this operation will not flatten animation frames")
+
+            skin_grid = texture_sheet_tools._skin_grid(scene)
+            if original_skin is not None:
+                width, height = int(original_skin.size[0]), int(original_skin.size[1])
+                color_image = original_skin.copy()
+                color_image.name = "CPM_Baked_Skin"
+            else:
+                width, height = skin_grid
+                color_image = bpy.data.images.new(
+                    "CPM_Baked_Skin", width=width, height=height, alpha=True)
+                pixels = color_image.pixels
+                chunk_size = 65536
+                for start in range(0, len(pixels), chunk_size):
+                    end = min(len(pixels), start + chunk_size)
+                    pixels[start:end] = [0.0] * (end - start)
+            if width <= 0 or height <= 0 or width > 8192 or height > 8192:
+                raise ValueError("Skin bake target must be between 1 and 8192 pixels per side")
+            color_image.filepath_raw = ""
+            color_image.alpha_mode = "STRAIGHT"
+            new_images.append(color_image)
+
+            alpha_image = bpy.data.images.new(
+                "CPM_Bake_Alpha_Temp", width=width, height=height,
+                alpha=True, float_buffer=True)
+            new_images.append(alpha_image)
+            _copy_alpha_to_temp_image(color_image, alpha_image)
+
+            for obj in objects:
+                obj.update_from_editmode()
+                if any(mod.show_viewport for mod in obj.modifiers):
+                    raise ValueError("{} has enabled modifiers; disable them before baking".format(obj.name))
+                if obj.data.shape_keys is not None:
+                    raise ValueError("{} has shape keys; apply or remove them before baking".format(obj.name))
+                if len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6 or any(
+                    len(poly.vertices) != 4 for poly in obj.data.polygons
+                ):
+                    raise ValueError("{} is not a supported CPM six-quad cube".format(obj.name))
+                source = json.loads(obj.get("cpm_source_json", "{}"))
+                if not isinstance(source, dict):
+                    raise ValueError("{} has invalid CPM source JSON".format(obj.name))
+                face_uv = _merge_face_uv(source, obj, skin_grid)
+                source["faceUV"] = face_uv
+                fallback = _fallback_color(obj, source)
+                slots = list(obj.data.materials)
+                if not slots:
+                    slots = [None]
+                temp_slots = []
+                for material in slots:
+                    temp, principled, output, image_node = _prepare_temp_material(
+                        material, fallback, color_image, temp_materials)
+                    temp_slots.append((temp, principled, output, image_node))
+                plans.append((obj, source, temp_slots, face_uv))
+
+            if mode_before != "OBJECT":
+                bpy.ops.object.mode_set(mode="OBJECT")
+            for obj in list(context.selected_objects):
+                obj.select_set(False)
+            for obj in objects:
+                obj.hide_set(False)
+                obj.hide_viewport = False
+                obj.hide_render = False
+                obj.select_set(True)
+            context.view_layer.objects.active = objects[0]
+
+            scene.render.engine = "CYCLES"
+            bake.margin = 2
+            bake.use_clear = False
+            bake.use_pass_color = True
+            bake.use_pass_direct = False
+            bake.use_pass_indirect = False
+            result = bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"})
+            if "FINISHED" not in result:
+                raise RuntimeError("Cycles diffuse-color bake did not finish")
+
+            for _obj, _source, slots, _face_uv in plans:
+                for _temp, principled, output, image_node in slots:
+                    alpha_socket = principled.inputs.get("Alpha")
+                    alpha_links = list(alpha_socket.links)
+                    for link in list(output.inputs["Surface"].links):
+                        _temp.node_tree.links.remove(link)
+                    emission = _temp.node_tree.nodes.new("ShaderNodeEmission")
+                    if alpha_links:
+                        _temp.node_tree.links.new(
+                            alpha_links[0].from_socket, emission.inputs["Color"])
+                    else:
+                        alpha = float(alpha_socket.default_value)
+                        emission.inputs["Color"].default_value = (alpha, alpha, alpha, 1.0)
+                    _temp.node_tree.links.new(
+                        emission.outputs["Emission"], output.inputs["Surface"])
+                    image_node.image = alpha_image
+                    for node in _temp.node_tree.nodes:
+                        node.select = False
+                    image_node.select = True
+                    _temp.node_tree.nodes.active = image_node
+
+            result = bpy.ops.object.bake(type="EMIT")
+            if "FINISHED" not in result:
+                raise RuntimeError("Cycles alpha bake did not finish")
+            _apply_baked_alpha(color_image, alpha_image)
+            color_image.file_format = "PNG"
+            color_image.update()
+
+            base_material = _create_base_material(color_image)
+            new_materials.append(base_material)
+            for obj, source, _slots, face_uv in plans:
+                source.update({
+                    "texture": True,
+                    "textureSize": 1,
+                    "singleTex": False,
+                    "recolor": False,
+                    "color": "ffffff",
+                })
+                obj["cpm_source_json"] = json.dumps(
+                    source, separators=(",", ":"), ensure_ascii=False)
+                obj["cpm_face_uv"] = json.dumps(
+                    face_uv, separators=(",", ":"), ensure_ascii=False)
+                obj["cpm_uv_baseline"] = json.dumps(
+                    [[round(float(value), 8) for value in loop.uv]
+                     for loop in obj.data.uv_layers.active.data],
+                    separators=(",", ":"))
+                obj["cpm_face_visibility_baseline"] = json.dumps(
+                    [not bool(getattr(face, "hide", False)) for face in obj.data.polygons],
+                    separators=(",", ":"))
+                obj["cpm_texture"] = True
+                obj["cpm_texture_size"] = 1
+                obj["cpm_single_tex"] = False
+                obj["cpm_recolor"] = False
+                obj["cpm_color"] = "ffffff"
+                obj["cpm_base_material"] = base_material.name
+                obj.data.materials.clear()
+                obj.data.materials.append(base_material)
+                for polygon in obj.data.polygons:
+                    polygon.material_index = 0
+                if not import_cpmproject.refresh_cpm_material_preview(obj):
+                    raise RuntimeError("Could not refresh baked material for " + obj.name)
+
+            scene["cpmproject_skin_image"] = color_image.name
+            scene["cpm_skin_pixel_hash"] = ""
+            committed = True
+            color_image.pack()
+            self.report({"INFO"}, "Baked {} CPM elements into {}x{} skin texture".format(
+                len(objects), width, height))
+            return {"FINISHED"}
+
+        except (RuntimeError, TypeError, ValueError, KeyError, IndexError, OverflowError) as exc:
+            if not committed:
+                for obj, slots in object_materials.items():
+                    obj.data.materials.clear()
+                    for material in slots:
+                        obj.data.materials.append(material)
+                    _restore_idprops(obj, object_props[obj])
+                for key, (existed, value) in original_scene_props.items():
+                    if existed:
+                        scene[key] = value
+                    elif key in scene:
+                        del scene[key]
+                for material in list(bpy.data.materials):
+                    if material not in new_materials and material not in temp_materials:
+                        continue
+                    if material.users == 0:
+                        bpy.data.materials.remove(material)
+                for image in new_images:
+                    if image is not None and image.users == 0:
+                        bpy.data.images.remove(image)
+            self.report({"ERROR"}, "CPM material bake failed: " + str(exc))
+            return {"CANCELLED"}
+
+        finally:
+            for material in list(temp_materials):
+                if material.users == 0:
+                    bpy.data.materials.remove(material)
+            if alpha_image is not None and alpha_image.users == 0:
+                bpy.data.images.remove(alpha_image)
+            scene.render.engine = old_engine
+            for key, value in bake_props.items():
+                setattr(bake, key, value)
+            for obj, (hide_viewport, hide_render, hide_set) in hide_before.items():
+                obj.hide_viewport = hide_viewport
+                obj.hide_render = hide_render
+                obj.hide_set(hide_set)
+            for obj in list(context.selected_objects):
+                obj.select_set(False)
+            for obj in selected_before:
+                if obj.name in bpy.context.view_layer.objects:
+                    obj.select_set(True)
+            if active_before is not None and active_before.name in bpy.context.view_layer.objects:
+                context.view_layer.objects.active = active_before
+            if mode_before != "OBJECT" and active_before is not None:
+                try:
+                    mode = "EDIT" if mode_before.startswith("EDIT") else mode_before
+                    bpy.ops.object.mode_set(mode=mode)
+                except RuntimeError:
+                    pass
+
+
+class CPMMaterialBakePanel(Panel):
+    bl_label = "Material Baking"
+    bl_idname = "VIEW3D_PT_cpmproject_material_bake"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "CPM"
+    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text="Bake all CPM element materials into skin.png.")
+        layout.label(text="Original materials remain as Blender backups.")
+        layout.operator(CPMBakeMaterialsToSkin.bl_idname, icon="RENDER_STILL")
+
+
+CLASSES = (
+    CPMBakeMaterialsToSkin,
+    CPMMaterialBakePanel,
+)
+
+
+def register():
+    for cls in CLASSES:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    for cls in reversed(CLASSES):
+        bpy.utils.unregister_class(cls)
