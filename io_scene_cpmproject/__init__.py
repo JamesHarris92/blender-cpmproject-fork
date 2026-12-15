@@ -446,6 +446,9 @@ class CPMElementPropertiesPanel(Panel):
                 ('cpm_root_dup', 'Duplicated Root'),
             ):
                 _draw_cpm_idprop(box, obj, key, label)
+            if any(abs(float(value) - 1.0) > 1e-6 for value in obj.scale):
+                box.operator(element_tools.CPMApplyRootScale.bl_idname, icon='FULLSCREEN_ENTER')
+                box.label(text="Applies uniform scale to all descendant CPM geometry.")
             row = layout.row(align=True)
             row.operator(CPMAddCubeElement.bl_idname, icon='MESH_CUBE', text='Add Cube')
             row.operator(CPMToggleElementVisibility.bl_idname, icon='HIDE_ON', text="Toggle Visibility")
