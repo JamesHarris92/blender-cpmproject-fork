@@ -1,0 +1,35 @@
+{
+  "name": "CPM Remote Loader Smoke Test",
+  "description": "Minimal JSON fixture for the HTTPS template loader integration test.",
+  "cubes": [
+    {
+      "name": "Remote smoke cube",
+      "pos": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "offset": {
+        "x": -1,
+        "y": -1,
+        "z": -1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 2,
+        "y": 2,
+        "z": 2
+      },
+      "u": 0,
+      "v": 0,
+      "mcScale": 0,
+      "mirror": false,
+      "texture": true
+    }
+  ],
+  "args": []
+}
