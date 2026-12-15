@@ -41,12 +41,12 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 ## Latest installable package checkpoint
 
-Source commit: `130977f0d5a748aafce1629967ab1bafeb154431`  
+Source commit: `9c32f358cc37bd41c90943adf7d139621ac468e7`  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49540891256` (source compilation and exact-branch package succeeded)  
-Artifact ID: `16879942713`  
-Artifact: `cpmproject-addon-130977f0d5a748aafce1629967ab1bafeb154431`  
-SHA-256: `9288963a2d17333ef1e0523e86e4a42577f925dd0f88159ca03fc8b51e768e64`
+GitHub Actions run: `49541583045` (source compilation and exact-branch package succeeded)  
+Artifact ID: `16880870533`  
+Artifact: `cpmproject-addon-9c32f358cc37bd41c90943adf7d139621ac468e7`  
+SHA-256: `918bccbd52e3e3b81692fc64549dc7bad1fabf495bbfba623317d45f2b429d28`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
@@ -64,7 +64,7 @@ The current execution environment did not have the previously used Blender 5.3 b
 3. Complete dedicated texture painting and UV authoring parity beyond the new Image Editor/UV Editor handoffs, logical grid controls and pixel-offset operator.
 4. Resolve remaining child base-field coverage, especially explicit CPM `mcScale`, offset/position semantics and complete itemRenderer enum/default coverage.
 5. Investigate and implement correct root scaling and nested-parent scaling/rotated pivot semantics rather than approximating.
-6. Complete known project-file/archive preservation coverage, workspace discoverability, diagnostics/recovery and measured memory/performance checks.
+6. Complete known project-file/archive preservation coverage, workspace discoverability, diagnostics/recovery and measured memory/performance checks. A Model Tree and diagnostics report are implemented but still need Blender runtime verification.
 7. Reconcile every remaining feature-matrix row and run final exact-artifact import/edit/export/fresh-import tests before calling 1.0 complete.
 
 Do not label 1.0 complete while any required matrix feature remains partial, open or unverified.
