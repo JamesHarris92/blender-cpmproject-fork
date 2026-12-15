@@ -450,7 +450,7 @@ class CPMEditFaceUV(Operator):
             for target in ("west", "south", "east", "north", "down", "up"):
                 face_uv[target] = dict(selected)
         else:
-            if self.end_u <= self.start_u or self.end_v <= self.start_v:
+            if not self.auto_uv and (self.end_u <= self.start_u or self.end_v <= self.start_v):
                 self.report({"ERROR"}, "Per-face UV end coordinates must be greater than start coordinates")
                 return {"CANCELLED"}
             face = dict(face_uv.get(direction, {}))
@@ -498,7 +498,7 @@ class CPMEditFaceUV(Operator):
                 [not bool(getattr(face, "hide", False)) for face in obj.data.polygons],
                 separators=(",", ":"))
             obj.data.update()
-        except (TypeError, ValueError, IndexError, OverflowError) as exc:
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
             self.report({"ERROR"}, "Could not apply per-face UV data: " + str(exc))
             return {"CANCELLED"}
         return {"FINISHED"}
