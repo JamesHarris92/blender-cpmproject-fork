@@ -18,6 +18,12 @@ Starting point: Batch 11A handoff and current parity audit.
 - Kept this configuration in Blender add-on preferences, not in the exported `.cpmproject`.
 - Deliberately did not invent friend/player/server identities or overrides: those CPM controls depend on Minecraft runtime identity/network context and have no direct Blender authoring equivalent.
 
+### CPM authoring keymaps
+
+- Added nine configurable Blender keymap entries corresponding to CPM 0.6.28 defaults for supported operations: add cube (Ctrl+N), delete, visibility (V), lock (L), pivot center (I), copy/paste animation frame (Alt+C/Alt+V), and copy/paste animation component (Ctrl+C/Ctrl+V).
+- Bindings are registered in Blender's add-on key configuration, displayed through the standard Keymap UI in add-on preferences, and removed cleanly when the add-on is disabled.
+- CPM camera navigation, mouse gizmos and transform-mode shortcuts are not duplicated because Blender already owns those interactions or no equivalent CPM operator exists.
+
 ## Registration fix discovered during validation
 
 Installing/enabling the exact add-on package exposed an existing registration error in `template_tools.register()`: it iterated `bpy.data.scenes` while Blender runs add-on registration with restricted data access. Removed eager scene iteration; template scene values are initialized lazily by the existing panel/operators. This restores package enablement in Blender 5.3.0.
@@ -48,5 +54,7 @@ Exact package:
 - Complete discoverable workspace and actionable validation/diagnostics.
 - Additional recovery and performance work.
 - Global profile runtime enforcement is not claimed; CPM's original profile checks govern Minecraft model-loading contexts, not Blender project authoring.
+
+Additional verification: nine keymap entries registered in Blender 5.3.0 and were all removed on add-on disable; ZIP package installation/enablement passed after the registration fix.
 
 This is a Batch 11B checkpoint, not 1.0 parity.
