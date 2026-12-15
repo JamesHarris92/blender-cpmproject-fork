@@ -36,7 +36,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## CPM element properties
 - [x] Root `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name` and `nameColor` controls are implemented and exercised through the element inspector/hierarchy fixtures.
-- [~] Child base fields: `texture`, `offset`, `pos`, `rotation`, `size`, `u`, `v`, `color`, `mirror`, `mcScale` (coverage remains incomplete).
+- [~] Child base fields: `texture`, `color`, `pos`, `rotation`, `size`, `u`, `v`, `mirror`, `offset`, `mcScale`. Texture/color and transform/box-size controls exist; U/V/mirror now have a native box-UV dialog that regenerates CPM UVs; offset and `mcScale` authoring remain incomplete, and the new UV dialog awaits Blender runtime verification.
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
@@ -272,7 +272,7 @@ For each feature group:
 - [x] Restore per-face hidden state and refresh UV/visibility baselines.
 - [x] Verify standard, faceUV, and synthetic singleTex paths in Blender 5.3.0.
 - [x] Verify export and fresh-process re-import of Death Claw after UV restoration.
-- [~] Blender Image Editor paint/UV Editor handoffs, editable per-sheet logical UV grids, and CPM-pixel UV offset controls are implemented; dedicated CPM drawing tools and non-destructive material baking remain outstanding, and the new UI smoke is not yet runtime-verified.
+- [~] Blender Image Editor paint/UV Editor handoffs, editable per-sheet logical UV grids, CPM-pixel UV offset, and a native U/V/mirror box-UV dialog are implemented; dedicated CPM drawing tools and non-destructive material baking remain outstanding, and the new UI smoke is not yet runtime-verified.
 
 ## Batch 9A–9C acceptance progress — animation document authoring (Blender 5.3.0)
 - [x] Create a new animation document with unique path, metadata defaults, and configurable initial frame count.
