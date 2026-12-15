@@ -103,6 +103,8 @@ class CPMSafetyPreferences(AddonPreferences):
             box.label(text="Maximum model link: {} KiB".format(values["max_link_size_kib"]))
             box.label(text="Maximum cube count: {}".format(values["max_cube_count"]))
             layout.operator(CPMAddSafetyProfile.bl_idname, text="Create Custom Profile", icon="ADD")
+        from . import keymap_tools
+        keymap_tools.draw_preferences(layout, context)
 
 
 def _addon_preferences(context):
