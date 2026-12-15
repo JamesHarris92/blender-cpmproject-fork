@@ -1179,6 +1179,11 @@ def load(context,
             if not isinstance(data.get('skinSize'), dict):
                 data['skinSize'] = {'x': 64, 'y': 64}
 
+            # CPM 0.6.28 limits editable texture sheets to 8192 pixels per
+            # dimension. Validate every loaded sheet and never silently resize.
+            from . import texture_sheet_tools
+            texture_sheet_tools.validate_and_update_config(scene, data)
+
             # Export editable project-wide settings from Scene custom properties.
             scene = bpy.context.scene
             skin_type = str(scene.get('cpm_skin_type', data.get('skinType', 'default')))
