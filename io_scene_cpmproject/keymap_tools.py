@@ -23,7 +23,7 @@ _addon_keymaps = []
 def _register_keymaps():
     wm = bpy.context.window_manager
     if wm is None or wm.keyconfigs.addon is None:
-        return False
+        return None
     kc = wm.keyconfigs.addon
     km = kc.keymaps.get("3D View")
     if km is None:
