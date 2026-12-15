@@ -24,6 +24,24 @@ def _read_json(value, fallback):
     return parsed if isinstance(parsed, type(fallback)) else fallback
 
 
+def _skin_grid(scene):
+    value = scene.get("cpm_skin_size", (64, 64))
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            value = (64, 64)
+    try:
+        if len(value) < 2:
+            raise ValueError
+        width, height = int(value[0]), int(value[1])
+    except (TypeError, ValueError, IndexError, OverflowError):
+        raise ValueError("CPM UV grid dimensions must contain positive width and height")
+    if width <= 0 or height <= 0:
+        raise ValueError("CPM UV grid dimensions must be positive")
+    return width, height
+
+
 def _sheet_images(scene):
     mapping = _read_json(scene.get("cpm_texture_images", "{}"), {})
     result = {}
@@ -312,10 +330,7 @@ class CPMEditBoxUV(Operator):
         try:
             size_data = source.get("size", {})
             size = [float(size_data[key]) for key in ("x", "y", "z")]
-            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
-            skin_size = [int(skin_size[0]), int(skin_size[1])]
-            if any(value <= 0 for value in skin_size):
-                raise ValueError("CPM UV grid dimensions must be positive")
+            skin_size = list(_skin_grid(context.scene))
             uv = [int(self.u), int(self.v)]
             from . import import_cpmproject
             single_texture = bool(source.get("singleTex", False))
@@ -390,10 +405,9 @@ class CPMEditFaceUV(Operator):
         if isinstance(current, dict) and current:
             return source, dict(current)
         try:
-            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
+            skin_size = _skin_grid(context.scene)
             from . import export_cpmproject
-            extracted = export_cpmproject.extract_face_uv(
-                obj, (int(skin_size[0]), int(skin_size[1])))
+            extracted = export_cpmproject.extract_face_uv(obj, skin_size)
         except (TypeError, ValueError, IndexError, OverflowError):
             extracted = None
         return source, dict(extracted or {})
@@ -479,10 +493,7 @@ class CPMEditFaceUV(Operator):
             face_uv[direction] = face
 
         try:
-            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
-            skin_size = (int(skin_size[0]), int(skin_size[1]))
-            if skin_size[0] <= 0 or skin_size[1] <= 0:
-                raise ValueError("CPM UV grid dimensions must be positive")
+            skin_size = _skin_grid(context.scene)
             from . import import_cpmproject
             source["faceUV"] = face_uv
             obj["cpm_source_json"] = json.dumps(
@@ -524,8 +535,7 @@ class CPMOffsetElementUV(Operator):
     def execute(self, context):
         obj = context.active_object
         try:
-            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
-            width, height = int(skin_size[0]), int(skin_size[1])
+            width, height = _skin_grid(context.scene)
         except (TypeError, ValueError, IndexError, OverflowError):
             width, height = 64, 64
         if width <= 0 or height <= 0:
