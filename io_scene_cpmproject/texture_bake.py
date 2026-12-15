@@ -205,6 +205,7 @@ class CPMBakeMaterialsToSkin(Operator):
         new_images = []
         new_materials = []
         materials_before = set(bpy.data.materials)
+        object_data = {obj: obj.data for obj in objects}
         object_materials = {obj: list(obj.data.materials) for obj in objects}
         object_props = {obj: _snapshot_idprops(obj) for obj in objects}
         plans = []
@@ -213,7 +214,7 @@ class CPMBakeMaterialsToSkin(Operator):
         bake_props = {
             key: getattr(bake, key) for key in (
                 "margin", "use_clear", "use_pass_color",
-                "use_pass_direct", "use_pass_indirect",
+                "use_pass_direct", "use_pass_indirect", "target",
             )
         }
         selected_before = list(context.selected_objects)
@@ -281,6 +282,8 @@ class CPMBakeMaterialsToSkin(Operator):
                 slots = list(obj.data.materials)
                 if not slots:
                     slots = [None]
+                if obj.data.users > 1:
+                    obj.data = obj.data.copy()
                 temp_slots = []
                 for material in slots:
                     temp, principled, output, image_node = _prepare_temp_material(
@@ -389,9 +392,12 @@ class CPMBakeMaterialsToSkin(Operator):
         except (RuntimeError, TypeError, ValueError, KeyError, IndexError, OverflowError) as exc:
             if not committed:
                 for obj, slots in object_materials.items():
-                    obj.data.materials.clear()
-                    for material in slots:
-                        obj.data.materials.append(material)
+                    if obj.data is not object_data[obj]:
+                        obj.data = object_data[obj]
+                    else:
+                        obj.data.materials.clear()
+                        for material in slots:
+                            obj.data.materials.append(material)
                     _restore_idprops(obj, object_props[obj])
                 for key, (existed, value) in original_scene_props.items():
                     if existed:
@@ -401,9 +407,6 @@ class CPMBakeMaterialsToSkin(Operator):
                 for material in list(bpy.data.materials):
                     if material not in materials_before and material.users == 0:
                         bpy.data.materials.remove(material)
-                for image in new_images:
-                    if image is not None and image.users == 0:
-                        bpy.data.images.remove(image)
             self.report({"ERROR"}, "CPM material bake failed: " + str(exc))
             return {"CANCELLED"}
 
@@ -411,7 +414,11 @@ class CPMBakeMaterialsToSkin(Operator):
             for material in list(temp_materials):
                 if material.users == 0:
                     bpy.data.materials.remove(material)
-            if alpha_image is not None and alpha_image.users == 0:
+            if not committed:
+                for image in new_images:
+                    if image is not None and image.name in bpy.data.images and image.users == 0:
+                        bpy.data.images.remove(image)
+            if alpha_image is not None and alpha_image.name in bpy.data.images and alpha_image.users == 0:
                 bpy.data.images.remove(alpha_image)
             scene.render.engine = old_engine
             for key, value in bake_props.items():
