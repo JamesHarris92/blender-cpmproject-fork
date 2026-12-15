@@ -19,7 +19,7 @@ assert "FINISHED" in bpy.ops.preferences.addon_install(filepath=addon_zip, overw
 assert "FINISHED" in bpy.ops.preferences.addon_enable(module="blender_cpmproject_addon")
 
 try:
-    from blender_cpmproject_addon.io_scene_cpmproject import import_cpmproject, export_cpmproject
+    from blender_cpmproject_addon.io_scene_cpmproject import import_cpmproject, export_cpmproject, project_lifecycle
     scene = bpy.context.scene
     bpy.ops.mesh.primitive_cube_add(size=1, location=(100, 0, 0))
     user_object = bpy.context.object
@@ -33,11 +33,14 @@ try:
     preferences = bpy.context.preferences.addons["blender_cpmproject_addon"].preferences
     assert len(preferences.recent_projects) == 1
     assert preferences.recent_projects[0].filepath == fixture
+    assert not project_lifecycle.project_is_dirty(bpy.context)
     old_import_id = str(scene["cpm_import_id"])
     old_skin_image = str(scene.get("cpmproject_skin_image", ""))
     assert old_skin_image and bpy.data.images.get(old_skin_image) is not None
     assert sum(1 for obj in scene.objects if obj.get("cpm_import_id") == old_import_id) > 100
 
+    scene.cpm_description_name_ui = "Unsaved Description Change"
+    assert project_lifecycle.project_is_dirty(bpy.context)
     result = bpy.ops.minecraft.new_cpmproject("EXEC_DEFAULT", skin_type="default")
     assert "FINISHED" in result, result
     classic_id = str(scene["cpm_import_id"])
@@ -57,10 +60,18 @@ try:
     assert "FINISHED" in result, result
     assert scene["cpmproject_last_filepath"] == classic_path
     assert scene["cpmproject_name"] == os.path.basename(classic_path)
+    assert not project_lifecycle.project_is_dirty(bpy.context)
     result = bpy.ops.minecraft.save_cpmproject("EXEC_DEFAULT")
     assert "FINISHED" in result, result
     assert len(preferences.recent_projects) == 2
     assert preferences.recent_projects[0].filepath == classic_path
+    assert not project_lifecycle.project_is_dirty(bpy.context)
+    classic_arm = next(obj for obj in scene.objects if obj.get("cpm_root_id") == "left_arm" and obj.get("cpm_import_id") == scene["cpm_import_id"])
+    classic_arm.location.x += 0.5
+    assert project_lifecycle.project_is_dirty(bpy.context)
+    result = bpy.ops.minecraft.save_cpmproject("EXEC_DEFAULT")
+    assert "FINISHED" in result, result
+    assert not project_lifecycle.project_is_dirty(bpy.context)
     with zipfile.ZipFile(classic_path) as archive:
         config = json.loads(archive.read("config.json"))
         assert config["skinType"] == "default"
