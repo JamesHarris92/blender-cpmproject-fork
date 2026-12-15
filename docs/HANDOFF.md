@@ -43,10 +43,10 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 Latest implementation source: CopyTransform editor `76bf72c772104bb0aa56f1f75965939df2638ab8`; preview refresh `63ae7910923599cf178708006faca3fb450e0760`; unknown-field test `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; offset/MC Scale remain included  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49545981438` (source and regression-script syntax compilation plus exact-branch package succeeded)  
-Artifact ID: `16881203450`  
-Artifact: `cpmproject-addon-008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`  
-SHA-256: `dc3529df1cd345d28abb59facfb44319ecb45921fb37954f4fa6df149293d029`
+GitHub Actions run: `49546340217` (source and regression-script syntax compilation plus exact-branch package succeeded)  
+Artifact ID: `16883215773`  
+Artifact: `cpmproject-addon-201222fe760cbc63a10c5ab70ec70c69b5450c1f`  
+SHA-256: `0b69b91c5b655d84b0489d6a4a6a62da38463149d50b98739df3e9f6dd7b998c`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
