@@ -98,7 +98,13 @@ try:
     assert bpy.data.images.get(old_icon_name) is None
     icon_image = bpy.data.images[icon_name]
     assert tuple(icon_image.size) == (256, 256)
+    icon_path_before = icon_image.filepath_raw
+    icon_format_before = icon_image.file_format
     icon_image.pixels[0:4] = (0.0, 1.0, 0.0, 1.0)
+    skin_image = bpy.data.images[str(scene["cpmproject_skin_image"])]
+    skin_path_before = skin_image.filepath_raw
+    skin_format_before = skin_image.file_format
+    skin_image.pixels[0:4] = (0.75, 0.25, 0.5, 1.0)
 
     try:
         result = bpy.ops.minecraft.import_cpm_description_icon(
@@ -120,6 +126,10 @@ try:
         assert exported_description["cam"]["pos"] == {"x": 10.0, "y": 11.0, "z": 12.0}
         assert exported_description["unknownFutureField"] == {"keep": True}
         assert "desc_icon.png" in archive.namelist()
+        assert icon_image.filepath_raw == icon_path_before
+        assert icon_image.file_format == icon_format_before
+        assert skin_image.filepath_raw == skin_path_before
+        assert skin_image.file_format == skin_format_before
         icon_bytes = archive.read("desc_icon.png")
         assert struct.unpack(">II", icon_bytes[16:24]) == (256, 256)
 
