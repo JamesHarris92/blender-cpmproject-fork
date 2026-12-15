@@ -43,10 +43,10 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 Latest implementation source: CopyTransform editor `76bf72c772104bb0aa56f1f75965939df2638ab8`; preview refresh `63ae7910923599cf178708006faca3fb450e0760`; unknown-field test `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; offset/MC Scale remain included  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49547308777` (source and regression-script syntax compilation plus exact-branch package succeeded)  
-Artifact ID: `16883485017`  
-Artifact: `cpmproject-addon-3cddaf1034e5738296c5f94e4c0f91cf86fcd9c2`  
-SHA-256: `a2d4ee5144ee88bb3f7a99ca245bb60956b06a91dbe262b9a37fe3d7c166b646`
+GitHub Actions run: `49548824327` (source and regression-script syntax compilation plus exact-branch package succeeded)  
+Artifact ID: `16883705956`  
+Artifact: `cpmproject-addon-0a65b57f9e2997e50ff5e2a467b645fe04b53b4a`  
+SHA-256: `7eb9fb4ef5e688ba6dbba335a1fc9a4db1e45f7d0f873c33bca3b125354a99cc`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
@@ -63,7 +63,7 @@ The current execution environment did not have the previously used Blender 5.3 b
 2. Implement and test non-destructive baking from editable Blender materials/nodes to CPM-supported texture sheets.
 3. Complete dedicated texture painting and UV authoring parity beyond the new Image Editor/UV Editor handoffs, logical grid controls and pixel-offset operator.
 4. Run Blender regression for the new offset, MC Scale, itemRenderer and UV authoring controls; only the operator implementations and syntax checks are currently verified.
-5. Investigate and implement correct root scaling and nested-parent scaling/rotated pivot semantics rather than approximating.
+5. Uniform root scaling now has a dedicated apply/bake operation; investigate nested-parent scaling and rotated pivot semantics rather than approximating.
 6. Complete known project-file/archive preservation coverage, workspace discoverability, diagnostics/recovery and measured memory/performance checks. A Model Tree and diagnostics report are implemented but still need Blender runtime verification.
 7. Reconcile every remaining feature-matrix row and run final exact-artifact import/edit/export/fresh-import tests before calling 1.0 complete.
 
