@@ -144,9 +144,10 @@ Implemented:
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
 - Latest implementation source commit: `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; CopyTransform preview refresh: `63ae7910923599cf178708006faca3fb450e0760`.
-- Latest root-scale regression test commit: `0a65b57f9e2997e50ff5e2a467b645fe04b53b4a`; GitHub Actions run `49548824327` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
+- Latest nested-parent scale fixture commit: `6a6bfb2f0e0115f6e4dd580d7edfcc589937d5ba`; diagnostics baseline commit: `851c584eef1459b112a5c1ddd9fac871d2315e08`.
+- GitHub Actions run `49549836192` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16883705956`; artifact package SHA-256: `7eb9fb4ef5e688ba6dbba335a1fc9a4db1e45f7d0f873c33bca3b125354a99cc`.
+- Latest artifact ID: `16884171419`; artifact package SHA-256: `8b700136e218caf811cedce33482b86fc32ce0e41ef6c56480f64518402d68d5`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -190,6 +191,14 @@ Implemented:
 - Handles nested descendants, helper objects and shared meshes. Rejects nonuniform/negative/zero scale, unsupported cube topology, active modifiers and shape-key meshes.
 - Added smoke coverage for scaling a root, preserving a separate unsaved position delta, source-field/mesh scaling, faceUV preservation, export round-trip, and nonuniform-scale rejection.
 - Nested child-parent scale application remains a separate limitation.
+
+## Nested-parent CPM scale authoring — 2026-12-15
+
+- Extended the existing CPM mesh/render scale apply operator to support parent elements with nested children.
+- Added a typed scale dialog for CPM `scale` (meshScale) and `rscale` vectors, with finite/range checks and an apply action that updates Blender scale plus `cpm_import_scale` baseline.
+- This keeps parent scaling represented as explicit CPM fields; the exporter still rejects arbitrary manual object-scale deltas on parents that have not been applied through the CPM scale controls.
+- Diagnostics now distinguishes an applied CPM parent scale baseline from an untracked Blender scale edit.
+- Added a nested-cube fixture that applies a parent meshScale of 2 and verifies parent scale/rscale plus child-local position survive export.
 
 ## Remaining Batch 11B
 
