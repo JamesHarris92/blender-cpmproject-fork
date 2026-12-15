@@ -41,12 +41,12 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 ## Latest installable package checkpoint
 
-Latest implementation commits: offset/MC Scale `31d88f6ea6078e14461e972158477ebc1e6dca06`; importer `4ef51fe911e8c45298c8f502718af6f55717c9a9`; inspector `d1b948ff500567a3923476519801ce08ba650e4b`  
+Latest implementation source: CopyTransform editor `76bf72c772104bb0aa56f1f75965939df2638ab8`; preview refresh `63ae7910923599cf178708006faca3fb450e0760`; unknown-field test `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; offset/MC Scale remain included  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49544729270` (source and regression-script syntax compilation plus exact-branch package succeeded)  
-Artifact ID: `16882460875`  
-Artifact: `cpmproject-addon-8d0baf29983cf3c8d46a478f968c2fcaceb17e33`  
-SHA-256: `3ac4844e9029464a57f60ab7d3e8970e780a2e139dc6eafe022c0a172697eae7`
+GitHub Actions run: `49545981438` (source and regression-script syntax compilation plus exact-branch package succeeded)  
+Artifact ID: `16881203450`  
+Artifact: `cpmproject-addon-008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`  
+SHA-256: `dc3529df1cd345d28abb59facfb44319ecb45921fb37954f4fa6df149293d029`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
