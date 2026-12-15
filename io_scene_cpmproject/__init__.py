@@ -19,6 +19,7 @@ from . import safety_profiles
 from . import keymap_tools
 from . import project_lifecycle
 from . import description_tools
+from . import texture_animation_tools
 
 import importlib
 importlib.reload(import_cpmproject)
@@ -30,6 +31,7 @@ importlib.reload(safety_profiles)
 importlib.reload(keymap_tools)
 importlib.reload(project_lifecycle)
 importlib.reload(description_tools)
+importlib.reload(texture_animation_tools)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -95,6 +97,7 @@ class ImportCPMProject(Operator, ImportHelper):
                 context.scene["cpmproject_name"] = os.path.basename(self.filepath)
                 context.scene["cpmproject_is_new"] = False
                 project_lifecycle.record_recent_project(context, self.filepath)
+                texture_animation_tools.load_from_scene(context.scene)
                 project_lifecycle.mark_project_clean(context)
             return result
         except Exception as exc:
@@ -2985,6 +2988,7 @@ class ExportCPMProject(Operator, ExportHelper):
             _cpm_restore_animation_test_transforms(context.scene, clear=False)
             context.scene.frame_set(context.scene.frame_current)
             context.view_layer.update()
+            texture_animation_tools.sync_to_scene(context.scene)
             result = export_cpmproject.load(context, **args)
             if "FINISHED" in result:
                 context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
@@ -3453,11 +3457,13 @@ def register():
     keymap_tools.register()
     project_lifecycle.register()
     description_tools.register()
+    texture_animation_tools.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    texture_animation_tools.unregister()
     description_tools.unregister()
     project_lifecycle.unregister()
     keymap_tools.unregister()
