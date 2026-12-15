@@ -86,6 +86,29 @@ try:
         assert "8192" in str(exc)
     assert tuple(oversized.size) == (8193, 1)
 
+    # Pixel-space UV offset maps U right and CPM V down in Blender's UV space.
+    mesh = bpy.data.meshes.new("CPM_UV_Offset_Test_Mesh")
+    mesh.from_pydata(
+        [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
+        [], [(0, 1, 2, 3)])
+    mesh.update()
+    uv_layer = mesh.uv_layers.new(name="CPM UV")
+    for loop in uv_layer.data:
+        loop.uv = (0.25, 0.5)
+    obj = bpy.data.objects.new("CPM_UV_Offset_Test", mesh)
+    scene.collection.objects.link(obj)
+    obj["cpm_import_id"] = "uv-offset-test"
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    scene["cpm_skin_size"] = [64, 64]
+    result = bpy.ops.minecraft.offset_cpm_element_uv(
+        "EXEC_DEFAULT", delta_u=2, delta_v=3)
+    assert "FINISHED" in result, result
+    assert abs(uv_layer.data[0].uv.x - (0.25 + 2 / 64)) < 1e-6
+    assert abs(uv_layer.data[0].uv.y - (0.5 - 3 / 64)) < 1e-6
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+
     # Export validation rejects bad sheets before a destination is replaced.
     scene["cpm_texture_images"] = json.dumps({"cape": cape.name})
     scene["cpm_texture_settings"] = json.dumps({"cape": {"customGridSize": True}})
