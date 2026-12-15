@@ -326,8 +326,13 @@ class CPMBakeMaterialsToSkin(Operator):
                         _temp.node_tree.links.remove(link)
                     emission = _temp.node_tree.nodes.new("ShaderNodeEmission")
                     if alpha_links:
+                        combine = _temp.node_tree.nodes.new("ShaderNodeCombineColor")
+                        combine.mode = "RGB"
+                        for channel in ("Red", "Green", "Blue"):
+                            _temp.node_tree.links.new(
+                                alpha_links[0].from_socket, combine.inputs[channel])
                         _temp.node_tree.links.new(
-                            alpha_links[0].from_socket, emission.inputs["Color"])
+                            combine.outputs["Color"], emission.inputs["Color"])
                     else:
                         alpha = float(alpha_socket.default_value)
                         emission.inputs["Color"].default_value = (alpha, alpha, alpha, 1.0)
@@ -381,7 +386,10 @@ class CPMBakeMaterialsToSkin(Operator):
 
             scene["cpmproject_skin_image"] = color_image.name
             scene["cpm_skin_pixel_hash"] = ""
-            color_image.pack()
+            try:
+                color_image.pack()
+            except RuntimeError as pack_error:
+                self.report({"WARNING"}, "Baked image could not be packed automatically: " + str(pack_error))
             committed = True
             self.report({"INFO"}, "Baked {} CPM elements into {}x{} skin texture".format(
                 len(objects), width, height))
