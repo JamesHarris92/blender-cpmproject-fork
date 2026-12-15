@@ -6,6 +6,8 @@ from bpy.props import EnumProperty
 from bpy.types import Operator
 
 
+_COPY_STORE_ITEM_CACHE = []
+
 SLOTS = (
     ("left_hand", "Left Hand", "Attach to the left hand"),
     ("right_hand", "Right Hand", "Attach to the right hand"),
@@ -192,7 +194,8 @@ def _copy_transform_store_items(self, context):
         ("CLEAR", "Remove Copy Transform", "Remove the copyTransform effect"),
     ]
     if context is None or context.scene is None:
-        return items
+        _COPY_STORE_ITEM_CACHE[:] = items
+        return _COPY_STORE_ITEM_CACHE
     import_id = str(context.scene.get("cpm_import_id", ""))
     grouped = {}
     for obj in context.scene.objects:
@@ -213,7 +216,8 @@ def _copy_transform_store_items(self, context):
         if len(names) > 1:
             label += " ({} matches)".format(len(names))
         items.append((str(store_id), label, "Copy transforms from " + ", ".join(names)))
-    return items
+    _COPY_STORE_ITEM_CACHE[:] = items
+    return _COPY_STORE_ITEM_CACHE
 
 
 class CPMEditCopyTransform(Operator):
