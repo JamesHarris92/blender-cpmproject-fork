@@ -94,8 +94,11 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 - Unknown project property fields remain preserved through edits and export.
 
 **11B (remaining parity work):**
-- CPM global/friend/player/server safety-profile editing and keybind settings where meaningful inside Blender.
-- New classic/slim model and project lifecycle (open/recent/save/save-as/export options), description/icon authoring workflow and unsaved-change protection.
+- [~] Global OFF/LOW/MEDIUM/HIGH and editable custom safety profiles in Blender add-on preferences; Minecraft friend/player/server overrides remain runtime-specific.
+- [~] Nine configurable Blender-native CPM authoring keymaps for supported geometry, visibility, lock, pivot and animation copy/paste operations.
+- [~] New classic/slim project creation with six vanilla roots and editable 64x64 skin, plus replacement cleanup that preserves unrelated scene objects; open/recent/save/save-as and dirty-state lifecycle remain.
+- Complete global safety-profile and keybind parity beyond the implemented Blender-native subset.
+- Remaining project lifecycle: open/recent/save/save-as/export state, description/icon authoring workflow and unsaved-change protection.
 - A discoverable Blender-native workspace for model tree, properties, texture/UV, animation, templates, tags, settings, validation and export.
 - Complete actionable validation/diagnostics and recovery behavior, plus measured optimization of import/export, redraw and memory.
 - Release gates and package/handoff; Android device validation remains the user's device-side test and must not be inferred from desktop results.
