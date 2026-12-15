@@ -41,12 +41,12 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 ## Latest installable package checkpoint
 
-Implementation source commit: `b1975a3c26820826e2dc01faddba29c2de7b0699`  
+Latest implementation commits: offset/MC Scale `31d88f6ea6078e14461e972158477ebc1e6dca06`; importer `4ef51fe911e8c45298c8f502718af6f55717c9a9`; inspector `d1b948ff500567a3923476519801ce08ba650e4b`  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49543264750` (source and regression-script syntax compilation plus exact-branch package succeeded)  
-Artifact ID: `16881790289`  
-Artifact: `cpmproject-addon-93f829c8275f0a1edacb63b3b545089ff4c139a1`  
-SHA-256: `df47a890cda297af3cba14493682a3a5c1c6eca11f95ebc411c00794c6a2c7e2`
+GitHub Actions run: `49544372028` (source and regression-script syntax compilation plus exact-branch package succeeded)  
+Artifact ID: `16881716341`  
+Artifact: `cpmproject-addon-895e41cc9949388a690796738cc717850aeb6592`  
+SHA-256: `a7ee67245199cc20da344f705887d78ed883ec8d79f656747297f6dffc0b28de`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
@@ -62,7 +62,7 @@ The current execution environment did not have the previously used Blender 5.3 b
 1. Run the latest package in Blender 5.3.0 with the supplied Death Claw fixture and all Batch 11B smoke scripts; fix runtime issues before accepting the new UI.
 2. Implement and test non-destructive baking from editable Blender materials/nodes to CPM-supported texture sheets.
 3. Complete dedicated texture painting and UV authoring parity beyond the new Image Editor/UV Editor handoffs, logical grid controls and pixel-offset operator.
-4. Resolve remaining child base-field coverage, especially explicit CPM `mcScale`, offset/position semantics and complete itemRenderer enum/default coverage.
+4. Run Blender regression for the new offset, MC Scale, itemRenderer and UV authoring controls; only the operator implementations and syntax checks are currently verified.
 5. Investigate and implement correct root scaling and nested-parent scaling/rotated pivot semantics rather than approximating.
 6. Complete known project-file/archive preservation coverage, workspace discoverability, diagnostics/recovery and measured memory/performance checks. A Model Tree and diagnostics report are implemented but still need Blender runtime verification.
 7. Reconcile every remaining feature-matrix row and run final exact-artifact import/edit/export/fresh-import tests before calling 1.0 complete.
