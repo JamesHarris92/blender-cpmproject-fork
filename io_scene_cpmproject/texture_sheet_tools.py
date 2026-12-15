@@ -2,7 +2,7 @@
 import json
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty
 from bpy.types import Operator, Panel
 
 
@@ -214,6 +214,7 @@ class CPMOpenTextureSheet(Operator):
         items=tuple((key, label, "") for key, label, _size, _w, _h in SHEETS),
         default="skin",
     )
+    uv_edit: BoolProperty(name="Open UV Editor", default=False, options={"HIDDEN"})
 
     def execute(self, context):
         image = _sheet_images(context.scene).get(self.sheet)
@@ -223,8 +224,57 @@ class CPMOpenTextureSheet(Operator):
         if context.area is None:
             self.report({"ERROR"}, "Open this command from a Blender editor area")
             return {"CANCELLED"}
+        if self.uv_edit:
+            obj = context.active_object
+            if obj is not None and obj.type == "MESH" and obj.mode != "EDIT":
+                if context.view_layer.objects.active is not obj:
+                    context.view_layer.objects.active = obj
+                try:
+                    bpy.ops.object.mode_set(mode="EDIT")
+                except RuntimeError:
+                    self.report({"ERROR"}, "Could not enter mesh Edit Mode for UV editing")
+                    return {"CANCELLED"}
         context.area.type = "IMAGE_EDITOR"
+        if self.uv_edit:
+            context.area.ui_type = "UV"
         context.area.spaces.active.image = image
+        return {"FINISHED"}
+
+
+class CPMOffsetElementUV(Operator):
+    bl_idname = "minecraft.offset_cpm_element_uv"
+    bl_label = "Offset CPM Element UV"
+    bl_options = {"REGISTER", "UNDO"}
+
+    delta_u: IntProperty(name="U Offset (pixels)", default=0)
+    delta_v: IntProperty(name="V Offset (pixels)", default=0)
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and obj.data.uv_layers.active is not None)
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self, width=320)
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
+            width, height = int(skin_size[0]), int(skin_size[1])
+        except (TypeError, ValueError, IndexError, OverflowError):
+            width, height = 64, 64
+        if width <= 0 or height <= 0:
+            self.report({"ERROR"}, "CPM UV grid dimensions must be positive")
+            return {"CANCELLED"}
+        uv_data = obj.data.uv_layers.active.data
+        du = float(self.delta_u) / width
+        dv = float(self.delta_v) / height
+        for loop in uv_data:
+            loop.uv.x += du
+            loop.uv.y -= dv
+        obj.data.update()
         return {"FINISHED"}
 
 
@@ -269,8 +319,14 @@ class CPMTextureSheetsPanel(Panel):
             row = box.row(align=True)
             grid_op = row.operator(CPMEditTextureGrid.bl_idname, text="Edit UV Grid", icon="UV")
             grid_op.sheet = sheet
-            image_op = row.operator(CPMOpenTextureSheet.bl_idname, text="Edit Image", icon="IMAGE")
+            image_op = row.operator(CPMOpenTextureSheet.bl_idname, text="Paint", icon="BRUSH_DATA")
             image_op.sheet = sheet
+            uv_op = row.operator(CPMOpenTextureSheet.bl_idname, text="Edit UVs", icon="UV")
+            uv_op.sheet = sheet
+            uv_op.uv_edit = True
+        selected = context.active_object
+        if selected is not None and selected.type == "MESH" and selected.get("cpm_import_id"):
+            layout.operator(CPMOffsetElementUV.bl_idname, icon="TRANSFORM_MOVE")
         layout.operator(CPMValidateTextureSheets.bl_idname, icon="CHECKMARK")
 
 
@@ -278,6 +334,7 @@ CLASSES = (
     CPMValidateTextureSheets,
     CPMEditTextureGrid,
     CPMOpenTextureSheet,
+    CPMOffsetElementUV,
     CPMTextureSheetsPanel,
 )
 
