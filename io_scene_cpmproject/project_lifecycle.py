@@ -56,6 +56,8 @@ def _text_digest(text_block):
 
 def _project_signature(context):
     scene = context.scene
+    from . import texture_animation_tools
+    texture_animation_tools.sync_to_scene(scene)
     import_id = str(scene.get("cpm_import_id", ""))
     if not import_id:
         return ""
@@ -453,6 +455,8 @@ class CPMNewProject(Operator):
                 raise RuntimeError("CPM project initializer did not finish")
             current_import_id = str(scene.get("cpm_import_id", ""))
             _remove_previous_project(scene, previous, current_import_id)
+            from . import texture_animation_tools
+            texture_animation_tools.load_from_scene(scene)
 
             # Set defaults for optional documents that are absent from a blank project.
             defaults = {
