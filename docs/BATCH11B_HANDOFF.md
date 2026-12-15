@@ -25,7 +25,7 @@ Starting point: Batch 11A handoff and current parity audit.
 - Save writes to the last opened/exported path, and falls back to the Save As file selector for a new project.
 - New-project creation resets the current path so the first Save opens Save As.
 - Recent projects are persisted in add-on preferences (up to 10, deduplicated by absolute path) and shown in the CPM workspace. Open Recent uses the same replace/cleanup path as normal Open; entries can be removed.
-- Open and New show a replacement confirmation whenever a CPM project is loaded. This is conservative replacement protection, not exact dirty-state detection; detecting unsaved edits remains open.
+- Open, Open Recent and New compare current authorable CPM state with the saved fingerprint and ask for confirmation only when changes are detected; invalid/unreadable state is treated as dirty.
 - New Classic/Slim project test passed against the Death Claw fixture: six vanilla roots, 64x64 white editable skin, classic 4-unit and slim 3-unit arm widths, export/re-import config checks, and preservation of an unrelated Blender object.
 - Replacing a loaded project removed old CPM objects, old skin image, and stale project data without deleting unrelated scene objects.
 
