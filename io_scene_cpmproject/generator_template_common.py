@@ -43,7 +43,7 @@ def _apply_template_values(cube, args, tex_value):
     data = copy.deepcopy(cube)
     color = str(data.get('color', 'ffffff'))
     for name, value in args.items():
-        if isinstance(value, str) and color == '\${' + name + '}$':
+        if isinstance(value, str) and color == '$' + '{' + name + '}$':
             data['color'] = value.lstrip('#')
     if isinstance(tex_value, dict):
         ts = int(tex_value.get('ts', 0) or 0)
