@@ -32,11 +32,11 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] CPM cube face topology/winding and per-face UV rotation are preserved for supported six-quad cubes; geometry commit rejects topology changes instead of silently converting them.
 - [x] Root groups and texture-sheet association; all 12 known CPM root types passed sheet-assignment fixtures.
 - [x] Non-cube geometry / unsupported mesh reporting (topology, modifiers, Edit Mode vertex edits, and unsupported root scaling fail clearly rather than being silently lost).
-- [~] Root and nested position/rotation edits round-trip. A native Apply Root Scale operation bakes positive uniform root scale into descendant positions, sizes, offsets, MC Scale and preserved per-face UVs; nonuniform root scale and scaling a nested child parent remain guarded, and the new operation awaits Blender runtime verification.
+- [~] Root and nested position/rotation edits round-trip. Native Apply Root Scale bakes positive uniform root scale into descendant positions, sizes, offsets, MC Scale and preserved per-face UVs. A typed CPM mesh/render scale editor now supports parent elements with nested children by updating the explicit CPM scale baseline; arbitrary parent object-scale deltas and nonuniform root scale remain guarded, with new operations awaiting Blender runtime verification.
 
 ## CPM element properties
 - [x] Root `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name` and `nameColor` controls are implemented and exercised through the element inspector/hierarchy fixtures.
-- [~] Child base fields: `texture`, `color`, `pos`, `rotation`, `size`, `u`, `v`, `mirror`, `offset`, `mcScale`. Texture/color, transform/box-size, U/V/mirror, offset and MC Scale now have Blender-native controls; offset and MC Scale use CPM coordinate/geometry rules, but the new authoring operators still need exact-artifact Blender 5.3 regression.
+- [~] Child base fields: `texture`, `color`, `pos`, `rotation`, `size`, `u`, `v`, `mirror`, `offset`, `mcScale`, `scale`, `rscale`. Texture/color, transform/box-size, U/V/mirror, offset, MC Scale and explicit mesh/render scale now have typed Blender controls, including for nested parents; new authoring operators still need exact-artifact Blender 5.3 regression.
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers. A typed element dialog now edits texture enablement, textureSize, singleTex, recolor, glow and RGB color, regenerating UVs when box/singleTex mode changes; new dialog regression awaits Blender runtime.
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON). Texture/singleTex/recolor/glow/color now have a typed dialog with material-preview refresh; hidden/extrude remain direct inspector fields.
@@ -179,7 +179,7 @@ For each feature group:
 - [x] Export is written in the destination directory, reopened and validated, then atomically replaces the destination; failed validation leaves the previous destination intact.
 - [x] CPM default `removeArmorOffset` behavior follows whether duplicated roots exist.
 - [x] Real Death Claw regression on exact Batch 6 CI artifact: 170 objects, 223 Actions, 150 Text datablocks, 3 images, 3 materials; all non-directory archive payloads retained; config and editable JSON semantically identical; all other payloads byte-identical.
-- [x] Synthetic fixtures cover custom roots, duplicate IDs, repeated-import isolation, new properties, default-property preservation, scalar types, animation isolation, mesh edit guard, uniform root scale application/nonuniform guard, skin type, archive safety, config validation, atomic export, and icon sizing.
+- [x] Synthetic fixtures cover custom roots, duplicate IDs, repeated-import isolation, new properties, default-property preservation, scalar types, animation isolation, mesh edit guard, uniform root scale application/nonuniform guard, explicit parent scale with nested child export, skin type, archive safety, config validation, atomic export, and icon sizing.
 - [x] Nested root/child/grandchild position and rotation edits round-trip; nested-parent scaling is rejected until CPM parity is verified.
 - [x] Description, tag, template, animation-encoding, and animation document schemas are validated on export; malformed documents are rejected before replacing the destination.
 - [x] Edited entity/scalingEx values are range-checked, first-person hand vectors are finite-checked, and empty settings JSON clears optional config objects.
@@ -238,7 +238,7 @@ For each feature group:
 - [x] Verify non-unit dimensions (2 × 3 × 4) in exported config.json.
 - [x] Install exact CI artifact through Blender Preferences, enable add-on, import Death Claw, create element, export, and re-import in a fresh Blender process.
 - [x] Verify created element appears once in exported hierarchy and survives re-import under the selected parent.
-- [~] Arbitrary Edit Mode topology/vertex authoring, rotated/scaled pivot editing and nonuniform/nested-parent scale semantics remain unsupported; positive uniform root scale now has a dedicated bake/apply path.
+- [~] Arbitrary Edit Mode topology/vertex authoring, rotated/scaled pivot editing, nonuniform root scale and arbitrary untracked parent object-scale deltas remain unsupported; positive uniform root scale and explicit CPM mesh/render scaling on nested parents have dedicated apply paths.
 - [ ] Android install/runtime/performance tests are deferred to user device testing.
 
 ## Batch 7E acceptance — rectangular CPM geometry editing (Blender 5.3.0)
