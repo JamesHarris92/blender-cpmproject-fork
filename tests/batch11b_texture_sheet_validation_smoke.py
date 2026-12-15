@@ -48,6 +48,19 @@ try:
     assert config["elytraSize"] == {"x": 64, "y": 32}
     assert any("custom UV grid" in message for message in messages)
 
+    # Native UV-grid dialog/operator edits logical dimensions and custom-grid state.
+    source_name = "CPM_Texture_Grid_Test"
+    source_text = bpy.data.texts.new(source_name)
+    source_text.write(json.dumps(config))
+    scene["cpmproject_source_text"] = source_name
+    result = bpy.ops.minecraft.edit_cpm_texture_grid(
+        "EXEC_DEFAULT", sheet="cape", grid_x=64, grid_y=32, custom_grid=True)
+    assert "FINISHED" in result, result
+    edited_config = json.loads(source_text.as_string())
+    assert edited_config["capeSize"] == {"x": 64, "y": 32}
+    edited_settings = json.loads(scene["cpm_texture_settings"])
+    assert edited_settings["cape"]["customGridSize"] is True
+
     # Aspect mismatch is rejected without changing the image or grid.
     scene["cpm_texture_settings"] = json.dumps({
         "skin": {"customGridSize": True},
