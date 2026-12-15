@@ -133,10 +133,11 @@ Implemented:
 
 ### Verification boundary
 
-- Latest source commit: `9c32f358cc37bd41c90943adf7d139621ac468e7`; GitHub Actions run `49541583045` passed source compilation and exact-branch packaging.
-- Downloaded exact package ZIP integrity passed; local Python compileall passed.
-- Latest artifact ID: `16880870533`; package SHA-256: `918bccbd52e3e3b81692fc64549dc7bad1fabf495bbfba623317d45f2b429d28`.
-- The animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts have been added but have not been run against Blender in this execution environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
+- Latest implementation source commit: `7072d8b94eaf01a969b143e9dcbf50fab0f31927`.
+- GitHub Actions run `49541985205` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on workflow commit `552c69a2dbc2d490ddd2ef61b28b7462b931a9e9`.
+- Downloaded exact package ZIP integrity passed.
+- Latest artifact ID: `16880431813`; artifact package SHA-256: `cef020c84c6139843e7db2fd39020d67a295e4f9236708a75acc8d3ddc4c44c7`.
+- Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Remaining Batch 11B
 
