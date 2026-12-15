@@ -271,6 +271,34 @@ class CPMNewProject(Operator):
                     pass
 
 
+class CPMSaveProject(Operator):
+    """Save to the last opened/exported path, or open Save As for a new project."""
+    bl_idname = "minecraft.save_cpmproject"
+    bl_label = "Save CPM Project"
+    bl_options = {"REGISTER"}
+
+    def execute(self, context):
+        scene = context.scene
+        filepath = str(scene.get("cpmproject_last_filepath", "") or "")
+        if not filepath:
+            return bpy.ops.minecraft.export_cpmproject("INVOKE_DEFAULT")
+        directory = os.path.dirname(filepath) or os.getcwd()
+        if not os.path.isdir(directory):
+            self.report({"WARNING"}, "The previous project folder is unavailable; choose a new save location")
+            return bpy.ops.minecraft.export_cpmproject("INVOKE_DEFAULT")
+        try:
+            from . import export_cpmproject
+            result = export_cpmproject.load(context, filepath=filepath)
+            if "FINISHED" in result:
+                scene["cpmproject_name"] = os.path.basename(filepath)
+                scene["cpmproject_is_new"] = False
+                self.report({"INFO"}, "Saved " + os.path.basename(filepath))
+            return result
+        except Exception as exc:
+            self.report({"ERROR"}, "CPM save failed: " + str(exc)[:240])
+            return {"CANCELLED"}
+
+
 class CPMProjectLifecyclePanel(Panel):
     bl_label = "Project"
     bl_idname = "VIEW3D_PT_cpmproject_lifecycle"
@@ -286,6 +314,11 @@ class CPMProjectLifecyclePanel(Panel):
         layout.label(text="Project: " + (
             str(scene.get("cpmproject_name", "Loaded CPM model"))
             if has_project else "No CPM project loaded"))
+        layout.operator("minecraft.import_cpmproject", text="Open CPM Project", icon="FILE_FOLDER")
+        row = layout.row(align=True)
+        row.enabled = has_project
+        row.operator(CPMSaveProject.bl_idname, text="Save", icon="FILE_TICK")
+        row.operator("minecraft.export_cpmproject", text="Save As", icon="FILE")
         row = layout.row(align=True)
         op = row.operator(CPMNewProject.bl_idname, text="Classic", icon="OUTLINER_OB_ARMATURE")
         op.skin_type = "default"
@@ -293,7 +326,7 @@ class CPMProjectLifecyclePanel(Panel):
         op.skin_type = "slim"
 
 
-CLASSES = (CPMNewProject, CPMProjectLifecyclePanel)
+CLASSES = (CPMNewProject, CPMSaveProject, CPMProjectLifecyclePanel)
 
 
 def register():
