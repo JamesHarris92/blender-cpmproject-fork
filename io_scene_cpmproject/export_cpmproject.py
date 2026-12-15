@@ -1462,6 +1462,8 @@ def load(context,
         # temporary file is in the destination directory, so os.replace is atomic.
         _validate_export_archive(cpmproject_file.name)
         os.replace(cpmproject_file.name, filepath)
+        # CPM's SafetyChecks.sizeCheck consumes the compressed project size in KiB.
+        context.scene['cpm_export_size_kib'] = max(1, int(math.ceil(os.path.getsize(filepath) / 1024.0)))
 
     finally:
         for temp_path in ([skin_temp_path, cpmproject_file.name] + extra_temp_paths):
