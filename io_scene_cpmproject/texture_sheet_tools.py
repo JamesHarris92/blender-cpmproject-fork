@@ -272,8 +272,11 @@ class CPMEditBoxUV(Operator):
         except (TypeError, ValueError):
             source = {}
         if isinstance(source, dict):
-            self.u = int(source.get("u", 0))
-            self.v = int(source.get("v", 0))
+            try:
+                self.u = int(source.get("u", 0))
+                self.v = int(source.get("v", 0))
+            except (TypeError, ValueError, OverflowError):
+                self.u = self.v = 0
             self.mirror = bool(source.get("mirror", False))
         return context.window_manager.invoke_props_dialog(self, width=360)
 
@@ -282,12 +285,13 @@ class CPMEditBoxUV(Operator):
         row = layout.row(align=True)
         row.prop(self, "u")
         row.prop(self, "v")
-        layout.prop(self, "mirror")
         obj = context.active_object
         try:
             source = json.loads(obj.get("cpm_source_json", "{}"))
         except (TypeError, ValueError):
             source = {}
+        if not (isinstance(source, dict) and bool(source.get("singleTex", False))):
+            layout.prop(self, "mirror")
         if isinstance(source, dict) and "faceUV" in source:
             layout.prop(self, "replace_face_uv")
 
@@ -313,7 +317,8 @@ class CPMEditBoxUV(Operator):
                 raise ValueError("CPM UV grid dimensions must be positive")
             uv = [int(self.u), int(self.v)]
             from . import import_cpmproject
-            if bool(source.get("singleTex", False)):
+            single_texture = bool(source.get("singleTex", False))
+            if single_texture:
                 import_cpmproject.process_single_tex(
                     obj, uv, size, skin_size,
                     int(source.get("textureSize", 1)),
@@ -323,7 +328,8 @@ class CPMEditBoxUV(Operator):
                     obj, uv, size, skin_size, bool(self.mirror))
             source["u"] = int(self.u)
             source["v"] = int(self.v)
-            source["mirror"] = bool(self.mirror)
+            if not single_texture:
+                source["mirror"] = bool(self.mirror)
             if self.replace_face_uv:
                 source.pop("faceUV", None)
                 obj["cpm_face_uv"] = ""
