@@ -140,8 +140,9 @@ try:
         "EXEC_DEFAULT", u=4, v=5, mirror=False, replace_face_uv=True)
     assert "FINISHED" in result, result
     assert "faceUV" not in json.loads(box_obj["cpm_source_json"])
+    box_mesh = box_obj.data
     bpy.data.objects.remove(box_obj, do_unlink=True)
-    bpy.data.meshes.remove(box_obj.data)
+    bpy.data.meshes.remove(box_mesh)
 
     # Export validation rejects bad sheets before a destination is replaced.
     scene["cpm_texture_images"] = json.dumps({"cape": cape.name})
