@@ -102,6 +102,7 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 - Broader lifecycle polish and a decision on whether opaque preserved archive payload edits need a separate detection path; authorable CPM state already triggers dirty warnings.
 - A discoverable Blender-native workspace for model tree, properties, texture/UV, animation, templates, tags, settings, validation and export.
 - Texture-sheet panel and UV authoring controls: image paint/UV Editor handoff, per-sheet logical grid/custom-grid editing, CPM-pixel UV offset and 8192px/aspect validation are implemented; exact-artifact Blender runtime regression is still pending.
+- A native Model Tree and Validation/Diagnostics panels are implemented, with hierarchy selection and checks for storeIDs/copyTransform, mesh topology/modifiers, scale, texture sheets and editable documents; exact-artifact Blender 5.3 regression remains pending.
 - Complete actionable validation/diagnostics and recovery behavior, plus measured optimization of import/export, redraw and memory.
 - Release gates and package/handoff; Android device validation remains the user's device-side test and must not be inferred from desktop results.
 
