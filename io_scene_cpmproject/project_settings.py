@@ -158,7 +158,7 @@ class CPMEditProjectSettings(Operator):
 def _walk_contains_animated(value):
     if isinstance(value, dict):
         for key, child in value.items():
-            if str(key).lower() in {"animatedtexs", "animatedtextures", "animated_texs"}:
+            if str(key).lower() in {"anim", "animatedtexs", "animatedtextures", "animated_texs"}:
                 if child:
                     return True
             if _walk_contains_animated(child):
@@ -205,6 +205,13 @@ class CPMRunSafetyChecks(Operator):
                     animated = animated or _walk_contains_animated(json.loads(text.as_string()))
                 except (TypeError, ValueError):
                     continue
+        source_name = scene.get("cpmproject_source_text")
+        source_text = bpy.data.texts.get(str(source_name)) if source_name else None
+        if source_text is not None:
+            try:
+                animated = animated or _walk_contains_animated(json.loads(source_text.as_string()))
+            except (TypeError, ValueError):
+                pass
         cube_count = len(elements)
         export_size = int(scene.get("cpm_export_size_kib", 0) or 0)
         checks = [
