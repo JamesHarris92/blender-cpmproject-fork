@@ -245,6 +245,102 @@ class CPMOpenTextureSheet(Operator):
         return {"FINISHED"}
 
 
+class CPMEditBoxUV(Operator):
+    bl_idname = "minecraft.edit_cpm_box_uv"
+    bl_label = "Edit CPM Box UV"
+    bl_options = {"REGISTER", "UNDO"}
+
+    u: IntProperty(name="U", default=0)
+    v: IntProperty(name="V", default=0)
+    mirror: BoolProperty(name="Mirror", default=False)
+    replace_face_uv: BoolProperty(
+        name="Replace Per-Face UV Overrides",
+        default=False,
+        description="Remove existing faceUV overrides and regenerate the standard box/singleTex UV layout",
+    )
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and "cpm_source_json" in obj and obj.data.uv_layers.active is not None)
+
+    def invoke(self, context, event):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            source = {}
+        if isinstance(source, dict):
+            self.u = int(source.get("u", 0))
+            self.v = int(source.get("v", 0))
+            self.mirror = bool(source.get("mirror", False))
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, context):
+        layout = self.layout
+        row = layout.row(align=True)
+        row.prop(self, "u")
+        row.prop(self, "v")
+        layout.prop(self, "mirror")
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            source = {}
+        if isinstance(source, dict) and "faceUV" in source:
+            layout.prop(self, "replace_face_uv")
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            self.report({"ERROR"}, "Selected CPM element has invalid source JSON")
+            return {"CANCELLED"}
+        if not isinstance(source, dict):
+            self.report({"ERROR"}, "Selected CPM element source data is not an object")
+            return {"CANCELLED"}
+        if "faceUV" in source and not self.replace_face_uv:
+            self.report({"ERROR"}, "This element has per-face UV overrides; enable Replace Per-Face UV Overrides to regenerate box UVs")
+            return {"CANCELLED"}
+        try:
+            size_data = source.get("size", {})
+            size = [float(size_data[key]) for key in ("x", "y", "z")]
+            skin_size = json.loads(context.scene.get("cpm_skin_size", "[64,64]"))
+            skin_size = [int(skin_size[0]), int(skin_size[1])]
+            if any(value <= 0 for value in skin_size):
+                raise ValueError("CPM UV grid dimensions must be positive")
+            uv = [int(self.u), int(self.v)]
+            from . import import_cpmproject
+            if bool(source.get("singleTex", False)):
+                import_cpmproject.process_single_tex(
+                    obj, uv, size, skin_size,
+                    int(source.get("textureSize", 1)),
+                    float(source.get("mcScale", 0)))
+            else:
+                import_cpmproject.process_uv(
+                    obj, uv, size, skin_size, bool(self.mirror))
+            source["u"] = int(self.u)
+            source["v"] = int(self.v)
+            source["mirror"] = bool(self.mirror)
+            if self.replace_face_uv:
+                source.pop("faceUV", None)
+                obj["cpm_face_uv"] = ""
+            obj["cpm_source_json"] = json.dumps(
+                source, separators=(",", ":"), ensure_ascii=False)
+            obj["cpm_mirror"] = bool(self.mirror)
+            obj["cpm_uv_baseline"] = json.dumps(
+                [[round(float(value), 8) for value in loop.uv]
+                 for loop in obj.data.uv_layers.active.data],
+                separators=(",", ":"))
+            obj.data.update()
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
+            self.report({"ERROR"}, "Could not regenerate CPM box UVs: " + str(exc))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class CPMOffsetElementUV(Operator):
     bl_idname = "minecraft.offset_cpm_element_uv"
     bl_label = "Offset CPM Element UV"
@@ -330,6 +426,7 @@ class CPMTextureSheetsPanel(Panel):
             uv_op.uv_edit = True
         selected = context.active_object
         if selected is not None and selected.type == "MESH" and selected.get("cpm_import_id"):
+            layout.operator(CPMEditBoxUV.bl_idname, icon="UV")
             layout.operator(CPMOffsetElementUV.bl_idname, icon="TRANSFORM_MOVE")
         layout.operator(CPMValidateTextureSheets.bl_idname, icon="CHECKMARK")
 
@@ -338,6 +435,7 @@ CLASSES = (
     CPMValidateTextureSheets,
     CPMEditTextureGrid,
     CPMOpenTextureSheet,
+    CPMEditBoxUV,
     CPMOffsetElementUV,
     CPMTextureSheetsPanel,
 )
