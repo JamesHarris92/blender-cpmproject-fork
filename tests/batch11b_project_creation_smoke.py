@@ -30,6 +30,9 @@ try:
     assert "FINISHED" in result, result
     assert scene["cpmproject_last_filepath"] == fixture
     assert scene["cpmproject_name"] == os.path.basename(fixture)
+    preferences = bpy.context.preferences.addons["blender_cpmproject_addon"].preferences
+    assert len(preferences.recent_projects) == 1
+    assert preferences.recent_projects[0].filepath == fixture
     old_import_id = str(scene["cpm_import_id"])
     old_skin_image = str(scene.get("cpmproject_skin_image", ""))
     assert old_skin_image and bpy.data.images.get(old_skin_image) is not None
@@ -56,6 +59,8 @@ try:
     assert scene["cpmproject_name"] == os.path.basename(classic_path)
     result = bpy.ops.minecraft.save_cpmproject("EXEC_DEFAULT")
     assert "FINISHED" in result, result
+    assert len(preferences.recent_projects) == 2
+    assert preferences.recent_projects[0].filepath == classic_path
     with zipfile.ZipFile(classic_path) as archive:
         config = json.loads(archive.read("config.json"))
         assert config["skinType"] == "default"
@@ -78,11 +83,29 @@ try:
         "EXEC_DEFAULT", filepath=slim_path)
     assert "FINISHED" in result, result
     assert scene["cpmproject_last_filepath"] == slim_path
+    assert len(preferences.recent_projects) == 3
+    assert preferences.recent_projects[0].filepath == slim_path
     with zipfile.ZipFile(slim_path) as archive:
         config = json.loads(archive.read("config.json"))
         assert config["skinType"] == "slim"
         assert len(config["elements"]) == 6
         assert config["elements"][2]["id"] == "left_arm"
-    print("BATCH11B_NEW_PROJECT_PASS classic_roots=6 slim_roots=6")
+    fixture_index = next(
+        i for i, item in enumerate(preferences.recent_projects)
+        if item.filepath == fixture)
+    preferences.active_recent_index = fixture_index
+    result = bpy.ops.minecraft.open_cpmproject_recent("EXEC_DEFAULT")
+    assert "FINISHED" in result, result
+    recent_import_id = str(scene["cpm_import_id"])
+    assert scene["cpmproject_last_filepath"] == fixture
+    assert preferences.recent_projects[0].filepath == fixture
+    assert not any(obj.get("cpm_import_id") == slim_id for obj in scene.objects)
+    assert sum(1 for obj in scene.objects if obj.get("cpm_import_id") == recent_import_id) > 100
+    assert bpy.data.objects.get("UserObject") is user_object
+    preferences.active_recent_index = 0
+    result = bpy.ops.minecraft.remove_cpmproject_recent("EXEC_DEFAULT")
+    assert "FINISHED" in result, result
+    assert len(preferences.recent_projects) == 2
+    print("BATCH11B_NEW_PROJECT_RECENTS_PASS classic_roots=6 slim_roots=6")
 finally:
     bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
