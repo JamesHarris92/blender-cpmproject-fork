@@ -186,6 +186,164 @@ class CPMEditMCScale(Operator):
         return {"FINISHED"}
 
 
+def _copy_transform_store_items(self, context):
+    items = [
+        ("KEEP", "Keep Existing", "Preserve an unresolved or unrecognized source storeID"),
+        ("CLEAR", "Remove Copy Transform", "Remove the copyTransform effect"),
+    ]
+    if context is None or context.scene is None:
+        return items
+    import_id = str(context.scene.get("cpm_import_id", ""))
+    grouped = {}
+    for obj in context.scene.objects:
+        if obj.get("cpm_import_id") != import_id:
+            continue
+        raw_id = obj.get("cpm_store_id", obj.get("cpm_root_store_id"))
+        if raw_id is None:
+            continue
+        try:
+            store_id = int(raw_id)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if context.active_object is obj:
+            continue
+        grouped.setdefault(store_id, []).append(obj.name)
+    for store_id, names in sorted(grouped.items()):
+        label = "{} — {}".format(store_id, names[0])
+        if len(names) > 1:
+            label += " ({} matches)".format(len(names))
+        items.append((str(store_id), label, "Copy transforms from " + ", ".join(names)))
+    return items
+
+
+class CPMEditCopyTransform(Operator):
+    bl_idname = "minecraft.edit_cpm_copy_transform"
+    bl_label = "Edit CPM Copy Transform"
+    bl_options = {"REGISTER", "UNDO"}
+
+    source_store_id: EnumProperty(
+        name="Copy From",
+        items=_copy_transform_store_items,
+        default="KEEP",
+    )
+    px: bpy.props.BoolProperty(name="Position X", default=False)
+    py: bpy.props.BoolProperty(name="Position Y", default=False)
+    pz: bpy.props.BoolProperty(name="Position Z", default=False)
+    rx: bpy.props.BoolProperty(name="Rotation X", default=False)
+    ry: bpy.props.BoolProperty(name="Rotation Y", default=False)
+    rz: bpy.props.BoolProperty(name="Rotation Z", default=False)
+    sx: bpy.props.BoolProperty(name="Scale X", default=False)
+    sy: bpy.props.BoolProperty(name="Scale Y", default=False)
+    sz: bpy.props.BoolProperty(name="Scale Z", default=False)
+    copy_visibility: bpy.props.BoolProperty(name="Copy Visibility", default=False)
+    copy_color: bpy.props.BoolProperty(name="Copy Color", default=False)
+    additive: bpy.props.BoolProperty(name="Additive", default=False)
+    multiply: bpy.props.FloatProperty(name="Multiplier", default=1.0, min=-1000.0, max=1000.0, precision=3)
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.get("cpm_import_id") and "cpm_source_json" in obj)
+
+    def invoke(self, context, event):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            source = {}
+        effect = obj.get("cpm_copy_transform", "")
+        try:
+            effect = json.loads(effect) if effect else source.get("copyTransform", {})
+        except (TypeError, ValueError):
+            effect = {}
+        if not isinstance(effect, dict):
+            effect = {}
+        current_id = effect.get("storeID")
+        available = {item[0] for item in _copy_transform_store_items(self, context)}
+        self.source_store_id = str(current_id) if current_id is not None and str(current_id) in available else "KEEP"
+        for name in ("px", "py", "pz", "rx", "ry", "rz", "sx", "sy", "sz"):
+            setattr(self, name, bool(effect.get(name, False)))
+        self.copy_visibility = bool(effect.get("cv", False))
+        self.copy_color = bool(effect.get("r", effect.get("color", False)))
+        self.additive = bool(effect.get("additive", False))
+        try:
+            self.multiply = float(effect.get("multiply", 1.0))
+        except (TypeError, ValueError, OverflowError):
+            self.multiply = 1.0
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "source_store_id")
+        for label, props in (
+            ("Position", ("px", "py", "pz")),
+            ("Rotation", ("rx", "ry", "rz")),
+            ("Render Scale", ("sx", "sy", "sz")),
+        ):
+            box = layout.box()
+            box.label(text=label)
+            row = box.row(align=True)
+            for prop, axis in zip(props, "XYZ"):
+                row.prop(self, prop, text=axis)
+        row = layout.row(align=True)
+        row.prop(self, "copy_visibility")
+        row.prop(self, "copy_color")
+        row = layout.row(align=True)
+        row.prop(self, "additive")
+        row.prop(self, "multiply")
+
+    def execute(self, context):
+        obj = context.active_object
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+        except (TypeError, ValueError):
+            self.report({"ERROR"}, "Selected CPM element has invalid source JSON")
+            return {"CANCELLED"}
+        if not isinstance(source, dict):
+            self.report({"ERROR"}, "Selected CPM element source data is not an object")
+            return {"CANCELLED"}
+        if self.source_store_id == "KEEP":
+            return {"FINISHED"}
+        if self.source_store_id == "CLEAR":
+            source.pop("copyTransform", None)
+            obj["cpm_copy_transform"] = ""
+        else:
+            try:
+                store_id = int(self.source_store_id)
+            except (TypeError, ValueError, OverflowError):
+                self.report({"ERROR"}, "Select a valid CPM source storeID")
+                return {"CANCELLED"}
+            current = obj.get("cpm_copy_transform", "")
+            try:
+                effect = json.loads(current) if current else source.get("copyTransform", {})
+            except (TypeError, ValueError):
+                effect = {}
+            if not isinstance(effect, dict):
+                effect = {}
+            effect.update({
+                "storeID": store_id,
+                "px": bool(self.px), "py": bool(self.py), "pz": bool(self.pz),
+                "rx": bool(self.rx), "ry": bool(self.ry), "rz": bool(self.rz),
+                "sx": bool(self.sx), "sy": bool(self.sy), "sz": bool(self.sz),
+                "cv": bool(self.copy_visibility),
+                "r": bool(self.copy_color),
+                "color": bool(self.copy_color),
+                "additive": bool(self.additive),
+                "multiply": float(self.multiply),
+            })
+            source["copyTransform"] = effect
+            obj["cpm_copy_transform"] = json.dumps(
+                effect, separators=(",", ":"), ensure_ascii=False)
+        obj["cpm_source_json"] = json.dumps(
+            source, separators=(",", ":"), ensure_ascii=False)
+        try:
+            from . import import_cpmproject
+            import_cpmproject.refresh_copy_transform_preview(context.scene)
+        except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+            self.report({"WARNING"}, "Copy Transform saved, but preview refresh failed: " + str(exc))
+        return {"FINISHED"}
+
+
 class CPMSetItemRenderer(Operator):
     bl_idname = "minecraft.set_cpm_item_renderer"
     bl_label = "Set CPM Item Renderer"
@@ -251,7 +409,7 @@ class CPMSetItemRenderer(Operator):
         return {"FINISHED"}
 
 
-CLASSES = (CPMSetItemRenderer,)
+CLASSES = (CPMEditCopyTransform, CPMSetItemRenderer)
 
 
 def register():
