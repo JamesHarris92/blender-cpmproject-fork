@@ -44,6 +44,32 @@ def _ensure_description_document(scene):
     return text
 
 
+def _sync_description_document(scene):
+    text = _ensure_description_document(scene)
+    try:
+        document = json.loads(text.as_string())
+    except (TypeError, ValueError) as exc:
+        raise ValueError("description.json contains invalid JSON") from exc
+    if not isinstance(document, dict):
+        raise ValueError("description.json must contain a JSON object")
+    document["name"] = str(scene.get("cpm_description_name", ""))
+    document["desc"] = str(scene.get("cpm_description_text", ""))
+    camera = document.setdefault("cam", {})
+    if not isinstance(camera, dict):
+        camera = {}
+        document["cam"] = camera
+    camera["zoom"] = float(scene.get("cpm_description_camera_zoom", 0.0) or 0.0)
+    camera["copyProt"] = str(scene.get("cpm_description_copy_protection", "normal")).lower()
+    for field in ("look", "pos"):
+        values = list(scene.get("cpm_description_camera_" + field, (0.0, 0.0, 0.0)))
+        if len(values) != 3:
+            raise ValueError("Description camera vectors must contain three values")
+        camera[field] = dict(zip(("x", "y", "z"), [float(v) for v in values]))
+    text.clear()
+    text.write(json.dumps(document, indent=2, ensure_ascii=False))
+    return text
+
+
 def _get_string(key):
     def getter(scene):
         return str(scene.get(key, ""))
@@ -94,7 +120,11 @@ class CPMOpenDescriptionJSON(Operator):
     bl_options = {"REGISTER"}
 
     def execute(self, context):
-        text = _ensure_description_document(context.scene)
+        try:
+            text = _sync_description_document(context.scene)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
         area = context.area
         if area is None:
             self.report({"ERROR"}, "Open the CPM panel from a Blender editor area")
