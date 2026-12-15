@@ -251,9 +251,9 @@ class CPMBakeMaterialsToSkin(Operator):
                 for start in range(0, len(pixels), chunk_size):
                     end = min(len(pixels), start + chunk_size)
                     pixels[start:end] = [0.0] * (end - start)
+            new_images.append(color_image)
             if width <= 0 or height <= 0 or width > 8192 or height > 8192:
                 raise ValueError("Skin bake target must be between 1 and 8192 pixels per side")
-            new_images.append(color_image)
             color_image.filepath_raw = ""
             color_image.alpha_mode = "STRAIGHT"
 
