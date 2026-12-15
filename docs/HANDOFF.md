@@ -41,12 +41,12 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 ## Latest installable package checkpoint
 
-Implementation source commit: `7072d8b94eaf01a969b143e9dcbf50fab0f31927`  
+Implementation source commit: `c5a2709fe27e72d33ff015e6b2835985962b27e6`  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49541985205` (source and regression-script syntax compilation plus exact-branch package succeeded)  
-Artifact ID: `16880431813`  
-Artifact: `cpmproject-addon-552c69a2dbc2d490ddd2ef61b28b7462b931a9e9`  
-SHA-256: `cef020c84c6139843e7db2fd39020d67a295e4f9236708a75acc8d3ddc4c44c7`
+GitHub Actions run: `49542795182` (source and regression-script syntax compilation plus exact-branch package succeeded)  
+Artifact ID: `16880239096`  
+Artifact: `cpmproject-addon-20dd1e2661e438c313dfa97b0167ade5bd52667c`  
+SHA-256: `3bf8a02203c0fadf463c8f942114ca5d173ddbe6c9e7790f2d4f3b80cd5a7929`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
