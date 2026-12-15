@@ -129,6 +129,10 @@ class CPMEditMCScale(Operator):
         if not isinstance(source, dict):
             self.report({"ERROR"}, "Selected CPM element source data is not an object")
             return {"CANCELLED"}
+        if bool(source.get("singleTex", False)) and "faceUV" not in source:
+            if not obj.data.uv_layers or obj.data.uv_layers.active is None:
+                self.report({"ERROR"}, "Single-texture MC Scale editing requires an active UV map")
+                return {"CANCELLED"}
         try:
             size_data = source.get("size", {})
             offset_data = source.get("offset", {})
