@@ -48,7 +48,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## Texture sheets and UV
 - [x] Skin image import, packed image/material, UV-grid handling, and byte-exact untouched texture round-trip; edited PNG export avoids scene color management.
-- [~] Skin custom-grid metadata is preserved and exported; Blender 5.3 fixture verified the grid survives re-import and mismatched image/grid aspect ratios are rejected. Native animation-region playback/editing remains unimplemented.
+- [~] Skin custom-grid metadata is preserved and exported; Blender 5.3 fixture verified the grid survives re-import and mismatched image/grid aspect ratios are rejected. Native animated-region authoring is now implemented; complete custom-grid/animated-sheet coverage remains.
 - [x] Cape sheet import/material, byte-exact untouched round-trip, and edited alpha-channel export/re-import verified in Blender 5.3.
 - [x] Elytra sheet import/material association and byte-exact round-trip verified.
 - [x] List icon sheet (8x8) import and byte-exact round-trip verified.
@@ -74,7 +74,8 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; synthetic edit/export fixture passed.
 - [~] StoreID resolution was verified on the Death Claw fixture: all 12,856 component records resolved, with zero duplicate IDs across 170 imported objects. Generic diagnostics for arbitrary projects remain.
 - [~] All seven audited CPM interpolation modes have a Blender-side evaluator and bake path; preview/baked F-curves remain approximations of continuous CPM runtime evaluation, and staged/loop/priority/property/command/layer runtime semantics are not equivalent.
-- [~] Non-destructive animated-texture preview implemented for configured sheets, including horizontal/vertical strips and interpolation; coverage of every sheet/runtime equivalence remains unverified.
+- [~] Animated-texture preview is now initialized from imported `textures.*.anim` settings and can be refreshed live when regions are edited; skin/cape fixtures pass horizontal-strip/interpolation preview toggles, while every-sheet/runtime equivalence remains unverified.
+- [x] Native animated-region authoring for skin/list_icon/cape/elytra: add/remove/reorder, frame time/count, display start/size, source start, horizontal/vertical strip and interpolation controls; bounds/overlap validation and unknown region/sheet-field preservation pass export/re-import tests.
 - [x] Frame editor supports add/delete/copy/paste/reverse/clear/scrub and component editing; animation selector and Preview/Stop controls are implemented. Runtime rendering and Android usability remain separate limitations.
 - [~] Animation test context exposes pose/gesture selection, progress controls, item-renderer slots, effects, parrots and custom-layer controls; actual Minecraft item/effect/parrot rendering and runtime arbitration are not reproduced.
 
