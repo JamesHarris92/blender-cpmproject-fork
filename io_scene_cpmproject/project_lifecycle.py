@@ -237,8 +237,14 @@ class CPMNewProject(Operator):
     def invoke(self, context, event):
         has_project = any(obj.get("cpm_import_id") for obj in context.scene.objects)
         if has_project:
-            return context.window_manager.invoke_confirm(self, event)
+            return context.window_manager.invoke_props_dialog(self, width=420)
         return self.execute(context)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text="This replaces the currently loaded CPM model.", icon="ERROR")
+        layout.label(text="Save or export it first if you want to keep it.")
+        layout.prop(self, "skin_type")
 
     def execute(self, context):
         scene = context.scene
@@ -376,6 +382,11 @@ class CPMOpenRecentProject(Operator):
     bl_idname = "minecraft.open_cpmproject_recent"
     bl_label = "Open Recent CPM Project"
     bl_options = {"REGISTER"}
+
+    def invoke(self, context, event):
+        if any(obj.get("cpm_import_id") for obj in context.scene.objects):
+            return context.window_manager.invoke_confirm(self, event)
+        return self.execute(context)
 
     def execute(self, context):
         preferences = _addon_preferences(context)
