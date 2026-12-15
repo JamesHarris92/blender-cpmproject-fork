@@ -130,6 +130,7 @@ try:
     assert "itemRenderer" not in json.loads(child["cpm_source_json"])
 
     # CopyTransform uses the pinned storeID source list and native channel flags.
+    child["cpm_copy_transform"] = json.dumps({"futureCopyFlag": "preserve"})
     result = bpy.ops.minecraft.edit_cpm_copy_transform(
         "EXEC_DEFAULT", source_store_id="0",
         rx=True, ry=True, rz=True,
@@ -143,6 +144,7 @@ try:
     assert copy_effect["sx"] and copy_effect["sy"] and copy_effect["sz"]
     assert copy_effect["cv"] and copy_effect["additive"]
     assert copy_effect["multiply"] == 1.25
+    assert copy_effect["futureCopyFlag"] == "preserve"
     assert json.loads(child["cpm_source_json"])["copyTransform"] == copy_effect
 
     errors, warnings, info = diagnostics.build_report(bpy.context)
