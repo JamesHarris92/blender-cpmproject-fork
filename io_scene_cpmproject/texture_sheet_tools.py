@@ -234,9 +234,14 @@ class CPMOpenTextureSheet(Operator):
                     self.report({"ERROR"}, "Could not enter mesh Edit Mode for UV editing")
                     return {"CANCELLED"}
         context.area.type = "IMAGE_EDITOR"
+        space = context.area.spaces.active
+        space.image = image
         if self.uv_edit:
             context.area.ui_type = "UV"
-        context.area.spaces.active.image = image
+            context.area.spaces.active.image = image
+            context.area.spaces.active.mode = "UV"
+        else:
+            space.mode = "PAINT"
         return {"FINISHED"}
 
 
