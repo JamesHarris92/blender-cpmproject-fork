@@ -24,6 +24,7 @@ from . import texture_sheet_tools
 from . import model_tree
 from . import diagnostics
 from . import element_tools
+from . import texture_bake
 
 import importlib
 importlib.reload(import_cpmproject)
@@ -40,6 +41,7 @@ importlib.reload(texture_sheet_tools)
 importlib.reload(model_tree)
 importlib.reload(diagnostics)
 importlib.reload(element_tools)
+importlib.reload(texture_bake)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -3475,11 +3477,13 @@ def register():
     model_tree.register()
     diagnostics.register()
     element_tools.register()
+    texture_bake.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    texture_bake.unregister()
     element_tools.unregister()
     diagnostics.unregister()
     model_tree.unregister()
