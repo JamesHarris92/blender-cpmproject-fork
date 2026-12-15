@@ -192,7 +192,7 @@ The original sections above are a source audit dated 2026-12-13 and describe the
 
 - Root and child inspector controls now expose the audited root metadata fields, child identity/lock/name-color fields, visibility/editor visibility, and supported transform/scale properties.
 - Hierarchy reparent, subtree duplication/deletion, unique storeID assignment, cube creation, rectangular box-size commit, child scale/render-scale and safe leaf pivot centering are implemented and regression-tested.
-- Remaining geometry limits are explicit: arbitrary mesh topology is rejected; root and nested-parent scaling, rotated/scaled pivot editing and complete offset/MC-scale authoring are not claimed as supported.
+- Remaining geometry limits are explicit: arbitrary mesh topology is rejected; positive uniform root scale has a bake/apply path; explicit CPM meshScale/rscale authoring is supported on nested parents; arbitrary untracked parent scale deltas, nonuniform root scale and rotated/scaled pivot editing remain unsupported. Separate offset and MC Scale editors are implemented but their new regression fixtures still require Blender runtime execution.
 
 ### UV and animation authoring (Batches 8–9)
 
