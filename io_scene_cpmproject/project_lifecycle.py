@@ -509,27 +509,17 @@ class CPMSaveProject(Operator):
     bl_options = {"REGISTER"}
 
     def execute(self, context):
-        scene = context.scene
-        filepath = str(scene.get("cpmproject_last_filepath", "") or "")
+        filepath = str(context.scene.get("cpmproject_last_filepath", "") or "")
         if not filepath:
             return bpy.ops.minecraft.export_cpmproject("INVOKE_DEFAULT")
         directory = os.path.dirname(filepath) or os.getcwd()
         if not os.path.isdir(directory):
             self.report({"WARNING"}, "The previous project folder is unavailable; choose a new save location")
             return bpy.ops.minecraft.export_cpmproject("INVOKE_DEFAULT")
-        try:
-            from . import export_cpmproject
-            result = export_cpmproject.load(context, filepath=filepath)
-            if "FINISHED" in result:
-                scene["cpmproject_name"] = os.path.basename(filepath)
-                scene["cpmproject_is_new"] = False
-                self.report({"INFO"}, "Saved " + os.path.basename(filepath))
-                record_recent_project(context, filepath)
-                mark_project_clean(context, filepath)
-            return result
-        except Exception as exc:
-            self.report({"ERROR"}, "CPM save failed: " + str(exc)[:240])
-            return {"CANCELLED"}
+        # Reuse the exact Export operator path so preview restoration, recent
+        # history and the saved-state fingerprint are handled in one place.
+        return bpy.ops.minecraft.export_cpmproject("EXEC_DEFAULT", filepath=filepath)
+
 
 
 class CPMProjectLifecyclePanel(Panel):
