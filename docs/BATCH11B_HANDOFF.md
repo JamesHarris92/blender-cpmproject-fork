@@ -144,9 +144,9 @@ Implemented:
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
 - Latest implementation source commit: `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; CopyTransform preview refresh: `63ae7910923599cf178708006faca3fb450e0760`.
-- GitHub Actions run `49545981438` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging.
+- Latest CopyTransform cleanup test commit: `201222fe760cbc63a10c5ab70ec70c69b5450c1f`; CI run `49546340217` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16881203450`; artifact package SHA-256: `dc3529df1cd345d28abb59facfb44319ecb45921fb37954f4fa6df149293d029`.
+- Latest artifact ID: `16883215773`; artifact package SHA-256: `0b69b91c5b655d84b0489d6a4a6a62da38463149d50b98739df3e9f6dd7b998c`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -172,7 +172,7 @@ Implemented:
 - Supports removing the effect and preserving unresolved/unknown existing source IDs via “Keep Existing”.
 - Updates both `cpm_copy_transform` and source JSON, preserving unknown effect fields. Writes both `r` and `color` color flags because pinned CPM 0.6.28 loader/serializer use both spellings.
 - Added a preview refresh routine that removes old drivers, restores underlying base transforms/colors, rebuilds drivers from the new effect, reruns reference validation and reapplies visibility.
-- Added regression syntax coverage for source selection, axis flags, visibility, additive/multiplier and unknown-field preservation.
+- Added regression syntax coverage for source selection, axis flags, visibility, additive/multiplier, unknown-field preservation, and driver cleanup/base-transform restoration when the effect is removed.
 
 ## Remaining Batch 11B
 
