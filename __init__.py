@@ -11,13 +11,19 @@ bl_info = {
 }
 
 from . import io_scene_cpmproject
+from .io_scene_cpmproject import generator_tools
 
 # reload imported modules
 import importlib
 importlib.reload(io_scene_cpmproject)
+importlib.reload(generator_tools)
+
 
 def register():
     io_scene_cpmproject.register()
+    generator_tools.register()
+
 
 def unregister():
+    generator_tools.unregister()
     io_scene_cpmproject.unregister()
