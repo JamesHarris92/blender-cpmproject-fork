@@ -83,16 +83,22 @@ try:
     scene.cpm_description_camera_look_ui = (7.0, 8.0, 9.0)
     scene.cpm_description_camera_pos_ui = (10.0, 11.0, 12.0)
 
+    old_icon_name = str(scene.get("cpm_desc_icon_image", "") or "")
     result = bpy.ops.minecraft.import_cpm_description_icon(
         "EXEC_DEFAULT", filepath=icon_path)
     assert "FINISHED" in result, result
     icon_name = scene["cpm_desc_icon_image"]
+    assert old_icon_name != icon_name
+    assert bpy.data.images.get(old_icon_name) is None
     icon_image = bpy.data.images[icon_name]
     assert tuple(icon_image.size) == (256, 256)
     icon_image.pixels[0:4] = (0.0, 1.0, 0.0, 1.0)
 
-    result = bpy.ops.minecraft.import_cpm_description_icon(
-        "EXEC_DEFAULT", filepath=invalid_icon_path)
+    try:
+        result = bpy.ops.minecraft.import_cpm_description_icon(
+            "EXEC_DEFAULT", filepath=invalid_icon_path)
+    except RuntimeError:
+        result = {"CANCELLED"}
     assert "CANCELLED" in result, result
     assert scene["cpm_desc_icon_image"] == icon_name
 
