@@ -140,6 +140,45 @@ try:
         "EXEC_DEFAULT", u=4, v=5, mirror=False, replace_face_uv=True)
     assert "FINISHED" in result, result
     assert "faceUV" not in json.loads(box_obj["cpm_source_json"])
+
+    # Per-face UV editor preserves all other face rectangles, rotation and Auto UV.
+    scene.cpm_face_uv_direction = "north"
+    result = bpy.ops.minecraft.edit_cpm_face_uv(
+        "EXEC_DEFAULT", action="EDIT",
+        start_u=8, start_v=9, end_u=12, end_v=14,
+        rotation="90", auto_uv=False)
+    assert "FINISHED" in result, result
+    face_source = json.loads(box_obj["cpm_source_json"])
+    assert len(face_source["faceUV"]) == 6
+    assert face_source["faceUV"]["north"]["sx"] == 8
+    assert face_source["faceUV"]["north"]["rot"] == "90"
+    assert face_source["faceUV"]["north"]["autoUV"] is False
+
+    result = bpy.ops.minecraft.edit_cpm_face_uv("EXEC_DEFAULT", action="DELETE")
+    assert "FINISHED" in result, result
+    face_source = json.loads(box_obj["cpm_source_json"])
+    assert "north" not in face_source["faceUV"]
+    assert box_obj.data.polygons[3].hide
+
+    scene.cpm_face_uv_direction = "south"
+    result = bpy.ops.minecraft.edit_cpm_face_uv("EXEC_DEFAULT", action="COPY_ALL")
+    assert "FINISHED" in result, result
+    face_source = json.loads(box_obj["cpm_source_json"])
+    assert set(face_source["faceUV"]) == {"west", "south", "east", "north", "down", "up"}
+    assert all(face_source["faceUV"][direction] == face_source["faceUV"]["south"]
+               for direction in ("west", "east", "north", "down", "up"))
+
+    scene.cpm_face_uv_direction = "north"
+    result = bpy.ops.minecraft.edit_cpm_face_uv(
+        "EXEC_DEFAULT", action="EDIT",
+        start_u=4, start_v=6, end_u=0, end_v=0,
+        rotation="0", auto_uv=True)
+    assert "FINISHED" in result, result
+    face_source = json.loads(box_obj["cpm_source_json"])
+    assert face_source["faceUV"]["north"]["ex"] == 5
+    assert face_source["faceUV"]["north"]["ey"] == 8
+    assert face_source["faceUV"]["north"]["autoUV"] is True
+
     box_mesh = box_obj.data
     bpy.data.objects.remove(box_obj, do_unlink=True)
     bpy.data.meshes.remove(box_mesh)
