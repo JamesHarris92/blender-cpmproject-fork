@@ -100,6 +100,52 @@ try:
     assert all(abs(a - b) < 1e-5 for a, b in zip(centers, (2.5, 4.5, -3.5))), centers
     assert child["cpm_mesh_baseline"]
 
+    # Typed texture settings edit singleTex/recolor/glow/color and refresh material preview.
+    scene["cpm_skin_size"] = [64, 64]
+    texture_image = bpy.data.images.new("CPM_Diagnostics_Texture", width=64, height=64, alpha=True)
+    base_material = bpy.data.materials.new("CPM_Diagnostics_Base")
+    base_material.use_nodes = True
+    shader = next(node for node in base_material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+    image_node = base_material.node_tree.nodes.new("ShaderNodeTexImage")
+    image_node.image = texture_image
+    base_material.node_tree.links.new(image_node.outputs["Color"], shader.inputs["Base Color"])
+    base_material.node_tree.links.new(image_node.outputs["Alpha"], shader.inputs["Alpha"])
+    child.data.materials.clear()
+    child.data.materials.append(base_material)
+    child["cpm_base_material"] = base_material.name
+    child_source = json.loads(child["cpm_source_json"])
+    child_source.update({
+        "texture": True, "textureSize": 1, "singleTex": False,
+        "recolor": False, "glow": False, "color": "ffffff",
+        "u": 0, "v": 0, "mirror": False,
+    })
+    child["cpm_source_json"] = json.dumps(child_source)
+    child["cpm_texture"] = True
+    child["cpm_texture_size"] = 1
+    child["cpm_single_tex"] = False
+    child["cpm_recolor"] = False
+    child["cpm_glow"] = False
+    child["cpm_color"] = "ffffff"
+    result = bpy.ops.minecraft.edit_cpm_texture_properties(
+        "EXEC_DEFAULT", texture_enabled=True, texture_size=2,
+        single_texture=True, recolor=True, glow=True,
+        color=(0.5, 0.25, 1.0))
+    assert "FINISHED" in result, result
+    child_source = json.loads(child["cpm_source_json"])
+    assert child_source["textureSize"] == 2 and child_source["singleTex"]
+    assert child_source["recolor"] and child_source["glow"]
+    assert child_source["color"] == "8040ff"
+    assert child.data.materials[0].node_tree.nodes.get("CPM_Recolor_Multiply") is not None
+
+    result = bpy.ops.minecraft.edit_cpm_texture_properties(
+        "EXEC_DEFAULT", texture_enabled=False, texture_size=0,
+        single_texture=False, recolor=False, glow=False,
+        color=(1.0, 0.0, 0.0))
+    assert "FINISHED" in result, result
+    child_source = json.loads(child["cpm_source_json"])
+    assert child_source["texture"] is False and child_source["textureSize"] == 0
+    assert child_source["singleTex"] is False and child_source["color"] == "ff0000"
+
     # Export writes the separately edited CPM offset and MC Scale fields.
     from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
     output = "/tmp/cpm-batch11b-offset-mcscale-roundtrip.cpmproject"
