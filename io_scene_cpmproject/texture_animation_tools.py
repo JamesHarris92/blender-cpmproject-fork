@@ -18,6 +18,13 @@ _SHEETS = (
 )
 
 
+def _safe_int(value):
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def _vec2(value):
     if isinstance(value, dict):
         return int(value.get("x", 0)), int(value.get("y", 0))
@@ -81,34 +88,36 @@ def load_from_scene(scene):
     """Populate the Blender collection from CPM config.json texture.anim arrays."""
     global _LOADING
     _LOADING = True
-    collection = scene.cpm_texture_animations
-    while len(collection):
-        collection.remove(len(collection) - 1)
-    settings = _texture_settings(scene)
-    for sheet, _label, _description in _SHEETS:
-        sheet_data = settings.get(sheet, {})
-        if not isinstance(sheet_data, dict):
-            continue
-        animations = sheet_data.get("anim", [])
-        if not isinstance(animations, list):
-            continue
-        for index, raw in enumerate(animations):
-            if not isinstance(raw, dict):
+    try:
+        collection = scene.cpm_texture_animations
+        while len(collection):
+            collection.remove(len(collection) - 1)
+        settings = _texture_settings(scene)
+        for sheet, label, _description in _SHEETS:
+            sheet_data = settings.get(sheet, {})
+            if not isinstance(sheet_data, dict):
                 continue
-            item = collection.add()
-            item.sheet = sheet
-            item.region_name = "{} Region {}".format(_label, index + 1)
-            item.frame_time = max(0, int(raw.get("frameTime", 0) or 0))
-            item.frame_count = max(0, int(raw.get("frameCount", 0) or 0))
-            item.start_x, item.start_y = _vec2(raw.get("start", {}))
-            item.size_x, item.size_y = _vec2(raw.get("size", {}))
-            item.from_x, item.from_y = _vec2(raw.get("from", {}))
-            item.horizontal = bool(raw.get("anX", False))
-            item.interpolate = bool(raw.get("interpolate", False))
-            item.source_json = json.dumps(raw, separators=(",", ":"), ensure_ascii=False)
-    scene.cpm_texture_anim_index = min(
-        scene.cpm_texture_anim_index, max(0, len(collection) - 1))
-    _LOADING = False
+            animations = sheet_data.get("anim", [])
+            if not isinstance(animations, list):
+                continue
+            for index, raw in enumerate(animations):
+                if not isinstance(raw, dict):
+                    continue
+                item = collection.add()
+                item.sheet = sheet
+                item.region_name = "{} Region {}".format(label, index + 1)
+                item.frame_time = _safe_int(raw.get("frameTime", 0))
+                item.frame_count = _safe_int(raw.get("frameCount", 0))
+                item.start_x, item.start_y = _vec2(raw.get("start", {}))
+                item.size_x, item.size_y = _vec2(raw.get("size", {}))
+                item.from_x, item.from_y = _vec2(raw.get("from", {}))
+                item.horizontal = bool(raw.get("anX", False))
+                item.interpolate = bool(raw.get("interpolate", False))
+                item.source_json = json.dumps(raw, separators=(",", ":"), ensure_ascii=False)
+        scene.cpm_texture_anim_index = min(
+            scene.cpm_texture_anim_index, max(0, len(collection) - 1))
+    finally:
+        _LOADING = False
 
 
 def sync_to_scene(scene):
@@ -216,14 +225,20 @@ class CPMAddAnimatedTextureRegion(Operator):
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
+        global _LOADING
         scene = context.scene
-        item = scene.cpm_texture_animations.add()
-        item.sheet = scene.cpm_texture_anim_sheet
-        count = sum(1 for region in scene.cpm_texture_animations if region.sheet == item.sheet)
-        item.region_name = "{} Region {}".format(item.sheet.replace("_", " ").title(), count)
-        item.source_json = "{}"
-        scene.cpm_texture_anim_index = len(scene.cpm_texture_animations) - 1
+        _LOADING = True
+        try:
+            item = scene.cpm_texture_animations.add()
+            item.sheet = scene.cpm_texture_anim_sheet
+            count = sum(1 for region in scene.cpm_texture_animations if region.sheet == item.sheet)
+            item.region_name = "{} Region {}".format(item.sheet.replace("_", " ").title(), count)
+            item.source_json = "{}"
+            scene.cpm_texture_anim_index = len(scene.cpm_texture_animations) - 1
+        finally:
+            _LOADING = False
         sync_to_scene(scene)
+        _refresh_previews(scene)
         return {"FINISHED"}
 
 
@@ -243,6 +258,7 @@ class CPMRemoveAnimatedTextureRegion(Operator):
         scene.cpm_texture_anim_index = min(
             scene.cpm_texture_anim_index, max(0, len(scene.cpm_texture_animations) - 1))
         sync_to_scene(scene)
+        _refresh_previews(scene)
         return {"FINISHED"}
 
 
@@ -271,6 +287,7 @@ class CPMMoveAnimatedTextureRegion(Operator):
         scene.cpm_texture_animations.move(index, target)
         scene.cpm_texture_anim_index = target
         sync_to_scene(scene)
+        _refresh_previews(scene)
         return {"FINISHED"}
 
 
