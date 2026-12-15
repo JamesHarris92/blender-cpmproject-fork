@@ -112,6 +112,8 @@ class CPMImportDescriptionIcon(Operator, ImportHelper):
 
     def execute(self, context):
         image = None
+        old_name = str(context.scene.get("cpm_desc_icon_image", "") or "")
+        old_image = bpy.data.images.get(old_name) if old_name else None
         try:
             image = bpy.data.images.load(self.filepath, check_existing=False)
             if tuple(image.size) != (256, 256):
@@ -125,6 +127,8 @@ class CPMImportDescriptionIcon(Operator, ImportHelper):
             scene["cpm_desc_icon_pixel_hash"] = ""
             scene["cpm_desc_icon_warning"] = ""
             scene["cpm_desc_icon_removed"] = False
+            if old_image is not None and old_image != image and old_image.users == 0:
+                bpy.data.images.remove(old_image)
             return {"FINISHED"}
         except Exception as exc:
             if image is not None and image.users == 0:
