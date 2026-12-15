@@ -57,7 +57,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Per-element texture disable and `textureSize=0` flat-color preview/export/re-import verified; flat CPM RGB, recolor and glow flags survive.
 - [x] Alpha links, smooth BLENDED transparency, recolor multiply preview, and glow emission preview passed Blender 5.3 full add-on fixture tests, including transparent/semitransparent/opaque samples and edited-alpha export/re-import. CPM 1.21.11 uses Minecraft entityTranslucent. In-game visual equivalence remains untested.
 - [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
-- [ ] Non-destructive bake from Blender materials/nodes to CPM-supported assets.
+- [~] Non-destructive Cycles bake now creates a new skin image from all active-project Principled-based material base colors and alpha, preserves existing unused skin pixels, converts current rectangular UVs to faceUV, and updates texture/recolor/color properties while retaining original materials as backups. Animated skin sheets, non-Principled output graphs, non-rectangular UVs, modifiers and shape keys are rejected; exact Blender runtime bake/alpha regression is pending.
 - [ ] CPM 8192px limit and per-sheet custom-grid aspect validation are implemented in the exporter; a Blender 5.3 smoke test is added, but exact-artifact runtime verification remains pending. No image is silently resized.
 - [ ] Texture-sheet panel exposes Paint and UV Editor handoffs, logical UV-grid/custom-grid editing, CPM-pixel UV offset and validation; the new controls still need Blender 5.3 runtime round-trip verification and full paint-tool parity.
 
