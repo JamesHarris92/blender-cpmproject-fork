@@ -60,7 +60,7 @@ Starting point: Batch 11A handoff and current parity audit.
 - When replacing an existing CPM project, removes only objects/data belonging to previous CPM import IDs and preserves unrelated Blender scene objects.
 - Cleans stale editable/archive Text datablocks, imported Actions, orphaned meshes/materials/images and disables the old animated-texture preview before replacement.
 - Sets blank description/tag/template/animation document defaults for the new project.
-- The new-project operator asks for confirmation when a CPM project is already loaded.
+- The new-project operator checks the saved-state fingerprint and asks for confirmation only when the loaded CPM project has unsaved authoring changes.
 
 ## Registration fix discovered during validation
 
