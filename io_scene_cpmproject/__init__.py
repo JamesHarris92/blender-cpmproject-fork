@@ -23,6 +23,7 @@ from . import texture_animation_tools
 from . import texture_sheet_tools
 from . import model_tree
 from . import diagnostics
+from . import element_tools
 
 import importlib
 importlib.reload(import_cpmproject)
@@ -38,6 +39,7 @@ importlib.reload(texture_animation_tools)
 importlib.reload(texture_sheet_tools)
 importlib.reload(model_tree)
 importlib.reload(diagnostics)
+importlib.reload(element_tools)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -493,7 +495,9 @@ class CPMElementPropertiesPanel(Panel):
 
         box = layout.box()
         box.label(text="Advanced CPM Data")
-        _draw_cpm_idprop(box, obj, 'cpm_item_renderer', 'Item Renderer')
+        box.label(text="Item Renderer")
+        _draw_cpm_idprop(box, obj, 'cpm_item_renderer', 'Current Slot')
+        box.operator(element_tools.CPMSetItemRenderer.bl_idname, icon='OUTLINER_OB_EMPTY')
         _draw_cpm_idprop(box, obj, 'cpm_face_uv', 'Per-Face UV JSON')
         _draw_cpm_idprop(box, obj, 'cpm_copy_transform', 'Copy Transform JSON')
         box.label(text="JSON fields are preserved and validated on export.")
@@ -3467,11 +3471,13 @@ def register():
     texture_sheet_tools.register()
     model_tree.register()
     diagnostics.register()
+    element_tools.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    element_tools.unregister()
     diagnostics.unregister()
     model_tree.unregister()
     texture_sheet_tools.unregister()
