@@ -505,6 +505,7 @@ class CPMElementPropertiesPanel(Panel):
         box.operator(element_tools.CPMSetItemRenderer.bl_idname, icon='OUTLINER_OB_EMPTY')
         _draw_cpm_idprop(box, obj, 'cpm_face_uv', 'Per-Face UV JSON')
         _draw_cpm_idprop(box, obj, 'cpm_copy_transform', 'Copy Transform JSON')
+        box.operator(element_tools.CPMEditCopyTransform.bl_idname, icon='CONSTRAINT_BONE')
         box.label(text="JSON fields are preserved and validated on export.")
 
 
