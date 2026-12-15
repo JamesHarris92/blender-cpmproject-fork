@@ -4,6 +4,7 @@ import bpy
 import json
 import math
 import hashlib
+import os
 import re
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.props import StringProperty, BoolProperty, EnumProperty, IntProperty, FloatProperty
@@ -58,7 +59,12 @@ class ImportCPMProject(Operator, ImportHelper):
     def execute(self, context):
         args = self.as_keywords()
         try:
-            return import_cpmproject.load(context, **args)
+            result = import_cpmproject.load(context, **args)
+            if "FINISHED" in result:
+                context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
+                context.scene["cpmproject_name"] = os.path.basename(self.filepath)
+                context.scene["cpmproject_is_new"] = False
+            return result
         except Exception as exc:
             self.report({'ERROR'}, "CPM import failed: {}".format(exc))
             return {'CANCELLED'}
@@ -2947,7 +2953,12 @@ class ExportCPMProject(Operator, ExportHelper):
             _cpm_restore_animation_test_transforms(context.scene, clear=False)
             context.scene.frame_set(context.scene.frame_current)
             context.view_layer.update()
-            return export_cpmproject.load(context, **args)
+            result = export_cpmproject.load(context, **args)
+            if "FINISHED" in result:
+                context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
+                context.scene["cpmproject_name"] = os.path.basename(self.filepath)
+                context.scene["cpmproject_is_new"] = False
+            return result
         finally:
             for name, transform in transform_states.items():
                 obj = context.scene.objects.get(name)
