@@ -144,10 +144,9 @@ Implemented:
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
 - Latest implementation source commit: `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; CopyTransform preview refresh: `63ae7910923599cf178708006faca3fb450e0760`.
-- Latest nested-parent scale fixture commit: `6a6bfb2f0e0115f6e4dd580d7edfcc589937d5ba`; diagnostics baseline commit: `851c584eef1459b112a5c1ddd9fac871d2315e08`.
-- GitHub Actions run `49549836192` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
+- Latest nested-scale/UV-preservation regression commit: `64729c89bc8079efae4a081f967a0c9d53997fcf`; GitHub Actions run `49550447803` passed source compilation, all regression-script syntax compilation and exact-branch packaging.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16884171419`; artifact package SHA-256: `8b700136e218caf811cedce33482b86fc32ce0e41ef6c56480f64518402d68d5`.
+- Latest artifact ID: `16883852143`; artifact package SHA-256: `2169b8e43daebbc8f02963a044cb4c73e7779bfc3c4c3c2135a69b981131a3ce`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -199,6 +198,13 @@ Implemented:
 - This keeps parent scaling represented as explicit CPM fields; the exporter still rejects arbitrary manual object-scale deltas on parents that have not been applied through the CPM scale controls.
 - Diagnostics now distinguishes an applied CPM parent scale baseline from an untracked Blender scale edit.
 - Added a nested-cube fixture that applies a parent meshScale of 2 and verifies parent scale/rscale plus child-local position survive export.
+
+## Root-scale UV safety guard — 2026-12-15
+
+- Before converting a standard UV layout into CPM per-face rectangles, the root-scale operator now verifies each visible face is an axis-aligned rectangular UV island.
+- Non-rectangular UVs are rejected before any scene mutation rather than being approximated by a bounding box.
+- UV conversion is only required for texture-active elements; flat-color/texture-disabled elements can still have root scale applied without unnecessary UV conversion.
+- The workspace smoke fixture re-enables a texture before applying root scale so the faceUV preservation/export path is exercised.
 
 ## Remaining Batch 11B
 
