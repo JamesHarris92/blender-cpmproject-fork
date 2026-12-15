@@ -95,6 +95,26 @@ Exact package:
 - File: `cpmproject-addon-batch11b-save-final.zip`.
 - SHA-256: `74f3565ba5c0ef2377b3169e41d3a66fca02485c8cb4bf2fd8ed69725edf2103`.
 
+## Texture-sheet and UV authoring continuation — 2026-12-15
+
+Implemented on the continuing Batch 11B branch:
+- Added a Texture Sheets and UV panel for skin, list icon, cape and elytra.
+- Paint opens the assigned image in Blender's Image Editor paint mode; Edit UVs opens the UV Editor and enters mesh Edit Mode for the active CPM mesh.
+- Added editable per-sheet logical UV grid dimensions and the CPM custom-grid flag. The editor preserves unknown keys in each size object and unknown texture settings.
+- Added a CPM-pixel UV offset operator. Positive U moves right; positive CPM V moves down (negative Blender UV Y). Export detects the UV change and serializes the resulting per-face UV data.
+- Added exporter validation for all four editable sheets: positive logical dimensions, CPM's 8192px per-dimension limit, exact image/grid dimensions when custom grid is off, and matching image/grid aspect ratio when custom grid is on. The exporter updates non-custom logical grid dimensions to match the image; it never resizes the image.
+- Added `tests/batch11b_texture_sheet_validation_smoke.py` covering image limits, custom-grid aspect rejection, grid editing/persistence and UV pixel offsets.
+- Animated texture regions remain integrated with the same sheet settings; their existing per-region unknown JSON preservation remains in place.
+
+Reference check: CPM 0.6.28 `ETextures.MAX_TEX_SIZE` is 8192; editable sheets are SKIN, LIST_ICON, CAPE and ELYTRA. Armor1/armor2 are generated/non-editable sheets. CPM custom-grid export already requires matching image/grid aspect ratio for skin; the new helper applies that rule consistently to all editable sheets.
+
+### Current verification boundary
+
+- GitHub Actions run `49540143544` passed source compilation and exact-branch packaging for commit `84f2147e0cdbda90267dcf20b39f99a729d40f38`.
+- Downloaded exact package ZIP integrity passed; local Python compileall passed.
+- Artifact ID: `16879642262`; package SHA-256: `1eb0072e7d28ed1e36e059e1a0829ee543b6230af94745b90360f0a187e15d5c`.
+- The new Blender 5.3 runtime smoke test has been added but not executed in this environment. Do not mark the texture resolution/grid/UI rows complete until it passes on the exact installable artifact.
+
 ## Remaining Batch 11B
 
 - Broader keybind parity for CPM camera/mouse/gizmo and editor transform-mode controls that do not map directly to existing Blender operators.
