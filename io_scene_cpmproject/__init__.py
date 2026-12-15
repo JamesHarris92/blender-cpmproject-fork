@@ -56,7 +56,27 @@ class ImportCPMProject(Operator, ImportHelper):
         default=True,
     )
 
+    confirmed: BoolProperty(default=False, options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        has_project = any(obj.get("cpm_import_id") for obj in context.scene.objects)
+        if has_project:
+            self.confirmed = True
+            return context.window_manager.invoke_props_dialog(self, width=420)
+        return ImportHelper.invoke(self, context, event)
+
+    def draw(self, context):
+        layout = self.layout
+        if self.confirmed:
+            layout.label(text="Opening another CPM project replaces the loaded model.", icon="ERROR")
+            layout.label(text="Export the current project first if you want to keep it.")
+        layout.prop(self, "import_uvs")
+        layout.prop(self, "import_textures")
+
     def execute(self, context):
+        if self.confirmed and not self.filepath:
+            context.window_manager.fileselect_add(self)
+            return {"RUNNING_MODAL"}
         args = self.as_keywords()
         try:
             result = import_cpmproject.load(context, **args)
@@ -64,6 +84,7 @@ class ImportCPMProject(Operator, ImportHelper):
                 context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
                 context.scene["cpmproject_name"] = os.path.basename(self.filepath)
                 context.scene["cpmproject_is_new"] = False
+                project_lifecycle.record_recent_project(context, self.filepath)
             return result
         except Exception as exc:
             self.report({'ERROR'}, "CPM import failed: {}".format(exc))
@@ -2958,6 +2979,7 @@ class ExportCPMProject(Operator, ExportHelper):
                 context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
                 context.scene["cpmproject_name"] = os.path.basename(self.filepath)
                 context.scene["cpmproject_is_new"] = False
+                project_lifecycle.record_recent_project(context, self.filepath)
             return result
         finally:
             for name, transform in transform_states.items():
