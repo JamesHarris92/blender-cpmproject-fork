@@ -1096,6 +1096,7 @@ def load(context,
         context.scene['cpm_desc_icon_image'] = ''
         context.scene['cpm_desc_icon_pixel_hash'] = ''
         context.scene['cpm_desc_icon_warning'] = ''
+        context.scene['cpm_desc_icon_removed'] = False
         if 'desc_icon.png' in zip_file.namelist():
             icon_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
             try:
