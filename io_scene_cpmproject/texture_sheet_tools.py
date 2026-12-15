@@ -112,7 +112,6 @@ class CPMValidateTextureSheets(Operator):
 
     def execute(self, context):
         scene = context.scene
-        from . import export_cpmproject
         source_name = str(scene.get("cpmproject_source_text", "CPMProject_Source_Config"))
         source_text = bpy.data.texts.get(source_name)
         try:
