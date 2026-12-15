@@ -29,6 +29,14 @@ Starting point: Batch 11A handoff and current parity audit.
 - New Classic/Slim project test passed against the Death Claw fixture: six vanilla roots, 64x64 white editable skin, classic 4-unit and slim 3-unit arm widths, export/re-import config checks, and preservation of an unrelated Blender object.
 - Replacing a loaded project removed old CPM objects, old skin image, and stale project data without deleting unrelated scene objects.
 
+### Dirty-state detection and replacement protection
+
+- Added a fast project fingerprint over CPM scene properties, imported object transforms/custom properties/mesh topology/UVs/hidden faces, Actions and F-curve signatures, editable JSON Text datablocks, and project texture/icon pixel data.
+- Import and successful Save/Save As establish a clean baseline; new projects remain unsaved until their first successful save.
+- Open, Open Recent and New check the fingerprint and ask for confirmation only when authorable CPM data has changed. Invalid/unreadable project state is treated as dirty.
+- The first implementation serialized the full project to a temporary ZIP on every check and proved too slow; replaced it with an in-memory fingerprint. Death Claw fingerprinting measured about two seconds in this desktop test environment.
+- Opaque preserved archive payload Text blocks are deliberately excluded from the fingerprint to avoid scanning large base64 payloads. They remain byte-preserved by import/export and are not exposed as normal editable authoring controls.
+
 ### Description and model icon authoring
 
 - Added a CPM workspace panel for model name, description text, exact CPM copy-protection choices (normal, uuid_lock, cloneable), preview-camera zoom/look/position and icon controls.
@@ -72,6 +80,7 @@ Blender 5.3.0:
 - Open/Save/Save As regression: importing Death Claw recorded its path; Classic project Save As set the path; Save rewrote that file; Slim Save As updated its path. All returned FINISHED.
 - Recent-project regression: import, Save As, Save and Save As produced a deduplicated three-entry history; Open Recent replaced the current project and cleaned old CPM data; remove-entry worked. Preferences were saved and reloaded in a fresh Blender process with the recent path intact.
 - Description regression: imported a fixture with unknown JSON fields and a 256x256 icon; edited name/description/copy protection/camera vectors; verified JSON synchronization and unknown-field preservation; replaced the icon, rejected a 128x128 replacement without losing the valid icon, then removed the icon from the exported archive.
+- Dirty-state regression: a fresh import was clean; description edits and mesh transforms were detected as dirty; Save As/Save restored a clean baseline; new projects were dirty until saved. The test passed on the current Death Claw fixture.
 - Full post-description regression: safety profiles/keymaps, recent projects, and Death Claw settings/export/safety tests passed on the current package. Death Claw remained 170 CPM-tagged objects, export 148 KiB, safety estimate LOW.
 - New-project cleanup removed the old imported skin image and CPM objects while preserving a separate user-created Blender object.
 - Safety-profile/keymap regression: default MEDIUM, custom profile create/edit/delete, all nine keymaps registered, and keymaps removed on add-on disable.
@@ -79,14 +88,14 @@ Blender 5.3.0:
 - GitHub Actions run 49510799666 passed source compilation and exact-branch packaging.
 
 Exact package:
-- Artifact ID: 16864982441.
-- File: `cpmproject-addon-batch11b-description-tested.zip`.
-- SHA-256: `01429fcaff4f0fd883a48fb8be1e0ec0841a33f4845a1e9628ab94038afeb9ec`.
+- Artifact ID: 16865844070.
+- File: `cpmproject-addon-batch11b-dirty-parity.zip`.
+- SHA-256: `b8c314863baee9d197bc29303c4e66ed83bfe1e3fb0d23b28c764181caf2b063`.
 
 ## Remaining Batch 11B
 
 - Broader keybind parity for CPM camera/mouse/gizmo and editor transform-mode controls that do not map directly to existing Blender operators.
-- Exact dirty-state tracking/unsaved-change warnings and broader lifecycle polish; Open/New currently ask for replacement confirmation whenever a CPM project is loaded.
+- Broader lifecycle polish and a decision on whether raw preserved archive payload edits require detection beyond the editable project fingerprint.
 - Complete discoverable workspace and actionable validation/diagnostics.
 - Additional recovery and performance work.
 - Global profile runtime enforcement is not claimed; CPM's original profile checks govern Minecraft model-loading contexts, not Blender project authoring.
