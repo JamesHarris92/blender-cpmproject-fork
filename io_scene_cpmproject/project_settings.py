@@ -206,6 +206,7 @@ class CPMRunSafetyChecks(Operator):
                 except (TypeError, ValueError):
                     continue
         cube_count = len(elements)
+        export_size = int(scene.get("cpm_export_size_kib", 0) or 0)
         checks = [
             ("Animated textures", "none" if not animated else "present",
              "MEDIUM requires none"),
@@ -213,30 +214,33 @@ class CPMRunSafetyChecks(Operator):
              "MEDIUM ≤256 px; LOW ≤512 px"),
             ("Model element count", str(cube_count),
              "MEDIUM ≤256; LOW ≤1024"),
+            ("Compressed project size", str(export_size) + " KiB" if export_size else "not exported yet",
+             "MEDIUM ≤100 KiB; LOW ≤1024 KiB"),
         ]
-        medium = (not animated and max_texture <= 256 and cube_count <= 256)
-        low = (max_texture <= 512 and cube_count <= 1024)
+        size_medium = export_size == 0 or export_size <= 100
+        size_low = export_size == 0 or export_size <= 1024
+        medium = (not animated and max_texture <= 256 and cube_count <= 256 and size_medium)
+        low = (max_texture <= 512 and cube_count <= 1024 and size_low)
         level = "MEDIUM" if medium else "LOW" if low else "NONE"
         lines = [
             "CPM 0.6.28 SAFETY REPORT",
             "Profile: " + level,
-            "Evaluated using CPM SafetyLevel thresholds.",
+            "Evaluated using CPM 0.6.28 SafetyLevel thresholds.",
+            "Profile is provisional until the project has been exported at least once." if not export_size else "",
             "",
         ]
         for label, value, rule in checks:
             lines.append("{}: {} ({})".format(label, value, rule))
         lines += [
             "",
-            "Export-size check: NOT MEASURED by this add-on safety pass.",
-            "CPM MEDIUM limit: 100 KiB; LOW limit: 1024 KiB.",
-            "The profile above is provisional until export size is measured.",
+            "This report follows CPM's editor safety thresholds. Export size is measured from the add-on's last completed export.",
             "This is a project-editor safety estimate, not Minecraft runtime validation.",
         ]
         report = bpy.data.texts.get("CPM_Safety_Report") or bpy.data.texts.new("CPM_Safety_Report")
         report.clear()
         report.write("\n".join(lines))
         scene["cpm_safety_report_level"] = level
-        self.report({"INFO"}, "CPM safety estimate: " + level + " (export size not measured)")
+        self.report({"INFO"}, "CPM safety estimate: " + level + (" (export size pending)" if not export_size else ""))
         return {"FINISHED"}
 
 
