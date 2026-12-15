@@ -147,6 +147,14 @@ try:
     assert copy_effect["futureCopyFlag"] == "preserve"
     assert json.loads(child["cpm_source_json"])["copyTransform"] == copy_effect
 
+    # Clearing CopyTransform removes preview drivers and restores base scale.
+    result = bpy.ops.minecraft.edit_cpm_copy_transform(
+        "EXEC_DEFAULT", source_store_id="CLEAR")
+    assert "FINISHED" in result, result
+    assert not child["cpm_copy_transform"]
+    assert all(abs(float(value) - 1.0) < 1e-5 for value in child.scale)
+    assert "copyTransform" not in json.loads(child["cpm_source_json"])
+
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
     report = bpy.data.texts.get(diagnostics.REPORT_NAME)
