@@ -1,28 +1,30 @@
-"""Blender 5.3 smoke test for Batch 11B global safety profiles.
+"""Blender 5.3 integration test for Batch 11B safety profiles and keymaps.
 
-Run with the packaged add-on directory on PYTHONPATH:
-  blender -b --factory-startup --python tests/batch11b_safety_profiles_smoke.py -- /path/to/package-parent
+Run from the repository root:
+  blender -b --factory-startup --python tests/batch11b_safety_profiles_smoke.py -- /path/to/addon.zip
 """
 import os
 import sys
 import bpy
 
 if "--" not in sys.argv or len(sys.argv) <= sys.argv.index("--") + 1:
-    raise SystemExit("Pass the directory containing blender_cpmproject_addon after --")
-package_parent = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
-sys.path.insert(0, package_parent)
+    raise SystemExit("Pass the installable CPM add-on ZIP after --")
+addon_zip = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 
-import blender_cpmproject_addon as addon
+result = bpy.ops.preferences.addon_install(filepath=addon_zip, overwrite=True)
+assert "FINISHED" in result, result
+result = bpy.ops.preferences.addon_enable(module="blender_cpmproject_addon")
+assert "FINISHED" in result, result
 
-addon.register()
-from blender_cpmproject_addon.io_scene_cpmproject import keymap_tools
 try:
-    assert len(keymap_tools._addon_keymaps) == 9, len(keymap_tools._addon_keymaps)
     entry = bpy.context.preferences.addons.get("blender_cpmproject_addon")
     assert entry is not None, "Addon preferences entry was not registered"
     prefs = entry.preferences
     assert prefs.global_profile == "MEDIUM"
     assert len(prefs.custom_profiles) == 0
+
+    from blender_cpmproject_addon.io_scene_cpmproject import keymap_tools
+    assert len(keymap_tools._addon_keymaps) == 9, len(keymap_tools._addon_keymaps)
 
     result = bpy.ops.minecraft.add_cpm_safety_profile("EXEC_DEFAULT")
     assert "FINISHED" in result, result
@@ -57,7 +59,7 @@ try:
 
     prefs.global_profile = "HIGH"
     assert prefs.global_profile == "HIGH"
-    print("BATCH11B_SAFETY_PROFILES_PASS")
+    print("BATCH11B_SAFETY_PROFILES_AND_KEYMAPS_PASS")
 finally:
-    addon.unregister()
+    bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
     assert not keymap_tools._addon_keymaps
