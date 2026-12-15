@@ -484,16 +484,11 @@ class CPMElementPropertiesPanel(Panel):
         row.operator(element_tools.CPMEditMCScale.bl_idname, icon='MOD_DISPLACE')
         _draw_cpm_idprop(box, obj, 'cpm_offset', 'CPM Offset')
         _draw_cpm_idprop(box, obj, 'cpm_mc_scale', 'CPM MC Scale')
+        box.operator(element_tools.CPMEditTextureProperties.bl_idname, icon='MATERIAL')
         for key, label in (
             ('cpm_mesh_scale', 'Mesh Scale'),
             ('cpm_rscale', 'Render Scale'),
-            ('cpm_texture', 'Use Texture'),
-            ('cpm_texture_size', 'Texture Size'),
-            ('cpm_color', 'Color'),
-            ('cpm_glow', 'Glow'),
-            ('cpm_recolor', 'Recolor'),
             ('cpm_hidden', 'Hidden'),
-            ('cpm_single_tex', 'Single Texture'),
             ('cpm_extrude', 'Extrude'),
         ):
             _draw_cpm_idprop(box, obj, key, label)
