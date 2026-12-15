@@ -326,17 +326,9 @@ _CLASSES = (CPMTemplateLoad, CPMTemplateCancelLoad, CPMTemplateSaveArguments, CP
 
 
 def register():
-    defaults = {
-        "cpm_template_url": "",
-        "cpm_template_loaded": "{}",
-        "cpm_template_selected": "",
-        "cpm_template_argument_values": "{}",
-        "cpm_template_status": "No template loaded",
-    }
-    for scene in bpy.data.scenes:
-        for key, value in defaults.items():
-            if key not in scene:
-                scene[key] = value
+    # Blender invokes add-on registration with restricted data access. Scene
+    # defaults are initialized lazily by the panel/operators, not by iterating
+    # bpy.data.scenes during registration.
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
 
