@@ -1208,7 +1208,8 @@ def load(context,
         context.scene['cpm_texture_pixel_hashes'] = json.dumps(texture_pixel_hashes, separators=(',', ':'))
 
 
-        # geometry\n        context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
+        # Geometry and texture-sheet settings.
+        context.scene['cpm_texture_settings'] = json.dumps(data.get('textures', {}), separators=(',', ':'))
         setup_cpm_texture_animation_previews(context.scene, texture_materials, texture_images)
         objects = []
         # Distinguish successive imports in the same scene. Export must never
