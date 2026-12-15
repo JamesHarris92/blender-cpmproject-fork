@@ -2991,7 +2991,6 @@ class ExportCPMProject(Operator, ExportHelper):
                 context.scene["cpmproject_name"] = os.path.basename(self.filepath)
                 context.scene["cpmproject_is_new"] = False
                 project_lifecycle.record_recent_project(context, self.filepath)
-                project_lifecycle.mark_project_clean(context, self.filepath)
             return result
         finally:
             for name, transform in transform_states.items():
@@ -3014,6 +3013,8 @@ class ExportCPMProject(Operator, ExportHelper):
                 context.view_layer.update()
             except (ReferenceError, RuntimeError):
                 pass
+            if "result" in locals() and "FINISHED" in result:
+                project_lifecycle.mark_project_clean(context)
 
 # add io to menu
 def menu_func_import(self, context):
