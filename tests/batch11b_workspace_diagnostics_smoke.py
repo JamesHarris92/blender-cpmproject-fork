@@ -147,6 +147,13 @@ try:
     assert child_source["texture"] is False and child_source["textureSize"] == 0
     assert child_source["singleTex"] is False and child_source["color"] == "ff0000"
 
+    # Re-enable texture mapping so root-scale conversion must preserve UVs.
+    result = bpy.ops.minecraft.edit_cpm_texture_properties(
+        "EXEC_DEFAULT", texture_enabled=True, texture_size=2,
+        single_texture=True, recolor=False, glow=False,
+        color=(1.0, 0.0, 0.0))
+    assert "FINISHED" in result, result
+
     # Export writes the separately edited CPM offset and MC Scale fields.
     from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
     output = "/tmp/cpm-batch11b-offset-mcscale-roundtrip.cpmproject"
