@@ -27,14 +27,21 @@ class CPMSelectTreeElement(Operator):
         return {"FINISHED"}
 
 
+def _order_key(obj, key):
+    if key not in obj:
+        return (1, obj.name)
+    try:
+        return (0, int(obj.get(key, 0)))
+    except (TypeError, ValueError, OverflowError):
+        return (2, obj.name)
+
+
 def _children(obj, import_id):
     return sorted(
         (child for child in obj.children
          if child.get("cpm_import_id") == import_id
          and "cpm_source_json" in child),
-        key=lambda child: (
-            0, int(child.get("cpm_index", 0))
-        ) if "cpm_index" in child else (1, child.name),
+        key=lambda child: _order_key(child, "cpm_index"),
     )
 
 
@@ -84,7 +91,7 @@ class CPMModelTreePanel(Panel):
         roots = sorted(
             (obj for obj in scene.objects
              if obj.get("cpm_import_id") == import_id and "cpm_root_index" in obj),
-            key=lambda obj: int(obj.get("cpm_root_index", 0)),
+            key=lambda obj: _order_key(obj, "cpm_root_index"),
         )
         if not roots:
             layout.label(text="No CPM roots found", icon="INFO")
