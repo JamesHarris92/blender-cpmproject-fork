@@ -71,6 +71,8 @@ Do not start by assuming the older feature matrix is authoritative: it contains 
 - [x] Batch 10 — implementation and Blender 5.3.0 desktop regression checkpoint packaged; one live HTTPS verification remains blocked by DNS in the execution environment.
 - [x] Batch 11A — project/player settings and CPM safety report implemented and desktop-smoke-tested.
 - [ ] Batch 11B — global/friend/player/server safety profiles, keybinds, project lifecycle, full authoring UI, diagnostics and optimization.
+  - [~] Global safety profile preferences: built-in OFF/LOW/MEDIUM/HIGH profiles, custom profile create/edit/delete, and a CPM workspace panel; Minecraft identity-specific overrides remain out of Blender scope.
+  - [x] Fixed add-on enable-time registration failure caused by iterating `bpy.data.scenes` while Blender restricts data access.
 
 Batch 9 final test details, installable artifact hash and explicit runtime-preview limitations are recorded in BATCH9_HANDOFF.md. This is a Blender 5.3.0 desktop/headless result; Android install/performance validation remains an explicit release gate, not an inferred pass.
 
