@@ -60,6 +60,7 @@ try:
         "mcScale": 0.0,
     })
     child["cpm_name"] = "Diagnostic Cube"
+    child["cpm_store_id"] = "7"
     child["cpm_import_location"] = list(child.location)
     child["cpm_offset"] = [0.0, 0.0, 0.0]
     child["cpm_mc_scale"] = 0.0
@@ -127,6 +128,22 @@ try:
         "EXEC_DEFAULT", slot="NONE")
     assert "FINISHED" in result, result
     assert "itemRenderer" not in json.loads(child["cpm_source_json"])
+
+    # CopyTransform uses the pinned storeID source list and native channel flags.
+    result = bpy.ops.minecraft.edit_cpm_copy_transform(
+        "EXEC_DEFAULT", source_store_id="0",
+        rx=True, ry=True, rz=True,
+        sx=True, sy=True, sz=True,
+        copy_visibility=True, copy_color=False,
+        additive=True, multiply=1.25)
+    assert "FINISHED" in result, result
+    copy_effect = json.loads(child["cpm_copy_transform"])
+    assert copy_effect["storeID"] == 0
+    assert copy_effect["rx"] and copy_effect["ry"] and copy_effect["rz"]
+    assert copy_effect["sx"] and copy_effect["sy"] and copy_effect["sz"]
+    assert copy_effect["cv"] and copy_effect["additive"]
+    assert copy_effect["multiply"] == 1.25
+    assert json.loads(child["cpm_source_json"])["copyTransform"] == copy_effect
 
     errors, warnings, info = diagnostics.build_report(bpy.context)
     assert not errors, errors
