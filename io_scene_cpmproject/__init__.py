@@ -803,7 +803,7 @@ class CPMApplyScaleProperties(Operator):
         obj = context.active_object
         return bool(obj and obj.type == 'MESH' and obj.get('cpm_import_id')
                     and 'cpm_source_json' in obj and 'cpm_mesh_scale' in obj
-                    and 'cpm_rscale' in obj and not len(obj.children))
+                    and 'cpm_rscale' in obj)
 
     def execute(self, context):
         obj = context.active_object
