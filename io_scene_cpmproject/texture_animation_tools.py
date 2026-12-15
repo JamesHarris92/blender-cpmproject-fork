@@ -8,6 +8,8 @@ from bpy.props import (
 from bpy.types import Operator, Panel, PropertyGroup, UIList
 
 
+_LOADING = False
+
 _SHEETS = (
     ("skin", "Skin", "Player skin texture sheet"),
     ("list_icon", "List Icon", "Player-list icon texture sheet"),
@@ -44,8 +46,41 @@ def _sheet_image(scene, sheet):
     return bpy.data.images.get(name) if name else None
 
 
+def _refresh_previews(scene):
+    try:
+        from . import import_cpmproject
+        texture_images = json.loads(scene.get("cpm_texture_images", "{}"))
+        if not isinstance(texture_images, dict):
+            texture_images = {}
+        texture_materials = {}
+        skin_material = bpy.data.materials.get("skin")
+        if skin_material is not None:
+            texture_materials["skin"] = skin_material
+        for sheet in texture_images:
+            material = bpy.data.materials.get("CPM_" + str(sheet))
+            if material is not None:
+                texture_materials[str(sheet)] = material
+        was_enabled = bool(getattr(scene, "cpm_texture_animation_preview", False))
+        import_cpmproject.set_cpm_texture_animation_preview(scene, False)
+        import_cpmproject.setup_cpm_texture_animation_previews(
+            scene, texture_materials, texture_images)
+        if was_enabled:
+            import_cpmproject.set_cpm_texture_animation_preview(scene, True)
+    except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
+        pass
+
+
+def _region_updated(self, context):
+    if _LOADING or context is None or context.scene is None:
+        return
+    sync_to_scene(context.scene)
+    _refresh_previews(context.scene)
+
+
 def load_from_scene(scene):
     """Populate the Blender collection from CPM config.json texture.anim arrays."""
+    global _LOADING
+    _LOADING = True
     collection = scene.cpm_texture_animations
     while len(collection):
         collection.remove(len(collection) - 1)
@@ -73,6 +108,7 @@ def load_from_scene(scene):
             item.source_json = json.dumps(raw, separators=(",", ":"), ensure_ascii=False)
     scene.cpm_texture_anim_index = min(
         scene.cpm_texture_anim_index, max(0, len(collection) - 1))
+    _LOADING = False
 
 
 def sync_to_scene(scene):
@@ -95,12 +131,20 @@ def sync_to_scene(scene):
             raw.update({
                 "frameTime": int(item.frame_time),
                 "frameCount": int(item.frame_count),
-                "start": {"x": int(item.start_x), "y": int(item.start_y)},
-                "size": {"x": int(item.size_x), "y": int(item.size_y)},
-                "from": {"x": int(item.from_x), "y": int(item.from_y)},
                 "anX": bool(item.horizontal),
                 "interpolate": bool(item.interpolate),
             })
+            for key, x, y in (
+                ("start", item.start_x, item.start_y),
+                ("size", item.size_x, item.size_y),
+                ("from", item.from_x, item.from_y),
+            ):
+                vector = raw.get(key, {})
+                if not isinstance(vector, dict):
+                    vector = {}
+                vector["x"] = int(x)
+                vector["y"] = int(y)
+                raw[key] = vector
             regions.append(raw)
         if regions or "anim" in sheet_data:
             sheet_data["anim"] = regions
@@ -142,18 +186,18 @@ def _validate_region(scene, item):
 
 
 class CPMAnimatedTextureRegion(PropertyGroup):
-    sheet: EnumProperty(name="Sheet", items=_SHEETS, default="skin")
-    region_name: StringProperty(name="Region Name", default="Animated Region", maxlen=128)
-    start_x: IntProperty(name="X", default=0, min=0)
-    start_y: IntProperty(name="Y", default=0, min=0)
-    size_x: IntProperty(name="Width", default=0, min=0)
-    size_y: IntProperty(name="Height", default=0, min=0)
-    from_x: IntProperty(name="Source X", default=0, min=0)
-    from_y: IntProperty(name="Source Y", default=0, min=0)
-    frame_time: IntProperty(name="Frame Time (ms)", default=0, min=0)
-    frame_count: IntProperty(name="Frame Count", default=0, min=0)
-    horizontal: BoolProperty(name="Horizontal Strip", default=False)
-    interpolate: BoolProperty(name="Interpolate Frames", default=False)
+    sheet: EnumProperty(name="Sheet", items=_SHEETS, default="skin", update=_region_updated)
+    region_name: StringProperty(name="Region Name", default="Animated Region", maxlen=128, update=_region_updated)
+    start_x: IntProperty(name="X", default=0, min=0, update=_region_updated)
+    start_y: IntProperty(name="Y", default=0, min=0, update=_region_updated)
+    size_x: IntProperty(name="Width", default=0, min=0, update=_region_updated)
+    size_y: IntProperty(name="Height", default=0, min=0, update=_region_updated)
+    from_x: IntProperty(name="Source X", default=0, min=0, update=_region_updated)
+    from_y: IntProperty(name="Source Y", default=0, min=0, update=_region_updated)
+    frame_time: IntProperty(name="Frame Time (ms)", default=0, min=0, update=_region_updated)
+    frame_count: IntProperty(name="Frame Count", default=0, min=0, update=_region_updated)
+    horizontal: BoolProperty(name="Horizontal Strip", default=False, update=_region_updated)
+    interpolate: BoolProperty(name="Interpolate Frames", default=False, update=_region_updated)
     source_json: StringProperty(options={"HIDDEN"}, default="")
 
 
