@@ -113,6 +113,7 @@ try:
     recent_import_id = str(scene["cpm_import_id"])
     assert scene["cpmproject_last_filepath"] == fixture
     assert preferences.recent_projects[0].filepath == fixture
+    assert not project_lifecycle.project_is_dirty(bpy.context)
     assert not any(obj.get("cpm_import_id") == slim_id for obj in scene.objects)
     assert sum(1 for obj in scene.objects if obj.get("cpm_import_id") == recent_import_id) > 100
     assert bpy.data.objects.get("UserObject") is user_object
