@@ -20,31 +20,31 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [~] New classic/slim project creation initializes six vanilla roots and a 64x64 editable skin; Open, Save, Save As and persistent recent-project history track paths and round-trip. Dirty-state fingerprints cover CPM geometry, transforms, UVs, Actions, editable JSON, images and project properties; opaque preserved archive payloads are excluded.
 
 ## Geometry, roots, hierarchy, transforms
-- [~] Six vanilla roots: head, body, left/right arms, left/right legs (basic import).
+- [x] Six vanilla roots: head, body, left/right arms, left/right legs import and new-project creation; Classic/default arms are 4 units and Slim arms are 3.
 - [x] CPM custom roots: cape, left/right elytra, helmet/body/arms/leggings/legs/feet armor roots; all 12 known root types passed Blender 5.3 import/material/export fixtures.
 - [~] Duplicate root IDs are matched by source element index and repeated imports are isolated by import-instance ID; complete unique `storeID` diagnostics remain.
-- [ ] Arbitrary nested cube hierarchy.
-- [ ] Root and child position, rotation, pivot/offset, size, mesh scale, runtime scale and MC scale.
+- [~] Nested CPM hierarchy authoring: reparent, duplicate/delete subtrees, add child cubes, and template-generated nesting are implemented; deep rotated/custom-root stress coverage remains incomplete.
+- [~] Position/rotation controls, supported leaf-cube box-size commit, child mesh/render scale and safe leaf pivot centering are implemented. Rotated/scaled pivot edits, root scaling, nested-parent scaling and full CPM offset/MC-scale authoring remain guarded or incomplete.
 - [x] Mirror behavior and slim/default skin geometry (classic/default arms are 4 units; slim arms are 3; unknown skin types follow CPM default behavior).
-- [ ] Root/child visibility and editor visibility as separate properties.
-- [ ] Locking, naming, name color, generated/template state.
-- [ ] Exact cube face topology, face winding and per-face UV rotation.
+- [x] Root editor visibility (`showInEditor`) and child hidden/editor-visibility state are separate CPM properties with Blender viewport/render controls and source-JSON export.
+- [x] Root/child lock, names, name color and generated/template metadata are exposed through the inspector; hierarchy and template operations preserve their source metadata.
+- [x] CPM cube face topology/winding and per-face UV rotation are preserved for supported six-quad cubes; geometry commit rejects topology changes instead of silently converting them.
 - [x] Root groups and texture-sheet association; all 12 known CPM root types passed sheet-assignment fixtures.
 - [x] Non-cube geometry / unsupported mesh reporting (topology, modifiers, Edit Mode vertex edits, and unsupported root scaling fail clearly rather than being silently lost).
 - [~] Root and nested position/rotation edits round-trip; root scale and scaling a parent with nested children are guarded until CPM transform parity is implemented.
 
 ## CPM element properties
-- [ ] Root: `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name`, `nameColor`.
+- [x] Root `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name` and `nameColor` controls are implemented and exercised through the element inspector/hierarchy fixtures.
 - [~] Child base fields: `texture`, `offset`, `pos`, `rotation`, `size`, `u`, `v`, `color`, `mirror`, `mcScale` (coverage remains incomplete).
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
 - [~] Child behavior: `itemRenderer` slot strings are validated/preserved; `copyTransform` source `storeID` and flags are editable, with Blender preview for position/rotation/scale, visibility, and color (flat, recolor, textured, glow). This is a preview approximation, not CPM in-game rendering.
-- [ ] Child identity/organization: `storeID`, `locked`, `nameColor`, nested `children`.
+- [x] Child `storeID`, lock and name-color controls plus nested-child hierarchy operations; subtree duplication assigns unique IDs and preserves parent links.
 - [x] Per-face `faceUV` rectangles, face rotation, UV edit export and omitted-direction hidden-face semantics verified in Blender 5.3.
 - [~] `autoUV` is retained, but independent CPM runtime behavior is not fully verified.
 - [~] `itemRenderer` slot values verified against CPM's `ItemSlot` enum; full defaults and all property enum values remain under investigation.
-- [ ] Unknown future properties preserved without clobbering known editable values.
+- [~] Unknown future properties are retained through source JSON/archive preservation while known fields remain editable; not every unknown property has a native Blender control.
 
 ## Texture sheets and UV
 - [x] Skin image import, packed image/material, UV-grid handling, and byte-exact untouched texture round-trip; edited PNG export avoids scene color management.
@@ -93,7 +93,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] `description.json`: name, description, camera zoom/look/position, and copy-protection mode map to Scene properties and export while preserving unknown fields.
 - [x] Native Description panel exposes name, description, exact CPM copy-protection values and preview-camera controls; full `description.json` Text editing remains available and unknown fields survive UI synchronization/export.
 - [x] Model icon authoring: replace with validated 256x256 PNG, edit in Blender's Image Editor, remove optional icon, and export/re-import; invalid dimensions are rejected and existing icons remain intact.
-- [x] `desc_icon.png`: exact 256x256 icon handling; invalid-size source icons remain preserved but are not exposed as editable icons.
+- [x] `desc_icon.png`: exact 256x256 import/export, validated replacement, Image Editor editing and explicit removal; invalid-size source icons remain preserved until replaced.
 - [x] Tag JSON categories map to editable Scene JSON properties and round-trip with unknown fields preserved.
 - [x] `templates.json` definitions and `template_settings.json` texture/argument/display-element data are editable and exported; argument parts and displayElems are linked to Blender objects by storeID.
 - [x] `template_settings.json`: texture setting, argument types/data, display element IDs and per-argument part IDs are editable and round-trip tested.
