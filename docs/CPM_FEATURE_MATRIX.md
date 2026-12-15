@@ -36,7 +36,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## CPM element properties
 - [x] Root `customPart`, `dup`, `storeID`, `showInEditor`, `locked`, `disableVanillaAnim`, `name` and `nameColor` controls are implemented and exercised through the element inspector/hierarchy fixtures.
-- [~] Child base fields: `texture`, `color`, `pos`, `rotation`, `size`, `u`, `v`, `mirror`, `offset`, `mcScale`. Texture/color and transform/box-size controls exist; U/V/mirror now have a native box-UV dialog that regenerates CPM UVs; offset and `mcScale` authoring remain incomplete, and the new UV dialog awaits Blender runtime verification.
+- [~] Child base fields: `texture`, `color`, `pos`, `rotation`, `size`, `u`, `v`, `mirror`, `offset`, `mcScale`. Texture/color, transform/box-size, U/V/mirror, offset and MC Scale now have Blender-native controls; offset and MC Scale use CPM coordinate/geometry rules, but the new authoring operators still need exact-artifact Blender 5.3 regression.
 - [x] Child `scale` (mesh scale) and `rscale` (render scale): separate editable properties, combined viewport preview, edit/export and unchanged-type preservation verified in Blender 5.3.
 - [x] `textureSize` and `singleTex`: UV import matches CPM's ceil-rounded texture-box sizing, including zero-axis geometry and texture-size multipliers.
 - [x] Child render flags: `glow`, `recolor`, `hidden`, `singleTex`, `extrude` (including adding non-default properties absent from the source JSON).
