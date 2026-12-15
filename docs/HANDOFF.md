@@ -43,10 +43,10 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 Latest implementation commits: offset/MC Scale `31d88f6ea6078e14461e972158477ebc1e6dca06`; importer `4ef51fe911e8c45298c8f502718af6f55717c9a9`; inspector `d1b948ff500567a3923476519801ce08ba650e4b`  
 Branch: `rebuild/six-batch`  
-GitHub Actions run: `49544372028` (source and regression-script syntax compilation plus exact-branch package succeeded)  
-Artifact ID: `16881716341`  
-Artifact: `cpmproject-addon-895e41cc9949388a690796738cc717850aeb6592`  
-SHA-256: `a7ee67245199cc20da344f705887d78ed883ec8d79f656747297f6dffc0b28de`
+GitHub Actions run: `49544729270` (source and regression-script syntax compilation plus exact-branch package succeeded)  
+Artifact ID: `16882460875`  
+Artifact: `cpmproject-addon-8d0baf29983cf3c8d46a478f968c2fcaceb17e33`  
+SHA-256: `3ac4844e9029464a57f60ab7d3e8970e780a2e139dc6eafe022c0a172697eae7`
 
 Exact downloaded ZIP integrity and local Python compileall passed. These are package/static checks, **not Blender runtime tests**.
 
