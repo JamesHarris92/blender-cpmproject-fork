@@ -143,9 +143,10 @@ Implemented:
 ### Verification boundary
 
 - Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
-- GitHub Actions run `49544729270` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on offset/MC Scale export test commit `8d0baf29983cf3c8d46a478f968c2fcaceb17e33`.
+- Latest implementation source commit: `008c8b29f57a6d09ac475f8e1c33df22ca97c1d0`; CopyTransform preview refresh: `63ae7910923599cf178708006faca3fb450e0760`.
+- GitHub Actions run `49545981438` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16882460875`; artifact package SHA-256: `3ac4844e9029464a57f60ab7d3e8970e780a2e139dc6eafe022c0a172697eae7`.
+- Latest artifact ID: `16881203450`; artifact package SHA-256: `dc3529df1cd345d28abb59facfb44319ecb45921fb37954f4fa6df149293d029`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -163,6 +164,15 @@ Implemented:
 - Rejects zero/inverted dimensions, unsupported topology, enabled modifiers, shape keys and missing UV maps when singleTex UV regeneration is required.
 - Import now exposes `cpm_offset` and `cpm_mc_scale`; both controls are present in the Element Properties panel.
 - `tests/batch11b_workspace_diagnostics_smoke.py` now covers independent offset/location state and MC Scale bounds/center behavior.
+
+## CopyTransform authoring continuation — 2026-12-15
+
+- Added a native typed CopyTransform dialog with dynamic source selection from active-project root/child storeIDs.
+- Exposes position/rotation/render-scale X/Y/Z channels, visibility, color, additive mode and multiplier.
+- Supports removing the effect and preserving unresolved/unknown existing source IDs via “Keep Existing”.
+- Updates both `cpm_copy_transform` and source JSON, preserving unknown effect fields. Writes both `r` and `color` color flags because pinned CPM 0.6.28 loader/serializer use both spellings.
+- Added a preview refresh routine that removes old drivers, restores underlying base transforms/colors, rebuilds drivers from the new effect, reruns reference validation and reapplies visibility.
+- Added regression syntax coverage for source selection, axis flags, visibility, additive/multiplier and unknown-field preservation.
 
 ## Remaining Batch 11B
 
