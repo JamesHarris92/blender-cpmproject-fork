@@ -201,13 +201,14 @@ class CPMApplyRootScale(Operator):
                 if "mcScale" in source:
                     source["mcScale"] = float(source["mcScale"]) * factor
                 if "faceUV" not in source:
-                    if obj.data.uv_layers and obj.data.uv_layers.active is not None:
+                    texture_active = bool(source.get("texture", True)) and int(source.get("textureSize", 1) or 0) > 0
+                    if texture_active:
+                        if not obj.data.uv_layers or obj.data.uv_layers.active is None:
+                            raise ValueError("{} has no UV map; cannot preserve its texture during root scaling".format(obj.name))
                         if not _has_cpm_rectangular_uvs(obj, skin_size):
                             raise ValueError("{} has non-rectangular UVs; create CPM faceUV overrides before applying root scale".format(obj.name))
                         face_uv = export_cpmproject.extract_face_uv(obj, skin_size)
                         source["faceUV"] = face_uv or {}
-                    elif bool(source.get("texture", True)) and int(source.get("textureSize", 1) or 0) > 0:
-                        raise ValueError("{} has no UV map; cannot preserve its texture during root scaling".format(obj.name))
                 plans.append((obj, source, export_cpmproject._cpm_mesh_signature))
         except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
             self.report({"ERROR"}, "Could not apply CPM root scale: " + str(exc))
