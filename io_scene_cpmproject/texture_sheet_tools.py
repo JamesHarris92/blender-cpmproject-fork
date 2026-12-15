@@ -201,11 +201,6 @@ class CPMEditTextureGrid(Operator):
         sheet_settings["customGridSize"] = bool(self.custom_grid)
         settings[self.sheet] = sheet_settings
         scene["cpm_texture_settings"] = json.dumps(settings, separators=(",", ":"), ensure_ascii=False)
-        try:
-            from . import project_lifecycle
-            project_lifecycle.mark_project_dirty(context)
-        except (AttributeError, TypeError, ValueError):
-            pass
         return {"FINISHED"}
 
 
