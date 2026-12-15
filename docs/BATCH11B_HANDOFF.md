@@ -142,10 +142,10 @@ Implemented:
 
 ### Verification boundary
 
-- Latest implementation source commit: `b1975a3c26820826e2dc01faddba29c2de7b0699`; item-renderer regression script update: `25e9e71d37fada9b4413d85a16a555361a784154`.
-- GitHub Actions run `49543264750` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on matrix commit `93f829c8275f0a1edacb63b3b545089ff4c139a1`.
+- Latest source includes offset/MC Scale implementation commit `31d88f6ea6078e14461e972158477ebc1e6dca06`, importer fields `4ef51fe911e8c45298c8f502718af6f55717c9a9`, inspector controls `d1b948ff500567a3923476519801ce08ba650e4b`, and regression coverage `4c5db7e82aff1af65f7599bf3e5aa7a16f96c199`.
+- GitHub Actions run `49544372028` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on matrix commit `895e41cc9949388a690796738cc717850aeb6592`.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16881790289`; artifact package SHA-256: `df47a890cda297af3cba14493682a3a5c1c6eca11f95ebc411c00794c6a2c7e2`.
+- Latest artifact ID: `16881716341`; artifact package SHA-256: `a7ee67245199cc20da344f705887d78ed883ec8d79f656747297f6dffc0b28de`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
@@ -154,6 +154,15 @@ Implemented:
 - Added a native enum dialog for all eight `itemRenderer` values in the element inspector.
 - Supports removing the optional property and explicitly keeping an unknown pre-existing value; selected values synchronize to source JSON and continue through export validation.
 - Added a regression case for unknown-value preservation, setting `left_hand`, and removing the property.
+
+## Offset and MC Scale authoring continuation — 2026-12-15
+
+- Pinned CPM 0.6.28 source confirms the editable vector limit is `Vec3f.MAX_POS = 48`; MC Scale uses the same ±48 range.
+- Added native offset controls. CPM offset changes move the Blender child object using the CPM-to-Blender axis mapping, update the offset in source JSON, and shift the import-position baseline by the same delta so position edits remain independent.
+- Added native MC Scale controls. The operator applies the CPM `add_cube` geometry rule: expands/contracts each cube dimension by the MC Scale value around the original cube center, preserves UVs, refreshes the mesh baseline, and recalculates singleTex UVs when required.
+- Rejects zero/inverted dimensions, unsupported topology, enabled modifiers, shape keys and missing UV maps when singleTex UV regeneration is required.
+- Import now exposes `cpm_offset` and `cpm_mc_scale`; both controls are present in the Element Properties panel.
+- `tests/batch11b_workspace_diagnostics_smoke.py` now covers independent offset/location state and MC Scale bounds/center behavior.
 
 ## Remaining Batch 11B
 
