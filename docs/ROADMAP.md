@@ -60,7 +60,8 @@ The source-level audit is recorded in CPM_0.6.28_PARITY_AUDIT.md. It pins upstre
 - Batch 8: texture sheets, UV, paint tools, animated texture authoring and baking.
 - Batch 9: complete animation authoring, metadata, interpolation and test environment.
 - Batch 10: external templates, typed arguments, generators, tags and model utilities.
-- Batch 11: project/player settings, safety, full workflow UI, optimization and Android release gates.
+- Batch 11A: complete project/player property editing and CPM editor-safety checks.
+- Batch 11B: remaining safety profiles/keybinds, project lifecycle, full Blender workflow UI, diagnostics, optimization and final release gates.
 
 Do not start by assuming the older feature matrix is authoritative: it contains stale contradictory rows. Use the 0.6.28 audit as the current categorized plan, then reconcile the matrix as implementation progresses.
 
@@ -68,7 +69,8 @@ Do not start by assuming the older feature matrix is authoritative: it contains 
 
 - [x] Batch 9 — Blender animation authoring implementation and desktop regression accepted.
 - [x] Batch 10 — implementation and Blender 5.3.0 desktop regression checkpoint packaged; one live HTTPS verification remains blocked by DNS in the execution environment.
-- [ ] Batch 11 — project/player settings, safety, complete workflow UI, optimization and release gates.
+- [x] Batch 11A — project/player settings and CPM safety report implemented and desktop-smoke-tested.
+- [ ] Batch 11B — global/friend/player/server safety profiles, keybinds, project lifecycle, full authoring UI, diagnostics and optimization.
 
 Batch 9 final test details, installable artifact hash and explicit runtime-preview limitations are recorded in BATCH9_HANDOFF.md. This is a Blender 5.3.0 desktop/headless result; Android install/performance validation remains an explicit release gate, not an inferred pass.
 
@@ -79,3 +81,21 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 - [x] Blender 5.3.0 desktop regression against Death Claw, export/fresh-import checks, synthetic armor-root tests, and package registration passed.
 - [ ] Live remote HTTPS fetch remains unverified: the worker/cache/validation flow passed with a mocked response, but the direct request failed DNS resolution. See BATCH10_HANDOFF.md for exact tests and limitations.
 - Android testing remains the user's separate device-side release gate.
+
+## Batch 11 split — parity-first scope
+
+**11A (implemented):**
+- Native editable controls for all CPM 0.6.28 project/player properties from `PropertiesLoaderV1`.
+- Typed editing for every `scalingEx` option and all render/first-person transform vectors.
+- CPM-style MEDIUM/LOW/NONE safety estimate using animated texture metadata, CPM texture dimensions, model element count and measured compressed export size.
+- Unknown project property fields remain preserved through edits and export.
+
+**11B (remaining parity work):**
+- CPM global/friend/player/server safety-profile editing and keybind settings where meaningful inside Blender.
+- New classic/slim model and project lifecycle (open/recent/save/save-as/export options), description/icon authoring workflow and unsaved-change protection.
+- A discoverable Blender-native workspace for model tree, properties, texture/UV, animation, templates, tags, settings, validation and export.
+- Complete actionable validation/diagnostics and recovery behavior, plus measured optimization of import/export, redraw and memory.
+- Release gates and package/handoff; Android device validation remains the user's device-side test and must not be inferred from desktop results.
+
+The 1.0 acceptance target is CPM 0.6.28 **Blender authoring parity** for project-editor features, not merely saved-data preservation. Minecraft runtime integrations (networking, player rendering, server plugins and mod-loader integration) are explicitly outside the add-on parity target.
+
