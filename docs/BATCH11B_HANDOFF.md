@@ -142,10 +142,10 @@ Implemented:
 
 ### Verification boundary
 
-- Latest implementation source commit: `c5a2709fe27e72d33ff015e6b2835985962b27e6`.
-- GitHub Actions run `49542795182` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on docs commit `20dd1e2661e438c313dfa97b0167ade5bd52667c`.
+- Latest implementation source commit: `b1975a3c26820826e2dc01faddba29c2de7b0699`; item-renderer regression script update: `25e9e71d37fada9b4413d85a16a555361a784154`.
+- GitHub Actions run `49543264750` passed source compilation, **all regression-script syntax compilation**, and exact-branch packaging on matrix commit `93f829c8275f0a1edacb63b3b545089ff4c139a1`.
 - Downloaded exact package ZIP integrity and local Python compileall passed.
-- Latest artifact ID: `16880239096`; artifact package SHA-256: `3bf8a02203c0fadf463c8f942114ca5d173ddbe6c9e7790f2d4f3b80cd5a7929`.
+- Latest artifact ID: `16881790289`; artifact package SHA-256: `df47a890cda297af3cba14493682a3a5c1c6eca11f95ebc411c00794c6a2c7e2`.
 - Animated-texture, texture-grid/UV, and model-tree/diagnostics Blender 5.3 smoke scripts are syntax-checked by CI but have not been executed in Blender in this environment. Do not mark these matrix entries complete until runtime verification and Death Claw regression pass.
 
 ## Item-renderer authoring continuation — 2026-12-15
