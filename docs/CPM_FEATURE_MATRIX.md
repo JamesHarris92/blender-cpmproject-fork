@@ -66,16 +66,17 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Recolor/glow preview refresh, all auxiliary sheet materials, template JSON preservation, alpha editing, and texture-disabled export/re-import passed Blender 5.3 fixture tests. Arbitrary shader baking and template-generated geometry/application remain deferred.
 
 ## Animation system
-- [~] Animation JSON files are editable Text datablocks; source metadata and unknown fields remain preserved. Eight files in the Death Claw fixture have metadata but no non-empty frame arrays, so they remain document-only.
-- [~] Animation file families (`v_`, `c_`, `g_`) with frame data are imported from CPM paths; real-project fixture created Actions for 66 animations.
-- [~] Animation metadata is exposed on Action custom properties; priority editing/export was verified, while the full metadata field set still needs dedicated fixture coverage.
+- [x] Animation documents support create/browse/duplicate/rename/delete across gesture, vanilla pose, custom pose, layer, value-layer, setup and finish families; metadata-only documents are still editable and unknown fields are preserved.
+- [x] CPM animation families (`v_`, `c_`, `g_`) import to editable Actions/NLA and can be authored/exported; the Death Claw fixture created Actions for 66 animations.
+- [x] Full known animation metadata is editable and exported: name/type, additive, duration, loop, interpolation, priority/order/group, property/command flags, layer controls/defaults, max value, value interpolation, must-finish and hidden-from-GUI.
 - [x] Per-frame position, rotation, scale, visibility and color are represented as Blender Action channels and exported to CPM frame/component records; real-project untouched round-trip and edited export/re-import fixtures passed on Blender 5.3.0.
 - [x] Blender Actions and muted NLA tracks are generated per animation/component object; 223 Actions/tracks were created for the Death Claw fixture.
 - [x] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; synthetic edit/export fixture passed.
 - [~] StoreID resolution was verified on the Death Claw fixture: all 12,856 component records resolved, with zero duplicate IDs across 170 imported objects. Generic diagnostics for arbitrary projects remain.
-- [~] Blender preview maps supported CPM interpolation metadata to Blender keyframe modes (linear, constant, sine, Bézier approximation); exact runtime interpolation, loop modes, layer control, command/property behavior and animation ordering remain unverified.
+- [~] All seven audited CPM interpolation modes have a Blender-side evaluator and bake path; preview/baked F-curves remain approximations of continuous CPM runtime evaluation, and staged/loop/priority/property/command/layer runtime semantics are not equivalent.
 - [~] Non-destructive animated-texture preview implemented for configured sheets, including horizontal/vertical strips and interpolation; coverage of every sheet/runtime equivalence remains unverified.
-- [~] CPM animation selector with Preview/Stop NLA controls implemented; dedicated frame-scrubbing/browser polish and Android performance/usability validation remain outstanding.
+- [x] Frame editor supports add/delete/copy/paste/reverse/clear/scrub and component editing; animation selector and Preview/Stop controls are implemented. Runtime rendering and Android usability remain separate limitations.
+- [~] Animation test context exposes pose/gesture selection, progress controls, item-renderer slots, effects, parrots and custom-layer controls; actual Minecraft item/effect/parrot rendering and runtime arbitration are not reproduced.
 
 ## Project properties and player behavior
 - [~] Raw config fields retained.
@@ -85,7 +86,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] First-person left/right hand position, rotation and scale have editable vector controls.
 - [x] Project toggles, skin type, model ID and duplicate-dependent `removeArmorOffset` are editable and exported.
 - [x] CPM property ranges and defaults were compared with `PropertiesLoaderV1` and `ScalingOptions` from pinned 0.6.28 source; unknown `scalingEx` and hand fields remain preserved.
-- [~] Global safety profiles: CPM 0.6.28 OFF/LOW/MEDIUM/HIGH presets and editable custom profiles are stored in Blender add-on preferences; friend/player/server overrides are Minecraft-runtime-specific and are not represented.
+- [x] Global CPM OFF/LOW/MEDIUM/HIGH and custom safety profiles are editable/persisted in Blender preferences and used by the safety workflow; friend/player/server overrides are Minecraft-runtime-specific and excluded.
 - [~] Blender-native CPM authoring keymaps: nine geometry/visibility/lock/pivot and animation copy/paste operators are configurable in Blender Keymap preferences; camera/mouse/gizmo modes remain Blender-native or unimplemented.
 
 ## Descriptions, tags, templates
@@ -97,7 +98,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Tag JSON categories map to editable Scene JSON properties and round-trip with unknown fields preserved.
 - [x] `templates.json` definitions and `template_settings.json` texture/argument/display-element data are editable and exported; argument parts and displayElems are linked to Blender objects by storeID.
 - [x] `template_settings.json`: texture setting, argument types/data, display element IDs and per-argument part IDs are editable and round-trip tested.
-- [~] Existing template-generated elements and stable storeID membership/part references are represented in Blender. Resolving external template URLs and running remote/custom geometry generators is not implemented.
+- [~] HTTPS template retrieval, typed arguments, nested geometry generation/regeneration, local template conversion and stable storeID part/display assignment are implemented; live HTTPS fetch was not verified due DNS limits, and embedded template textures are preserved but not decoded for Blender preview.
 - [x] Copy-transform effect settings and source/destination references; position/rotation/scale, visibility and color preview fixtures pass (including legacy `r` and editor `color` aliases).
 
 ## Batch 3 Blender 5.3 validation
