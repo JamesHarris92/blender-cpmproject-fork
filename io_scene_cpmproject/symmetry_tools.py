@@ -5,6 +5,8 @@ their source/partner relationship in custom properties and are synchronized
 by a guarded depsgraph handler while the scene symmetry switch is enabled.
 """
 import bpy
+import hashlib
+import json
 from bpy.props import BoolProperty, EnumProperty, PointerProperty, StringProperty
 from bpy.types import Operator, Panel
 from mathutils import Matrix, Vector
@@ -48,6 +50,15 @@ def _reflection(plane_matrix):
 def _partner(scene, obj):
     name = obj.get(PAIR_KEY, "")
     return scene.objects.get(name) if name else None
+
+
+
+def _cpm_mesh_signature(mesh):
+    payload = (
+        tuple(tuple(round(float(component), 8) for component in vertex.co) for vertex in mesh.vertices),
+        tuple(tuple(int(index) for index in polygon.vertices) for polygon in mesh.polygons),
+    )
+    return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def _local_geometry_reflection(obj):
@@ -278,6 +289,18 @@ class CPMCreateMirroredPair(Operator):
         if any("cpm_root_index" in obj for obj in selected):
             self.report({"ERROR"}, "Select child parts, not CPM root groups. Root-pair mapping is not implemented yet.")
             return {"CANCELLED"}
+        for obj in selected:
+            if (len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6
+                or any(len(poly.vertices) != 4 for poly in obj.data.polygons)):
+                self.report({"ERROR"}, obj.name + " is not an exportable CPM cube")
+                return {"CANCELLED"}
+            baseline = obj.get("cpm_mesh_baseline", "")
+            if baseline and baseline != _cpm_mesh_signature(obj.data):
+                self.report({"ERROR"}, obj.name + " has unsupported mesh edits; restore its CPM cube first")
+                return {"CANCELLED"}
+            if any(float(value) < 0.0 for value in obj.scale):
+                self.report({"ERROR"}, obj.name + " has negative scale, which cannot be mirrored safely")
+                return {"CANCELLED"}
         if any(_partner(scene, obj) for obj in selected):
             self.report({"ERROR"}, "One or more selected parts already belong to a mirror pair. Break the old link first.")
             return {"CANCELLED"}
