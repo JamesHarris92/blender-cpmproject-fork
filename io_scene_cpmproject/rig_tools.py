@@ -47,7 +47,7 @@ def _bind_object_to_bone(obj, rig, bone_name):
     if pose_bone is None:
         raise ValueError("Rig bone does not exist: " + bone_name)
     for old in list(obj.constraints):
-        if old.name == RIG_CONSTRAINT_PREFIX + bone_name:
+        if old.name.startswith(RIG_CONSTRAINT_PREFIX):
             obj.constraints.remove(old)
     bpy.context.view_layer.update()
     bone_world = rig.matrix_world @ pose_bone.matrix
@@ -84,7 +84,8 @@ class CPMGenerateRigFromHierarchy(Operator):
         if not import_id:
             self.report({"ERROR"}, "Open or create a CPM project first")
             return {"CANCELLED"}
-        if any(obj.get("cpm_rig_generated") and obj.get("cpm_rig_import_id") == import_id
+        if any(obj.get("cpm_rig_generated") and obj.get("cpm_rig_mode") == "AUTO"
+               and obj.get("cpm_rig_import_id") == import_id
                for obj in context.scene.objects):
             self.report({"ERROR"}, "A generated rig already exists for this project")
             return {"CANCELLED"}
