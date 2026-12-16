@@ -576,7 +576,6 @@ class CPMRiggingPanel(Panel):
         layout.separator()
         layout.operator("minecraft.remove_cpm_rig_links", icon="UNLINKED")
         layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
-        layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
 
 
 CLASSES = (
