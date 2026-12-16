@@ -6,6 +6,8 @@ CPM element objects through Child Of constraints; a later bake step converts
 evaluated transforms back into the existing Action/component pipeline.
 """
 import bpy
+import json
+import math
 from bpy.props import EnumProperty
 from bpy.types import Operator, Panel
 from mathutils import Matrix
@@ -221,6 +223,183 @@ class CPMRemoveRigLinks(Operator):
         return {"FINISHED"}
 
 
+
+
+class CPMBakeRigToAnimation(Operator):
+    bl_idname = "minecraft.bake_cpm_rig_animation"
+    bl_label = "Bake Rig to Selected CPM Animation"
+    bl_description = "Sample the active rig and write its part transforms into the selected CPM animation"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.active_object and context.active_object.type == "ARMATURE")
+
+    def execute(self, context):
+        scene = context.scene
+        rig = context.active_object
+        import_id = _active_import_id(context)
+        if rig.get("cpm_rig_import_id") != import_id:
+            self.report({"ERROR"}, "The active armature does not belong to this CPM project")
+            return {"CANCELLED"}
+        animation_path = str(scene.get("cpm_animation_selected", ""))
+        if not animation_path.startswith("animations/") or not animation_path.endswith(".json"):
+            self.report({"ERROR"}, "Select a CPM animation document first")
+            return {"CANCELLED"}
+        try:
+            mapping = json.loads(scene.get("cpm_editable_json_files", "{}"))
+            text_name = mapping.get(animation_path, "")
+            text_block = bpy.data.texts.get(text_name)
+            animation = json.loads(text_block.as_string()) if text_block else None
+        except (TypeError, ValueError, AttributeError):
+            animation = None
+        if not isinstance(animation, dict) or not isinstance(animation.get("frames"), list):
+            self.report({"ERROR"}, "The selected animation document is unavailable or malformed")
+            return {"CANCELLED"}
+        frames = animation["frames"]
+        if not frames:
+            self.report({"ERROR"}, "The selected CPM animation has no frames")
+            return {"CANCELLED"}
+        if rig.animation_data is None or rig.animation_data.action is None:
+            self.report({"ERROR"}, "Assign an active Blender Action to the rig before baking")
+            return {"CANCELLED"}
+
+        targets = []
+        seen_store_ids = set()
+        for obj in scene.objects:
+            if obj.get("cpm_rig_object") != rig.name or str(obj.get("cpm_import_id", "")) != import_id:
+                continue
+            raw_id = obj.get("cpm_store_id", obj.get("cpm_root_store_id"))
+            try:
+                store_id = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            if store_id in seen_store_ids:
+                self.report({"ERROR"}, "Duplicate CPM storeID {} prevents safe baking".format(store_id))
+                return {"CANCELLED"}
+            seen_store_ids.add(store_id)
+            targets.append((obj, store_id))
+        if not targets:
+            self.report({"ERROR"}, "No CPM parts are linked to the active rig")
+            return {"CANCELLED"}
+
+        rig_start, rig_end = [float(value) for value in rig.animation_data.action.frame_range]
+        duration_ms = max(0.0, float(animation.get("duration", 0) or 0))
+        fps = float(scene.render.fps) / max(float(scene.render.fps_base), 1e-8)
+        cpm_end = 1.0 + (duration_ms / 1000.0) * fps
+        if len(frames) > 1 and cpm_end <= 1.0:
+            cpm_end = float(len(frames))
+        original_frame = scene.frame_current
+        original_subframe = scene.frame_subframe
+        samples = {obj.name: [] for obj, _store_id in targets}
+
+        for index in range(len(frames)):
+            ratio = 0.0 if len(frames) <= 1 else index / float(len(frames) - 1)
+            rig_frame = rig_start + (rig_end - rig_start) * ratio
+            whole = int(math.floor(rig_frame))
+            scene.frame_set(whole, subframe=rig_frame - whole)
+            depsgraph = context.evaluated_depsgraph_get()
+            for obj, _store_id in targets:
+                evaluated = obj.evaluated_get(depsgraph)
+                local_matrix = evaluated.matrix_world.copy()
+                if evaluated.parent:
+                    parent_matrix = evaluated.parent.matrix_world.copy()
+                    local_matrix = evaluated.matrix_parent_inverse.inverted_safe() @ parent_matrix.inverted_safe() @ local_matrix
+                location, rotation, scale = local_matrix.decompose()
+                euler = rotation.to_euler("XYZ")
+                samples[obj.name].append((
+                    1.0 if len(frames) <= 1 else 1.0 + (cpm_end - 1.0) * ratio,
+                    tuple(location), tuple(euler), tuple(scale),
+                ))
+
+        scene.frame_set(original_frame, subframe=original_subframe)
+        baked_count = 0
+        for obj, store_id in targets:
+            base_location = list(obj.get("cpm_import_location", obj.get("cpm_root_base_location", obj.location)))
+            base_rotation = list(obj.get("cpm_import_rotation", obj.get("cpm_root_base_rotation", obj.rotation_euler)))
+            base_scale = list(obj.get("cpm_import_scale", obj.scale))
+            for old_action in list(bpy.data.actions):
+                if (old_action.get("cpm_rig_bake")
+                    and old_action.get("cpm_animation_file") == animation_path
+                    and str(old_action.get("cpm_animation_store_id", "")) == str(store_id)
+                    and old_action.get("cpm_import_id") == import_id):
+                    for owner in scene.objects:
+                        if owner.animation_data is None:
+                            continue
+                        for track in list(owner.animation_data.nla_tracks):
+                            for strip in list(track.strips):
+                                if strip.action == old_action:
+                                    track.strips.remove(strip)
+                            if not track.strips:
+                                owner.animation_data.nla_tracks.remove(track)
+                    if old_action.users == 0:
+                        bpy.data.actions.remove(old_action)
+
+            action_name = ("CPM_RigBake_" + animation_path.replace("/", "_").replace(".json", "") + "_" + obj.name)[:63]
+            action = bpy.data.actions.new(action_name)
+            slot = action.slots.new("OBJECT", obj.name[:60])
+            layer = action.layers.new("CPM Rig Bake")
+            strip_data = layer.strips.new(type="KEYFRAME")
+            channelbag = strip_data.channelbag(slot, ensure=True)
+            action["cpm_animation_file"] = animation_path
+            action["cpm_import_id"] = import_id
+            action["cpm_animation_store_id"] = str(store_id)
+            action["cpm_animation_frame_count"] = len(frames)
+            action["cpm_animation_duration_ms"] = duration_ms
+            action["cpm_animation_fps"] = fps
+            action["cpm_animation_base_location"] = base_location
+            action["cpm_animation_base_rotation"] = base_rotation
+            action["cpm_animation_base_scale"] = base_scale
+            action["cpm_animation_slot"] = slot.identifier
+            action["cpm_rig_bake"] = True
+
+            for data_path, axis in (
+                ("location", 0), ("location", 1), ("location", 2),
+                ("rotation_euler", 0), ("rotation_euler", 1), ("rotation_euler", 2),
+                ("scale", 0), ("scale", 1), ("scale", 2),
+            ):
+                curve = channelbag.fcurves.new(data_path=data_path, index=axis)
+                for frame, location, rotation, scale in samples[obj.name]:
+                    value = (location[axis] if data_path == "location"
+                             else rotation[axis] if data_path == "rotation_euler"
+                             else scale[axis])
+                    point = curve.keyframe_points.insert(frame, float(value), options={"FAST"})
+                    point.interpolation = "LINEAR"
+                curve.update()
+
+            obj.animation_data_create()
+            track = obj.animation_data.nla_tracks.new()
+            track.name = ("CPM Rig Bake " + animation_path.rsplit("/", 1)[-1])[:63]
+            strip = track.strips.new(track.name, 1, action)
+            strip.action_slot = slot
+            track.mute = True
+            baked_count += 1
+
+            for frame_data in frames:
+                if not isinstance(frame_data, dict):
+                    continue
+                components = frame_data.setdefault("components", [])
+                if not isinstance(components, list):
+                    continue
+                if not any(isinstance(component, dict) and str(component.get("storeID")) == str(store_id)
+                           for component in components):
+                    components.append({
+                        "storeID": store_id,
+                        "pos": {"x": 0.0, "y": 0.0, "z": 0.0},
+                        "rotation": {"x": 0.0, "y": 0.0, "z": 0.0},
+                        "scale": {"x": 1.0, "y": 1.0, "z": 1.0},
+                    })
+
+        text_block.clear()
+        text_block.write(json.dumps(animation, separators=(",", ":")))
+        scene["cpm_animation_bake_summary"] = json.dumps({
+            "file": animation_path, "rig": rig.name, "actions": baked_count,
+            "frames": len(frames), "source_action": rig.animation_data.action.name,
+        }, separators=(",", ":"))
+        self.report({"INFO"}, "Baked {} CPM part(s) across {} frames".format(baked_count, len(frames)))
+        return {"FINISHED"}
+
+
 class CPMRiggingPanel(Panel):
     bl_label = "Rig Builder"
     bl_idname = "VIEW3D_PT_cpm_rig_builder"
@@ -238,6 +417,7 @@ class CPMRiggingPanel(Panel):
         layout.label(text="Custom rig: create bones, then assign selected parts.")
         layout.operator("minecraft.create_cpm_custom_rig", icon="BONE_DATA")
         layout.operator("minecraft.assign_cpm_parts_to_bone", icon="CONSTRAINT_BONE")
+        layout.operator("minecraft.bake_cpm_rig_animation", icon="ACTION")
         layout.separator()
         layout.operator("minecraft.remove_cpm_rig_links", icon="UNLINKED")
         layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
@@ -248,6 +428,7 @@ CLASSES = (
     CPMGenerateRigFromHierarchy,
     CPMCreateCustomRig,
     CPMAssignPartsToRigBone,
+    CPMBakeRigToAnimation,
     CPMRemoveRigLinks,
     CPMRiggingPanel,
 )
