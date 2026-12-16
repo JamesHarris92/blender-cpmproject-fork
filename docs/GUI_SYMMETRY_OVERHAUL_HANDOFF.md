@@ -165,3 +165,12 @@ Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489
 - Rig-to-CPM conversion reuses the existing CPM animation export path by creating tagged per-element Actions; validate slot handling, transform-space conversion, frame sampling, and re-import fidelity in Blender 5.3.
 
 - Follow-up commit `04f42d4bade04f1dd6b7828bd004a4451af1d362` isolates rig-to-CPM baking from imported per-part NLA tracks and restores their prior mute states after sampling.
+
+
+### Configurable Blender working scale
+- Import and New CPM Project now expose a **Blender Working Scale** setting, defaulting to `0.1` (10%).
+- The importer creates a project-level scale anchor and parents every CPM root beneath it. Mesh data, UVs, CPM source JSON, nested child transforms, and animation channels remain in CPM-native local coordinates.
+- Export reads the native local transforms and source data, so the scale anchor is not serialized and the resulting `.cpmproject` remains at standard CPM dimensions. This also prevents repeated import/export cycles from compounding scale.
+- New duplicated/created child elements inherit the root hierarchy and therefore the same displayed working scale.
+- Scale range is `0.001` to `10.0`; validate import, object editing, animation playback, rig generation, and export/re-import in Blender 5.3. No runtime test has been performed.
+- Commits: `1c34dc8` (project scale anchor/import conversion), `1c696b4` (import dialog adjustment), `9c714b1` (new-project adjustment).
