@@ -33,9 +33,11 @@ Blender's existing panels remain available during the transition. The new worksp
 - Custom rig creation provides an empty armature; selected CPM parts can be assigned to a chosen bone.
 - Existing rigs can be extended with bones for newly created CPM parts, preserving available parent links.
 - Added a dedicated `Regenerate Rig` operation for the generated automatic rig. It discovers new CPM elements, creates only missing bones, links the new elements, and preserves existing bones, bone names, animation Actions, and established assignments. Parts assigned to a different rig are skipped rather than silently reassigned.
-- A first rig-to-CPM bake operator samples the active rig Action over the selected CPM animation's frame count, creates per-element Blender Actions, and inserts missing storeID components into the selected animation document.
+- Added Apply Pose as Default: applies the current armature pose as the new rest pose and recalculates linked Child Of inverses to preserve the visible model position.
+- Added CPM-to-rig conversion: samples the selected imported CPM animation with rig constraints temporarily muted, then creates one editable armature Action keyed on the linked bones. Original CPM per-part tracks are retained.
+- Rig-to-CPM conversion samples the active rig Action, creates per-element Actions tagged for the existing CPM animation exporter, and ensures missing storeID components exist in the selected animation document. Intended round trip: CPM clip → rig Action → edit → bake back to CPM.
 - The bake writes transforms through the existing action/export pipeline; it does not export arbitrary skin deformation, IK solver metadata, or Blender constraints.
-- Rig generation, regeneration, constraints, custom assignment, and bake have not yet been Blender-runtime tested. Parent/child constraint behavior and coordinate conversion require Blender 5.3 regression validation before acceptance.
+- Rig generation, regeneration, Apply Pose, CPM-to-rig conversion, rig-to-CPM conversion, constraints, and custom assignment have not yet been Blender-runtime tested. Parent/child constraint behavior and coordinate conversion require Blender 5.3 regression validation before acceptance.
 
 ### Symmetry foundation
 - Added `symmetry_tools.py`.
@@ -154,3 +156,10 @@ Latest rig extension commit: `5e21d4e510bf6f1075a108ecf73d4a583ec98f0d`.
 Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489d9c488`.
 
 154. Automatic rig regeneration added in commit `b0d72a95051e4c46c2621cfbe4a3e8d9746e7d81`; follow-up UI guidance commits: `11d5bf2605af1fea7e5331ff35d46c47aa184663`, `31688e838176afb12ae005b2a8a571210b3af575`.
+
+
+### Rig pose and animation round-trip additions
+- Commits: `6c22095f1f8bb218fe028ab929117443fe8731b7` (Apply Pose and CPM-to-rig conversion), `df7f096807b94b7f504778f49aeefa9bae07086c` (sample source animation without rig feedback), `30f1ffcc440ff994e641fcf1473f7a00bfafc3f6` (bidirectional UI labels).
+- Apply Pose uses Blender's Apply Pose as Rest Pose operation, then recalculates generated Child Of inverse matrices from saved evaluated object transforms.
+- CPM-to-rig conversion creates a single rig Action and retains original per-part CPM Actions. The source NLA tracks are muted for rig playback; previous mute states are restored if conversion fails.
+- Rig-to-CPM conversion reuses the existing CPM animation export path by creating tagged per-element Actions; validate slot handling, transform-space conversion, frame sampling, and re-import fidelity in Blender 5.3.
