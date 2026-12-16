@@ -401,7 +401,7 @@ class CPMEditCopyTransform(Operator):
     source_store_id: EnumProperty(
         name="Copy From",
         items=_copy_transform_store_items,
-        default="KEEP",
+        default=0,
     )
     px: bpy.props.BoolProperty(name="Position X", default=False)
     py: bpy.props.BoolProperty(name="Position Y", default=False)
