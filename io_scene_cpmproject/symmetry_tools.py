@@ -322,6 +322,14 @@ class CPMCreateMirroredPair(Operator):
         created = []
         for source in sources:
             target = source.copy()
+            for constraint in list(target.constraints):
+                if constraint.name.startswith("CPM Rig: "):
+                    target.constraints.remove(constraint)
+            if hasattr(target, "cpm_rig_target"):
+                target.cpm_rig_target = None
+            for rig_key in ("cpm_rig_object", "cpm_rig_bone"):
+                if rig_key in target:
+                    del target[rig_key]
             if source.data is not None:
                 target.data = source.data.copy()
                 _mirror_uv_layers(source, target)
