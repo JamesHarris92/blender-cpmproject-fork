@@ -46,6 +46,14 @@ try:
     cube["cpm_source_json"]=json.dumps(cube_data)
     cube["cpm_glow"]=True; cube["cpm_recolor"]=True; cube["cpm_single_tex"]=True; cube["cpm_extrude"]=True
     cube["cpm_face_uv"]=json.dumps(cube_data["faceUV"])
+    target_cube=next(o for o in scene.objects if o.type=="MESH" and o.get("cpm_model_converted_custom") and o!=cube)
+    copy_spec={"storeID":int(cube["cpm_store_id"]),"px":True,"py":True,"pz":True,
+      "rx":True,"ry":True,"rz":True,"sx":True,"sy":True,"sz":True,"cv":True,"r":True,
+      "additive":False,"multiply":1.5}
+    target_data=json.loads(target_cube["cpm_source_json"])
+    target_data["copyTransform"]=copy_spec
+    target_cube["cpm_source_json"]=json.dumps(target_data)
+    target_cube["cpm_copy_transform"]=json.dumps(copy_spec)
     assert texture_sheet_tools._sheet_images(scene).get("skin") is not None
     assert "FINISHED" in bpy.ops.minecraft.fill_cpm_uv_guide()
     uv=os.path.join(tempfile.gettempdir(),"cpm-parity-uv.png")
@@ -154,7 +162,7 @@ try:
         if part_type==0: break
     assert pos==len(model)-2 and types[-1]==0 and 21 in types and 22 in types
     assert effect_codes.count(7)==5, "All five CPM item-renderer effects must be serialized"
-    for effect_code in (0,3,4,5,10):
+    for effect_code in (0,3,4,5,10,14):
         assert effect_code in effect_codes, "Missing CPM render effect {}".format(effect_code)
     print("CPM_PARITY_SMOKE_PASS roots=12 slots=5 template_protocols=5x2 UV=fill+export")
 finally:
