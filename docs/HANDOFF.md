@@ -79,3 +79,13 @@ Do not label 1.0 complete while any required matrix feature remains partial, ope
 - Important distinction: the CPM plugin's numeric position panel does not implement the interactive transform snapping. Blockbench's host supplies much of that interaction. Blender CPM Studio's new proposed feature is a native **Free / Incremental** toggle with independent adjustable position and dimension increments, absolute-grid snapping, and mirrored/hierarchy consistency.
 - This was a documentation/audit change only. No addon code was changed and no new Blender runtime tests were run.
 - Audit commit: `2f4918ec5e9cba8eda758af93532ea2178e4d113`.
+
+
+## Corrected Blockbench core-editor audit — 2026-12-16
+
+- User clarified that the requested benchmark is **Blockbench's core application/editor**, not its CPM plugin. The earlier plugin-focused audit was the wrong scope.
+- Replaced `docs/BLOCKBENCH_CPM_PLUGIN_PARITY_AUDIT.md` with a full Blockbench editor comparison covering interface/modes, viewport/navigation, selection, modeling/transforms, hierarchy/pivots, UV tools, texture painting, animation/timeline, display/reference tools and extensibility.
+- The comparison distinguishes native Blender capabilities from CPM Studio integration gaps. It does not propose rebuilding Blender's native editors.
+- Highest-priority candidate gaps include CPM Free/Incremental transform snapping, dedicated vertex snap, inflate/deflate, curated CPM modeling toolbar, paint/palette workflow, UV convenience tools, animation optimize/retarget/merge, and mode-aware workspace presets.
+- Audit source: official Blockbench Overview & Tips and API/module documentation. This is a source/documentation audit; no addon implementation or Blender runtime tests were performed.
+- Corrected audit commit: `818de8859e3ff884337a4174ed4e8026a658586b`.
