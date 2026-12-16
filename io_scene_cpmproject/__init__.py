@@ -497,6 +497,7 @@ class CPMElementPropertiesPanel(Panel):
         box = layout.box()
         box.label(text="Geometry and Rendering")
         box.operator(CPMCommitBoxGeometry.bl_idname, icon='MESH_CUBE')
+        box.operator(element_tools.CPMApplyPartScaleLocal.bl_idname, icon='FULLSCREEN_ENTER')
         box.operator(CPMRestoreElementUVs.bl_idname, icon='UV')
         box.operator(CPMCenterElementPivot.bl_idname, icon='PIVOT_CURSOR')
         box.operator(CPMApplyScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
