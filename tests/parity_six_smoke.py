@@ -54,6 +54,12 @@ try:
     target_data["copyTransform"]=copy_spec
     target_cube["cpm_source_json"]=json.dumps(target_data)
     target_cube["cpm_copy_transform"]=json.dumps(copy_spec)
+    chain=[]; ancestor=target_cube.parent
+    while ancestor:
+        chain.append((ancestor.name,ancestor.get("cpm_root_index"),ancestor.get("cpm_import_id")))
+        ancestor=ancestor.parent
+    print("CPM_TEST_TARGET_CHAIN",target_cube.name,chain)
+    assert any(item[1] is not None for item in chain)
     from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
     target_export=export_cpmproject.add_child(target_cube,{"skinSize":{"x":64,"y":64}})
     assert target_export.get("copyTransform")==copy_spec
