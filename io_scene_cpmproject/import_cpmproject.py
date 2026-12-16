@@ -1651,6 +1651,12 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
+        if cube.data.vertices:
+            _coords = [vertex.co for vertex in cube.data.vertices]
+            cube['cpm_mesh_baseline_center'] = [
+                (min(v[axis] for v in _coords) + max(v[axis] for v in _coords)) * 0.5
+                for axis in range(3)
+            ]
         cube['cpm_face_topology_baseline'] = json.dumps(
             [list(poly.vertices) for poly in cube.data.polygons], separators=(',', ':'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
