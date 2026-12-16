@@ -68,7 +68,8 @@ jobs:
             batch11b_material_bake_smoke.py \
             parity_six_smoke.py \
             parity_six_smoke.py \
-            full_build_regressions.py
+            full_build_regressions.py \
+            custom_mesh_obj_export_smoke.py
           do
             echo "=== Running $test ==="
             "$BLENDER" --background --factory-startup --python-exit-code 1 \
