@@ -76,6 +76,15 @@ class ImportCPMProject(Operator, ImportHelper):
         default=True,
     )
 
+    working_scale: FloatProperty(
+        name="Blender Working Scale",
+        description="Display the complete CPM model at this scale; export retains standard CPM dimensions",
+        default=0.1,
+        min=0.001,
+        max=10.0,
+        precision=3,
+    )
+
     confirmed: BoolProperty(default=False, options={"HIDDEN"})
 
     def invoke(self, context, event):
@@ -92,6 +101,7 @@ class ImportCPMProject(Operator, ImportHelper):
             layout.label(text="Export the current project first if you want to keep it.")
         layout.prop(self, "import_uvs")
         layout.prop(self, "import_textures")
+        layout.prop(self, "working_scale")
 
     def execute(self, context):
         if self.confirmed and not self.filepath:
