@@ -14,6 +14,7 @@ _SYNCING = False
 PAIR_KEY = "cpm_symmetry_pair"
 SOURCE_KEY = "cpm_symmetry_source"
 PLANE_KEY = "cpm_symmetry_plane"
+PLANE_MARKER = "cpm_symmetry_is_plane"
 
 
 
@@ -21,12 +22,22 @@ def _plane_lock_update(obj, context):
     obj.hide_select = bool(obj.cpm_symmetry_plane_locked)
 
 
-def _plane_matrix(scene, obj):
+def _plane_object(scene, obj):
     plane_name = obj.get(PLANE_KEY, "")
     plane = scene.objects.get(plane_name)
     if plane is None:
         plane = scene.cpm_symmetry_plane
+    return plane
+
+
+def _plane_matrix(scene, obj):
+    plane = _plane_object(scene, obj)
     return plane.matrix_world.copy() if plane else Matrix.Identity(4)
+
+
+def _plane_enabled(scene, obj):
+    plane = _plane_object(scene, obj)
+    return bool(plane and plane.get(PLANE_MARKER) and plane.cpm_symmetry_plane_enabled)
 
 
 def _reflection(plane_matrix):
@@ -102,7 +113,7 @@ def _sync_handler(scene, depsgraph):
             if source is None:
                 continue
             target = _partner(scene, source)
-            if target is None:
+            if target is None or not _plane_enabled(scene, source):
                 continue
             target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world
             target.hide_viewport = source.hide_viewport
@@ -136,6 +147,8 @@ class CPMAddSymmetryPlane(Operator):
         empty.empty_display_type = "CIRCLE"
         empty.empty_display_size = 2.0
         empty.show_in_front = True
+        empty[PLANE_MARKER] = True
+        empty.cpm_symmetry_plane_enabled = True
         normals = {
             "VERTICAL_X": Vector((1.0, 0.0, 0.0)),
             "VERTICAL_Y": Vector((0.0, 1.0, 0.0)),
@@ -162,8 +175,11 @@ class CPMCreateMirroredPair(Operator):
     def execute(self, context):
         scene = context.scene
         plane = scene.cpm_symmetry_plane
-        if plane is None:
+        if plane is None or not plane.get(PLANE_MARKER):
             self.report({"ERROR"}, "Add or select a symmetry plane first")
+            return {"CANCELLED"}
+        if not plane.cpm_symmetry_plane_enabled:
+            self.report({"ERROR"}, "Enable the active symmetry plane first")
             return {"CANCELLED"}
         selected = list(context.selected_objects)
         active_import_id = str(scene.get("cpm_import_id", ""))
@@ -215,6 +231,23 @@ class CPMCreateMirroredPair(Operator):
             obj.select_set(True)
         context.view_layer.objects.active = created[0]
         scene.cpm_symmetry_enabled = True
+        return {"FINISHED"}
+
+
+class CPMSetActiveSymmetryPlane(Operator):
+    bl_idname = "minecraft.set_cpm_symmetry_active_plane"
+    bl_label = "Use Symmetry Plane"
+    bl_description = "Make this saved symmetry plane active for new mirrored parts"
+    bl_options = {"REGISTER", "UNDO"}
+
+    plane_name: StringProperty(name="Plane Name", options={"HIDDEN"})
+
+    def execute(self, context):
+        plane = context.scene.objects.get(self.plane_name)
+        if plane is None or not plane.get(PLANE_MARKER):
+            self.report({"ERROR"}, "Symmetry plane no longer exists")
+            return {"CANCELLED"}
+        context.scene.cpm_symmetry_plane = plane
         return {"FINISHED"}
 
 
@@ -274,6 +307,15 @@ class CPMSymmetryPanel(Panel):
                     icon="MOD_MIRROR")
         layout.operator_menu_enum("minecraft.add_cpm_symmetry_plane", "preset",
                                   text="Add Preset / Custom Plane", icon="EMPTY_AXIS")
+        planes = [obj for obj in bpy.data.objects if obj.get(PLANE_MARKER)]
+        if planes:
+            layout.label(text="Saved Planes (toggle each independently)")
+            for plane in sorted(planes, key=lambda item: item.name):
+                row = layout.row(align=True)
+                row.prop(plane, "cpm_symmetry_plane_enabled", text=plane.name, toggle=True)
+                activate = row.operator("minecraft.set_cpm_symmetry_active_plane",
+                                         text="Active" if plane == scene.cpm_symmetry_plane else "Use")
+                activate.plane_name = plane.name
         if scene.cpm_symmetry_plane:
             box = layout.box()
             box.label(text="Active Plane")
@@ -294,10 +336,15 @@ class CPMSymmetryPanel(Panel):
         layout.label(text="CPM export still requires supported cube geometry.")
 
 
-CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMSetSymmetryDriver, CPMDetachSymmetryPair, CPMSymmetryPanel)
+CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMSetSymmetryDriver, CPMSetActiveSymmetryPlane, CPMDetachSymmetryPair, CPMSymmetryPanel)
 
 
 def register():
+    bpy.types.Object.cpm_symmetry_plane_enabled = BoolProperty(
+        name="Symmetry Plane Enabled",
+        description="Enable or suspend mirrored editing for pairs assigned to this plane",
+        default=True,
+    )
     bpy.types.Object.cpm_symmetry_plane_locked = BoolProperty(
         name="Lock Symmetry Plane",
         description="Prevent accidental viewport selection or movement of this plane",
@@ -324,5 +371,6 @@ def unregister():
     for name in ("cpm_symmetry_plane", "cpm_symmetry_enabled"):
         if hasattr(bpy.types.Scene, name):
             delattr(bpy.types.Scene, name)
-    if hasattr(bpy.types.Object, "cpm_symmetry_plane_locked"):
-        delattr(bpy.types.Object, "cpm_symmetry_plane_locked")
+    for name in ("cpm_symmetry_plane_locked", "cpm_symmetry_plane_enabled"):
+        if hasattr(bpy.types.Object, name):
+            delattr(bpy.types.Object, name)
