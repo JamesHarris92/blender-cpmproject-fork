@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.request
 import urllib.parse
+import re
 from bpy.types import Operator, Panel
 from bpy.props import StringProperty
 
@@ -25,39 +26,44 @@ _ALLOWED = {"COLOR", "TEX", "FLOAT1", "FLOAT2", "ANGLE", "BOOL"}
 
 
 def _resolve_template_link(value):
-    """Resolve the five CPM 0.6.28 resource-loader identifiers."""
+    """Resolve CPM 0.6.28 link protocols using the upstream loader URL rules."""
     raw = str(value or "").strip()
     if not raw:
         raise ValueError("Enter a CPM template link")
     parsed = urllib.parse.urlsplit(raw)
     if parsed.scheme in {"git", "gh", "p", "pb", "ms"}:
         loader, path = parsed.scheme, raw.split(":", 1)[1].lstrip("/")
+        if any(ch in path for ch in ("?", "#", "\\", "%")) or any(ord(ch)<32 for ch in path):
+            raise ValueError("Malformed CPM template resource path")
         parts = path.split("/")
-        if not path or any(part in {".", ".."} for part in parts):
+        if not path or any(part in {"", ".", ".."} for part in parts):
             raise ValueError("Malformed CPM template resource path")
         if loader == "git":
-            if len(parts) != 2:
-                raise ValueError("git: links require a GitHub username and Gist ID")
+            if len(parts) != 2 or not re.fullmatch(r"[A-Za-z0-9_-]+",parts[0]) or not re.fullmatch(r"[A-Za-z0-9_]+",parts[1]):
+                raise ValueError("git: links require a valid GitHub username and Gist ID")
             return "https://gist.githubusercontent.com/{}/raw".format(path)
         if loader == "gh":
-            if len(parts) < 4:
+            if len(parts) < 4 or not re.fullmatch(r"[A-Za-z0-9_-]+",parts[0]) or not re.fullmatch(r"[A-Za-z0-9_-]+",parts[1]):
                 raise ValueError("gh: links require owner/repository/branch/path")
+            if not re.fullmatch(r"[A-Za-z0-9_/-]+",parts[2]) or not all(re.fullmatch(r"[A-Za-z0-9_./-]+",p) for p in parts[3:]):
+                raise ValueError("Malformed GitHub repository template path")
             return "https://raw.githubusercontent.com/" + path
         if loader == "p":
-            if len(parts) != 1:
-                raise ValueError("p: links require a CPM Paste ID")
-            return "https://paste.tom5454.com/raw/" + urllib.parse.quote(path, safe="")
+            if len(parts) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]+",parts[0]):
+                raise ValueError("p: links require a valid CPM Paste ID")
+            return "https://paste.tom5454.com/raw/" + parts[0]
         if loader == "pb":
-            if len(parts) != 1:
-                raise ValueError("pb: links require a Pastebin ID")
-            return "https://pastebin.com/raw/" + urllib.parse.quote(path, safe="")
-        return "https://cdn-cpmmodels.tom5454.com/content/" + urllib.parse.quote(path, safe="/-._")
+            if len(parts) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]+",parts[0]):
+                raise ValueError("pb: links require a valid Pastebin ID")
+            return "https://pastebin.com/raw/" + parts[0]
+        if not all(re.fullmatch(r"[A-Za-z0-9._/-]+",p) for p in parts):
+            raise ValueError("Malformed CPM Models CDN path")
+        return "https://cdn-cpmmodels.tom5454.com/content/" + path
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Template links must use HTTPS or a CPM git:/gh:/p:/pb:/ms: link")
     if parsed.port not in (None, 443):
         raise ValueError("Template links may not specify a non-standard HTTPS port")
     return urllib.parse.urlunsplit(parsed)
-
 
 def _url(value):
     return _resolve_template_link(value)
