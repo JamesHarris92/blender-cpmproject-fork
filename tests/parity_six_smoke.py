@@ -11,8 +11,8 @@ try:
     assert "FINISHED" in bpy.ops.minecraft.new_cpmproject(skin_type="default")
     root_ids=("cape","elytra_left","elytra_right","armor_helmet","armor_body","armor_left_arm","armor_right_arm",
               "armor_leggings_body","armor_left_leg","armor_right_leg","armor_left_foot","armor_right_foot")
-    for rid in root_ids:
-        assert "FINISHED" in bpy.ops.minecraft.add_cpm_root_group(root_type=rid),rid
+    for group in ("cape","elytra","armor"):
+        assert "FINISHED" in bpy.ops.minecraft.add_cpm_root_group(root_group=group),group
     iid=str(scene["cpm_import_id"])
     roots=[o for o in scene.objects if o.get("cpm_import_id")==iid and "cpm_root_index" in o]
     assert len(roots)==18 and len({int(o["cpm_root_index"]) for o in roots})==18
