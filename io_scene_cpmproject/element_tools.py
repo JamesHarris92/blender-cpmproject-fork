@@ -258,6 +258,84 @@ class CPMApplyRootScale(Operator):
         return {"FINISHED"}
 
 
+class CPMApplyPartScaleLocal(Operator):
+    """Bake this part's object scale into its own local box geometry."""
+    bl_idname = "minecraft.apply_cpm_part_scale_local"
+    bl_label = "Apply Part Scale Locally"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return bool(obj and obj.type == "MESH" and obj.get("cpm_import_id")
+                    and "cpm_source_json" in obj and "cpm_root_index" not in obj
+                    and any(abs(float(value) - 1.0) > 1e-6 for value in obj.scale))
+
+    def execute(self, context):
+        obj = context.active_object
+        obj.update_from_editmode()
+        if len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6 or any(
+            len(poly.vertices) != 4 for poly in obj.data.polygons
+        ):
+            self.report({"ERROR"}, "Local scale requires an original six-quad CPM box")
+            return {"CANCELLED"}
+        if obj.data.shape_keys is not None or any(mod.show_viewport for mod in obj.modifiers):
+            self.report({"ERROR"}, "Disable modifiers and remove shape keys before applying local scale")
+            return {"CANCELLED"}
+        scale = tuple(float(value) for value in obj.scale)
+        if any(not math.isfinite(value) or value <= 1e-6 for value in scale):
+            self.report({"ERROR"}, "CPM local scale must be positive and finite")
+            return {"CANCELLED"}
+        try:
+            source = json.loads(obj.get("cpm_source_json", "{}"))
+            if not isinstance(source, dict):
+                raise ValueError("Invalid CPM source data")
+            if obj.data.users > 1:
+                obj.data = obj.data.copy()
+            # Apply along the mesh's own axes. Object rotation and parent/world
+            # orientation are deliberately left untouched.
+            for vertex in obj.data.vertices:
+                vertex.co.x *= scale[0]
+                vertex.co.y *= scale[1]
+                vertex.co.z *= scale[2]
+            obj.data.update()
+            obj.scale = (1.0, 1.0, 1.0)
+
+            coordinates = [tuple(round(float(vertex.co[i]), 6) for i in range(3))
+                           for vertex in obj.data.vertices]
+            levels = [sorted(set(point[axis] for point in coordinates)) for axis in range(3)]
+            if any(len(axis_levels) != 2 or axis_levels[1] - axis_levels[0] <= 1e-6
+                   for axis_levels in levels):
+                raise ValueError("Scaled vertices no longer form a rectangular box")
+            expected = {(x, y, z) for x in levels[0] for y in levels[1] for z in levels[2]}
+            if set(coordinates) != expected:
+                raise ValueError("Scaled vertices must remain the eight corners of a box")
+            mc = float(source.get("mcScale", 0.0) or 0.0)
+            sx = levels[0][1] - levels[0][0] - mc
+            sz = levels[1][1] - levels[1][0] - mc
+            sy = levels[2][1] - levels[2][0] - mc
+            if min(sx, sy, sz) <= 1e-6:
+                raise ValueError("Local scale would create an invalid CPM box dimension")
+            source["size"] = {"x": round(sx, 6), "y": round(sy, 6), "z": round(sz, 6)}
+            source["offset"] = {
+                "x": round(levels[0][0] + mc / 2.0, 6),
+                "y": round(-(levels[2][1] - mc / 2.0), 6),
+                "z": round(levels[1][0] + mc / 2.0, 6),
+            }
+            obj["cpm_source_json"] = json.dumps(source, separators=(",", ":"), ensure_ascii=False)
+            obj["cpm_import_scale"] = [1.0, 1.0, 1.0]
+            from . import export_cpmproject
+            obj["cpm_mesh_baseline"] = export_cpmproject._cpm_mesh_signature(obj.data)
+            obj["cpm_geometry_edit_summary"] = json.dumps(
+                {"size": source["size"], "offset": source["offset"]},
+                separators=(",", ":"))
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            self.report({"ERROR"}, "Could not apply local CPM part scale: " + str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, "Applied scale in the part's local geometry; rotation and pivot were preserved")
+        return {"FINISHED"}
+
+
 class CPMEditMCScale(Operator):
     bl_idname = "minecraft.edit_cpm_mc_scale"
     bl_label = "Edit CPM MC Scale"
@@ -783,7 +861,7 @@ class CPMSetItemRenderer(Operator):
         return {"FINISHED"}
 
 
-CLASSES = (CPMEditOffset, CPMApplyRootScale, CPMEditMCScale, CPMEditCopyTransform, CPMEditScaleProperties, CPMEditTextureProperties, CPMSetItemRenderer)
+CLASSES = (CPMEditOffset, CPMApplyRootScale, CPMApplyPartScaleLocal, CPMEditMCScale, CPMEditCopyTransform, CPMEditScaleProperties, CPMEditTextureProperties, CPMSetItemRenderer)
 
 
 def register():
