@@ -76,7 +76,7 @@ def _new_rig(context, name, import_id, mode):
 class CPMGenerateRigFromHierarchy(Operator):
     bl_idname = "minecraft.generate_cpm_rig"
     bl_label = "Generate Rig from Model Hierarchy"
-    bl_description = "Create one Blender bone per CPM root/part and preserve the existing parent hierarchy"
+    bl_description = "Create the initial automatic rig; use Regenerate Rig later to add newly created CPM parts"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -87,7 +87,7 @@ class CPMGenerateRigFromHierarchy(Operator):
         if any(obj.get("cpm_rig_generated") and obj.get("cpm_rig_mode") == "AUTO"
                and obj.get("cpm_rig_import_id") == import_id
                for obj in context.scene.objects):
-            self.report({"ERROR"}, "A generated rig already exists for this project")
+            self.report({"ERROR"}, "A generated rig already exists; select it and use Regenerate Rig to include new parts")
             return {"CANCELLED"}
         elements = [obj for obj in context.scene.objects if _is_cpm_element(obj, import_id)]
         if not elements:
@@ -564,6 +564,7 @@ class CPMRiggingPanel(Panel):
     def draw(self, context):
         layout = self.layout
         layout.label(text="Automatic rig follows the CPM parent hierarchy.")
+        layout.label(text="Regenerate after adding new model parts; existing bones and Actions are preserved.")
         layout.operator("minecraft.generate_cpm_rig", icon="ARMATURE_DATA")
         layout.operator("minecraft.regenerate_cpm_rig", icon="FILE_REFRESH")
         layout.separator()
@@ -575,7 +576,7 @@ class CPMRiggingPanel(Panel):
         layout.separator()
         layout.operator("minecraft.remove_cpm_rig_links", icon="UNLINKED")
         layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
-        layout.label(text="Rig animation baking is the next integration step.")
+        layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
 
 
 CLASSES = (
