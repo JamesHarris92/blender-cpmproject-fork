@@ -783,7 +783,7 @@ class CPMSetItemRenderer(Operator):
         return {"FINISHED"}
 
 
-CLASSES = (CPMApplyRootScale, CPMEditCopyTransform, CPMEditScaleProperties, CPMEditTextureProperties, CPMSetItemRenderer)
+CLASSES = (CPMEditOffset, CPMApplyRootScale, CPMEditMCScale, CPMEditCopyTransform, CPMEditScaleProperties, CPMEditTextureProperties, CPMSetItemRenderer)
 
 
 def register():
