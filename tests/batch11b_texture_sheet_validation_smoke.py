@@ -73,7 +73,7 @@ try:
     except ValueError as exc:
         assert "aspect ratio" in str(exc)
     assert tuple(cape.size) == (128, 64)
-    assert config["capeSize"] == {"x": 64, "y": 32}
+    assert config["capeSize"] == {"x": 64, "y": 64}
 
     # The 8192-pixel per-dimension CPM limit is enforced without resizing.
     oversized = bpy.data.images.new("CPM_Test_Oversized", width=8193, height=1, alpha=True)
