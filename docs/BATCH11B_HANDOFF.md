@@ -291,3 +291,25 @@ This is a final-batch verification checkpoint, not yet the 1.0 release declarati
 - The workspace regression's first export assertions were ordered before the later root-scale operation but expected already-scaled values. Corrected the pre-scale expected offset/position/size/MC Scale to the actual pre-root-scale values; later assertions continue to verify the doubled values after Apply Root Scale.
 - Blender 5.3 raises `RuntimeError` for operators that report an ERROR and return CANCELLED. The nonuniform root-scale guard regression now explicitly accepts that Blender behavior and checks the intended rejection message.
 - Exact branch CI is being rerun after these corrections. Do not mark the final suite accepted until the current Blender 5.3 job completes successfully.
+
+
+## Final Batch 11B acceptance — Blender 5.3.0 — 2026-12-16
+
+<badge>PASS</badge> Exact-branch GitHub Actions run `49724850950` completed successfully at commit `80ebcef0cfaa440b7264f80e90a2c3894a78b53b`.
+
+- Python syntax/package job: PASS.
+- Blender 5.3.0 integration job: PASS. All six runtime markers were present:
+  - `BATCH11B_ANIMATED_TEXTURE_AUTHORING_PASS`
+  - `BATCH11B_DESCRIPTION_ICON_PASS`
+  - `BATCH11B_SAFETY_PROFILES_AND_KEYMAPS_PASS`
+  - `BATCH11B_TEXTURE_SHEET_VALIDATION_PASS`
+  - `BATCH11B_WORKSPACE_DIAGNOSTICS_PASS`
+  - `BATCH11B_MATERIAL_BAKE_PASS`
+- The test suite now exercises the previously unregistered offset/MC Scale operators, typed texture editing, root-scale conversion, nested-parent mesh/render scale, diagnostics, UV editing and material baking.
+- Exact CI artifact ID: `16965094453`.
+- Downloaded installable ZIP: `cpmproject-addon-1.0-candidate.zip`.
+- ZIP size: 134,312 bytes. ZIP integrity: PASS.
+- SHA-256: `100d331d1352be31367a50230551df96fa267146d2669d11cae6556d6c1c5bb6`.
+- Re-tested that exact downloaded artifact locally in supplied Blender 5.3.0: material-bake fixture PASS; Death Claw-backed New Classic/Slim, dirty-state, save and recent-project workflow PASS.
+
+The final-batch desktop acceptance gate is closed for Blender 5.3.0. This is a 1.0 desktop candidate; Android device testing and Minecraft in-game runtime equivalence remain separate, explicitly documented boundaries.
