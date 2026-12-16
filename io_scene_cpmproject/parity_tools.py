@@ -154,7 +154,6 @@ def _native_model_bytes(scene):
             except (TypeError,ValueError): pass
         if isinstance(data.get('copyTransform'),dict):
             copy_specs.append((cid,data['copyTransform']))
-            print("CPM_NATIVE_COPY_FOUND",cid,data['copyTransform'].get('storeID'))
         slot=str(data.get('itemRenderer','')).lower()
         if slot:
             if slot not in slot_ids: raise ValueError("Unsupported CPM item-renderer slot: "+slot)
@@ -196,7 +195,6 @@ def _native_model_bytes(scene):
             root_parts.append(_block(22,_root_info(root,None,data)))
         for child in data.get('children',[]) if isinstance(data.get('children',[]),list) else []:
             if isinstance(child,dict): emit_node(child,root_parent[root])
-    print("CPM_NATIVE_COPY_COUNTS",len(copy_specs),len(store_to_id),len(cube_records))
     for to_id,spec in copy_specs:
         try: from_id=store_to_id[int(spec.get('storeID'))]
         except (KeyError,TypeError,ValueError):
