@@ -27,6 +27,7 @@ from . import element_tools
 from . import texture_bake
 from . import studio_workspace
 from . import symmetry_tools
+from . import rig_tools
 
 import importlib
 importlib.reload(import_cpmproject)
@@ -46,6 +47,7 @@ importlib.reload(element_tools)
 importlib.reload(texture_bake)
 importlib.reload(studio_workspace)
 importlib.reload(symmetry_tools)
+importlib.reload(rig_tools)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -3476,6 +3478,7 @@ def register():
     bpy.types.Scene.cpm_test_parrot_right = BoolProperty(name="Right Parrot", default=False)
     # Register workspace parents before any child panels that target them.
     studio_workspace.register()
+    rig_tools.register()
     for cls in classes:
         bpy.utils.register_class(cls)
     template_tools.register()
@@ -3497,6 +3500,7 @@ def register():
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    rig_tools.unregister()
     symmetry_tools.unregister()
     texture_bake.unregister()
     element_tools.unregister()
