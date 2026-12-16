@@ -134,8 +134,10 @@ def _merge_face_uv(source, obj, skin_size):
             original_uv = json.loads(baseline)
             current_uv = [[round(float(value), 8) for value in loop.uv]
                           for loop in obj.data.uv_layers.active.data]
-            if current_uv == original_uv and 'faceUV' in source and isinstance(existing, dict):
-                return dict(existing)
+            if current_uv == original_uv:
+                if 'faceUV' in source and isinstance(existing, dict):
+                    return dict(existing)
+                return None
         except (TypeError, ValueError, ReferenceError):
             pass
     if not element_tools._has_cpm_rectangular_uvs(obj, skin_size):
@@ -291,7 +293,8 @@ class CPMBakeMaterialsToSkin(Operator):
                 if not isinstance(source, dict):
                     raise ValueError("{} has invalid CPM source JSON".format(obj.name))
                 face_uv = _merge_face_uv(source, obj, skin_grid)
-                source["faceUV"] = face_uv
+                if face_uv is not None:
+                    source["faceUV"] = face_uv
                 fallback = _fallback_color(obj, source)
                 slots = list(obj.data.materials)
                 if not slots:
@@ -377,8 +380,9 @@ class CPMBakeMaterialsToSkin(Operator):
                 })
                 obj["cpm_source_json"] = json.dumps(
                     source, separators=(",", ":"), ensure_ascii=False)
-                obj["cpm_face_uv"] = json.dumps(
-                    face_uv, separators=(",", ":"), ensure_ascii=False)
+                obj["cpm_face_uv"] = (
+                    json.dumps(face_uv, separators=(",", ":"), ensure_ascii=False)
+                    if face_uv is not None else "")
                 obj["cpm_uv_baseline"] = json.dumps(
                     [[round(float(value), 8) for value in loop.uv]
                      for loop in obj.data.uv_layers.active.data],
