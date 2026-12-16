@@ -134,8 +134,8 @@ def _merge_face_uv(source, obj, skin_size):
             original_uv = json.loads(baseline)
             current_uv = [[round(float(value), 8) for value in loop.uv]
                           for loop in obj.data.uv_layers.active.data]
-            if current_uv == original_uv:
-                return dict(existing) if isinstance(existing, dict) else {}
+            if current_uv == original_uv and 'faceUV' in source and isinstance(existing, dict):
+                return dict(existing)
         except (TypeError, ValueError, ReferenceError):
             pass
     if not element_tools._has_cpm_rectangular_uvs(obj, skin_size):
