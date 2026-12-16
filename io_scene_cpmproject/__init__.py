@@ -628,6 +628,9 @@ class CPMAddCubeElement(Operator):
             cube['cpm_face_visibility_baseline'] = json.dumps(
                 [not bool(poly.hide) for poly in cube.data.polygons],
                 separators=(',', ':'))
+            # If the selected parent is already paired, create the matching
+            # child under its mirrored parent in the same operation.
+            symmetry_tools.create_mirrored_child(cube, context)
         except Exception as exc:
             if cube is not None:
                 bpy.data.objects.remove(cube, do_unlink=True)
