@@ -16,6 +16,11 @@ SOURCE_KEY = "cpm_symmetry_source"
 PLANE_KEY = "cpm_symmetry_plane"
 
 
+
+def _plane_lock_update(obj, context):
+    obj.hide_select = bool(obj.cpm_symmetry_plane_locked)
+
+
 def _plane_matrix(scene, obj):
     plane_name = obj.get(PLANE_KEY, "")
     plane = scene.objects.get(plane_name)
@@ -275,7 +280,9 @@ class CPMSymmetryPanel(Panel):
             box.prop(scene, "cpm_symmetry_plane", text="")
             box.prop(scene.cpm_symmetry_plane, "location", text="Position")
             box.prop(scene.cpm_symmetry_plane, "rotation_euler", text="Rotation")
-            box.label(text="Move or rotate this Empty to reposition the plane.")
+            box.prop(scene.cpm_symmetry_plane, "cpm_symmetry_plane_locked",
+                     text="Lock Plane", toggle=True)
+            box.label(text="Unlock to move or rotate the plane in the viewport.")
         else:
             layout.label(text="Add a plane to begin.", icon="INFO")
         layout.operator("minecraft.create_cpm_mirrored_pair", icon="DUPLICATE")
@@ -291,6 +298,12 @@ CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMSetSymmetryDriver, CPM
 
 
 def register():
+    bpy.types.Object.cpm_symmetry_plane_locked = BoolProperty(
+        name="Lock Symmetry Plane",
+        description="Prevent accidental viewport selection or movement of this plane",
+        default=False,
+        update=_plane_lock_update,
+    )
     bpy.types.Scene.cpm_symmetry_enabled = BoolProperty(
         name="Symmetry Enabled", description="Master switch for linked mirrored-part editing",
         default=False)
@@ -311,3 +324,5 @@ def unregister():
     for name in ("cpm_symmetry_plane", "cpm_symmetry_enabled"):
         if hasattr(bpy.types.Scene, name):
             delattr(bpy.types.Scene, name)
+    if hasattr(bpy.types.Object, "cpm_symmetry_plane_locked"):
+        delattr(bpy.types.Object, "cpm_symmetry_plane_locked")
