@@ -50,21 +50,67 @@ def _partner(scene, obj):
     return scene.objects.get(name) if name else None
 
 
-def _copy_uv_layers(source_mesh, target_mesh):
-    if len(source_mesh.loops) != len(target_mesh.loops):
-        return
+def _local_geometry_reflection(obj):
+    mesh = obj.data
+    if not mesh or not mesh.vertices:
+        return Matrix.Identity(4)
+    mins = [min(vertex.co[axis] for vertex in mesh.vertices) for axis in range(3)]
+    maxs = [max(vertex.co[axis] for vertex in mesh.vertices) for axis in range(3)]
+    center = Vector(tuple((mins[axis] + maxs[axis]) * 0.5 for axis in range(3)))
+    to_center = Matrix.Translation(center)
+    from_center = Matrix.Translation(-center)
+    reflect_x = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+    return to_center @ reflect_x @ from_center
+
+
+def _mirror_uv_layers(source_obj, target_obj):
+    source_mesh = source_obj.data
+    target_mesh = target_obj.data
+    if (len(source_mesh.vertices) != len(target_mesh.vertices)
+        or len(source_mesh.loops) != len(target_mesh.loops)
+        or len(source_mesh.polygons) != len(target_mesh.polygons)):
+        return False
+    local_reflection = _local_geometry_reflection(source_obj)
+    vertex_map = {}
+    for target_vertex in target_mesh.vertices:
+        source_coordinate = local_reflection @ target_vertex.co
+        nearest = min(source_mesh.vertices,
+                      key=lambda vertex: (vertex.co - source_coordinate).length_squared)
+        if (nearest.co - source_coordinate).length_squared > 1e-6:
+            return False
+        vertex_map[target_vertex.index] = nearest.index
+    source_polygons = {
+        frozenset(poly.vertices): poly for poly in source_mesh.polygons
+    }
+    polygon_map = {}
+    for target_poly in target_mesh.polygons:
+        mapped_vertices = frozenset(vertex_map[index] for index in target_poly.vertices)
+        source_poly = source_polygons.get(mapped_vertices)
+        if source_poly is None:
+            return False
+        polygon_map[target_poly.index] = source_poly
     for source_layer in source_mesh.uv_layers:
         target_layer = target_mesh.uv_layers.get(source_layer.name)
         if target_layer is None:
             target_layer = target_mesh.uv_layers.new(name=source_layer.name)
-        if len(source_layer.data) != len(target_layer.data):
-            continue
-        for index, source_uv in enumerate(source_layer.data):
-            target_layer.data[index].uv = source_uv.uv
+        for target_poly in target_mesh.polygons:
+            source_poly = polygon_map[target_poly.index]
+            source_loop_by_vertex = {
+                source_mesh.loops[index].vertex_index: index
+                for index in source_poly.loop_indices
+            }
+            for target_loop_index in target_poly.loop_indices:
+                target_vertex_index = target_mesh.loops[target_loop_index].vertex_index
+                source_vertex_index = vertex_map[target_vertex_index]
+                source_loop_index = source_loop_by_vertex[source_vertex_index]
+                target_layer.data[target_loop_index].uv = source_layer.data[source_loop_index].uv
+            target_poly.hide = source_poly.hide
     if source_mesh.uv_layers.active:
         active = target_mesh.uv_layers.get(source_mesh.uv_layers.active.name)
         if active:
             target_mesh.uv_layers.active_index = list(target_mesh.uv_layers).index(active)
+    target_mesh.update()
+    return True
 
 
 def _sync_element_properties(source, target):
@@ -101,12 +147,12 @@ def _sync_existing_pairs(scene, plane_name=None):
             target = _partner(scene, source)
             if target is None:
                 continue
-            target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world
+            target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world @ _local_geometry_reflection(source)
             target.hide_viewport = source.hide_viewport
             target.hide_render = source.hide_render
             _sync_element_properties(source, target)
             if source.type == "MESH" and target.type == "MESH":
-                _copy_uv_layers(source.data, target.data)
+                _mirror_uv_layers(source, target)
     finally:
         _SYNCING = False
 
@@ -277,7 +323,7 @@ class CPMCreateMirroredPair(Operator):
         for source, target in zip(sources, created):
             if source.parent and _partner(scene, source.parent):
                 target.parent = _partner(scene, source.parent)
-            target.matrix_world = reflection @ source.matrix_world
+            target.matrix_world = reflection @ source.matrix_world @ _local_geometry_reflection(source)
         bpy.ops.object.select_all(action="DESELECT")
         for obj in created:
             obj.select_set(True)
@@ -384,7 +430,7 @@ class CPMSymmetryPanel(Panel):
         layout.operator("minecraft.detach_cpm_symmetry_pair", icon="UNLINKED")
         layout.label(text="Disable symmetry for independent asymmetrical edits.")
         layout.label(text="Transforms and CPM properties synchronize.")
-        layout.label(text="Compatible UV edits copy to the paired part.")
+        layout.label(text="Compatible cube UV edits mirror to corresponding faces.")
         layout.label(text="CPM export still requires supported cube geometry.")
 
 
