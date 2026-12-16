@@ -65,7 +65,7 @@ jobs:
             batch11b_safety_profiles_smoke.py \
             batch11b_texture_sheet_validation_smoke.py \
             batch11b_workspace_diagnostics_smoke.py \
-            batch11b_material_bake_smoke.py \\
+            batch11b_material_bake_smoke.py \
             parity_six_smoke.py
           do
             echo "=== Running $test ==="
