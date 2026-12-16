@@ -104,11 +104,6 @@ class CPMGenerateRigFromHierarchy(Operator):
         for obj in elements:
             bone = _create_bone(rig.data, obj)
             bone_by_object[obj.name] = bone.name
-            if "cpm_store_id" in obj:
-                bone["cpm_store_id"] = int(obj["cpm_store_id"])
-            if "cpm_root_index" in obj:
-                bone["cpm_root_index"] = int(obj["cpm_root_index"])
-            bone["cpm_target_object"] = obj.name
 
         for obj in elements:
             bone = rig.data.edit_bones[bone_by_object[obj.name]]
