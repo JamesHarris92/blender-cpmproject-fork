@@ -30,8 +30,9 @@ Blender's existing panels remain available during the transition. The new worksp
 - Added `symmetry_tools.py`.
 - Adds movable/rotatable Empty-based mirror planes. The plane's local X axis is its normal.
 - Presets: vertical YZ, vertical XZ, horizontal XY, diagonal 45°, and custom orientation.
+- Plane can be locked against accidental viewport selection or unlocked for free movement and rotation.
 - Scene-level master symmetry toggle. Turning it off pauses synchronization without deleting geometry or pair links.
-- Create Mirrored Part Pair duplicates selected mesh/empty parts across the active plane and records a persistent partner relationship.
+- Create Mirrored Part Pair duplicates selected active-project CPM child cube parts across the active plane and records a persistent partner relationship.
 - Transform edits on the designated driver side synchronize to the partner while symmetry is enabled.
 - User can designate either side as the driver, detach the pair, or disable the master toggle for asymmetrical work.
 - A dedicated child panel is included under the CPM Studio tab.
@@ -94,6 +95,8 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `93d530f` Move model templates into Model stage
 - `d7abf0c` Move tags into Project Setup stage
 - `d26cf86` Move safety profiles into Validate/Export stage
+- `478ee3e` Restrict mirror-pair creation to active-project CPM child cubes
+- `487ba6a` Add lock and unlock control for movable symmetry planes
 
 ## Validation status
 
@@ -102,3 +105,5 @@ No Blender runtime test has been performed yet. CI workflow discovery for the la
 Latest source commit after this handoff update: `abc5b0a5f6aa095edfd2e7d72bd587c5effb2266`.
 
 Current branch tip before this documentation update: `d26cf86e6d2e1b04f21e1c965a799aa90cee01f5`.
+
+Current source commits after this documentation update: `478ee3ebfcf49e8d8041a94d9d08d2d0d493696d`, `487ba6a2a86c68cadf8d3d5221af513adf631fa9`.
