@@ -552,6 +552,206 @@ class CPMBakeRigToAnimation(Operator):
         return {"FINISHED"}
 
 
+class CPMApplyRigPose(Operator):
+    bl_idname = "minecraft.apply_cpm_rig_pose"
+    bl_label = "Apply Pose as Default"
+    bl_description = "Make the current rig pose the model's new default pose while preserving the visible model position"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        rig = context.active_object
+        return bool(rig and rig.type == "ARMATURE" and rig.get("cpm_rig_import_id"))
+
+    def execute(self, context):
+        rig = context.active_object
+        import_id = _active_import_id(context)
+        if str(rig.get("cpm_rig_import_id", "")) != import_id or not import_id:
+            self.report({"ERROR"}, "Select a rig belonging to the active CPM project")
+            return {"CANCELLED"}
+
+        linked = []
+        for obj in context.scene.objects:
+            if str(obj.get("cpm_import_id", "")) != import_id:
+                continue
+            if obj.cpm_rig_target == rig or obj.get("cpm_rig_object") == rig.name:
+                linked.append(obj)
+        if not linked:
+            self.report({"ERROR"}, "No CPM model parts are linked to this rig")
+            return {"CANCELLED"}
+
+        # Snapshot evaluated world transforms before changing the armature rest pose.
+        context.view_layer.update()
+        depsgraph = context.evaluated_depsgraph_get()
+        world_matrices = {}
+        for obj in linked:
+            try:
+                world_matrices[obj.name] = obj.evaluated_get(depsgraph).matrix_world.copy()
+            except (ReferenceError, RuntimeError):
+                continue
+
+        try:
+            if rig.mode != "OBJECT":
+                bpy.ops.object.mode_set(mode="OBJECT")
+            bpy.ops.object.select_all(action="DESELECT")
+            rig.select_set(True)
+            context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode="POSE")
+            bpy.ops.pose.armature_apply(selected=False)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            context.view_layer.update()
+
+            # Applying the pose changes each bone's rest matrix. Recalculate each
+            # Child Of inverse so the CPM geometry stays exactly where it was.
+            for obj in linked:
+                saved_world = world_matrices.get(obj.name)
+                bone_name = str(obj.get("cpm_rig_bone", ""))
+                pose_bone = rig.pose.bones.get(bone_name) if bone_name else None
+                if saved_world is None or pose_bone is None:
+                    continue
+                bone_world = rig.matrix_world @ pose_bone.matrix
+                constraints = [item for item in obj.constraints
+                               if item.type == "CHILD_OF"
+                               and item.target == rig
+                               and item.subtarget == bone_name]
+                if constraints:
+                    constraints[0].inverse_matrix = bone_world.inverted_safe() @ saved_world
+            context.view_layer.update()
+        except (RuntimeError, TypeError, ValueError) as exc:
+            if rig.mode != "OBJECT":
+                try:
+                    bpy.ops.object.mode_set(mode="OBJECT")
+                except RuntimeError:
+                    pass
+            self.report({"ERROR"}, "Could not apply rig pose: " + str(exc))
+            return {"CANCELLED"}
+
+        self.report({"INFO"}, "Applied current rig pose as the new default model pose")
+        return {"FINISHED"}
+
+
+class CPMConvertAnimationToRig(Operator):
+    bl_idname = "minecraft.convert_cpm_animation_to_rig"
+    bl_label = "Convert CPM Animation to Rig Action"
+    bl_description = "Convert the selected imported CPM animation into a single editable Blender Action on this rig"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        rig = context.active_object
+        return bool(rig and rig.type == "ARMATURE" and rig.get("cpm_rig_import_id"))
+
+    def execute(self, context):
+        scene = context.scene
+        rig = context.active_object
+        import_id = _active_import_id(context)
+        if str(rig.get("cpm_rig_import_id", "")) != import_id or not import_id:
+            self.report({"ERROR"}, "Select a rig belonging to the active CPM project")
+            return {"CANCELLED"}
+        animation_path = str(scene.get("cpm_animation_selected", ""))
+        if not animation_path.startswith("animations/") or not animation_path.endswith(".json"):
+            self.report({"ERROR"}, "Select an imported CPM animation first")
+            return {"CANCELLED"}
+
+        targets = []
+        relevant_tracks = []
+        for obj in scene.objects:
+            if str(obj.get("cpm_import_id", "")) != import_id:
+                continue
+            bone_name = str(obj.get("cpm_rig_bone", ""))
+            if obj.cpm_rig_target != rig or not bone_name or rig.pose.bones.get(bone_name) is None:
+                continue
+            animation_data = obj.animation_data
+            if animation_data is None:
+                continue
+            for track in animation_data.nla_tracks:
+                if any(strip.action and strip.action.get("cpm_animation_file") == animation_path
+                       for strip in track.strips):
+                    relevant_tracks.append((track, bool(track.mute)))
+                    track.mute = False
+                    for strip in track.strips:
+                        if strip.action and strip.action.get("cpm_animation_file") == animation_path:
+                            targets.append((obj, bone_name))
+                            break
+        # De-duplicate objects if an NLA track contains multiple matching strips.
+        targets = list({obj.name: (obj, bone) for obj, bone in targets}.values())
+        if not targets:
+            self.report({"ERROR"}, "No imported CPM animation tracks match rigged parts")
+            return {"CANCELLED"}
+
+        ranges = []
+        for obj, _bone in targets:
+            for track in obj.animation_data.nla_tracks:
+                if track.mute:
+                    continue
+                for strip in track.strips:
+                    if strip.action and strip.action.get("cpm_animation_file") == animation_path:
+                        ranges.append((float(strip.frame_start), float(strip.frame_end)))
+        if not ranges:
+            for track, _muted in relevant_tracks:
+                track.mute = True
+            self.report({"ERROR"}, "The selected CPM animation has no active frame range")
+            return {"CANCELLED"}
+
+        start = max(1, int(math.floor(min(item[0] for item in ranges))))
+        end = max(start + 1, int(math.ceil(max(item[1] for item in ranges))))
+        original_frame = scene.frame_current
+        original_subframe = scene.frame_subframe
+        old_action = rig.animation_data.action if rig.animation_data else None
+        old_slot = getattr(rig.animation_data, "action_slot", None) if rig.animation_data else None
+        action = None
+        try:
+            if rig.animation_data is None:
+                rig.animation_data_create()
+            action = bpy.data.actions.new(("CPM_Rig_" + animation_path.replace("/", "_").replace(".json", ""))[:63])
+            action["cpm_rig_import_id"] = import_id
+            action["cpm_rig_source_animation"] = animation_path
+            action["cpm_rig_generated_action"] = True
+            slot = action.slots.new("OBJECT", rig.name[:60])
+            rig.animation_data.action = action
+            rig.animation_data.action_slot = slot
+
+            rig.rotation_mode = "QUATERNION"
+            for frame in range(start, end + 1):
+                scene.frame_set(frame)
+                depsgraph = context.evaluated_depsgraph_get()
+                for obj, bone_name in targets:
+                    pose_bone = rig.pose.bones.get(bone_name)
+                    if pose_bone is None:
+                        continue
+                    evaluated = obj.evaluated_get(depsgraph)
+                    armature_space = rig.matrix_world.inverted_safe() @ evaluated.matrix_world
+                    pose_bone.matrix = armature_space
+                    pose_bone.rotation_mode = "QUATERNION"
+                    pose_bone.keyframe_insert(data_path="location", frame=frame, group=bone_name)
+                    pose_bone.keyframe_insert(data_path="rotation_quaternion", frame=frame, group=bone_name)
+                    pose_bone.keyframe_insert(data_path="scale", frame=frame, group=bone_name)
+
+            action["cpm_rig_action_frame_start"] = start
+            action["cpm_rig_action_frame_end"] = end
+            # Keep the original per-part animation data in the project, but mute
+            # those tracks so the new rig Action is the sole playback driver.
+            for track, _muted in relevant_tracks:
+                track.mute = True
+            scene.frame_set(original_frame, subframe=original_subframe)
+            context.view_layer.update()
+        except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
+            for track, muted in relevant_tracks:
+                track.mute = muted
+            if rig.animation_data:
+                rig.animation_data.action = old_action
+                if old_slot is not None:
+                    rig.animation_data.action_slot = old_slot
+            if action is not None and action.users == 0:
+                bpy.data.actions.remove(action)
+            scene.frame_set(original_frame, subframe=original_subframe)
+            self.report({"ERROR"}, "Could not convert CPM animation to rig Action: " + str(exc))
+            return {"CANCELLED"}
+
+        self.report({"INFO"}, "Converted {} rigged part(s) into rig Action '{}'".format(len(targets), action.name))
+        return {"FINISHED"}
+
+
 class CPMRiggingPanel(Panel):
     bl_label = "Rig Builder"
     bl_idname = "VIEW3D_PT_cpm_rig_builder"
@@ -572,7 +772,9 @@ class CPMRiggingPanel(Panel):
         layout.operator("minecraft.create_cpm_custom_rig", icon="BONE_DATA")
         layout.operator("minecraft.assign_cpm_parts_to_bone", icon="CONSTRAINT_BONE")
         layout.operator("minecraft.add_cpm_parts_to_rig", icon="ADD")
-        layout.operator("minecraft.bake_cpm_rig_animation", icon="ACTION")
+        layout.operator("minecraft.apply_cpm_rig_pose", icon="POSE_HLT")
+        layout.operator("minecraft.convert_cpm_animation_to_rig", icon="ACTION")
+        layout.operator("minecraft.bake_cpm_rig_animation", icon="EXPORT")
         layout.separator()
         layout.operator("minecraft.remove_cpm_rig_links", icon="UNLINKED")
         layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
@@ -585,6 +787,8 @@ CLASSES = (
     CPMAssignPartsToRigBone,
     CPMAddSelectedPartsToRig,
     CPMBakeRigToAnimation,
+    CPMApplyRigPose,
+    CPMConvertAnimationToRig,
     CPMRemoveRigLinks,
     CPMRiggingPanel,
 )
