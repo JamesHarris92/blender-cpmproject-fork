@@ -1117,7 +1117,12 @@ def load(context,
          **kwargs):
     """Main export function"""
 
-    destination_directory = os.path.dirname(os.path.abspath(filepath))
+    if not filepath or not str(filepath).strip():
+        raise ValueError('Choose a destination file before exporting the CPM project')
+    filepath = os.path.abspath(os.path.expanduser(str(filepath)))
+    destination_directory = os.path.dirname(filepath)
+    if not os.path.isdir(destination_directory):
+        raise OSError('The selected export folder does not exist: ' + destination_directory)
     cpmproject_file = tempfile.NamedTemporaryFile(dir=destination_directory, suffix='.cpmproject', delete=False)
     cpmproject_file.close()
 
