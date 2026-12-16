@@ -200,6 +200,62 @@ class CPMAssignPartsToRigBone(Operator):
         return {"FINISHED"}
 
 
+
+class CPMAddSelectedPartsToRig(Operator):
+    bl_idname = "minecraft.add_cpm_parts_to_rig"
+    bl_label = "Add Selected Parts to Rig"
+    bl_description = "Create bones for selected CPM parts and link them to the active armature"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.active_object and context.active_object.type == "ARMATURE")
+
+    def execute(self, context):
+        rig = context.active_object
+        import_id = _active_import_id(context)
+        if rig.get("cpm_rig_import_id") != import_id:
+            self.report({"ERROR"}, "The active armature does not belong to this CPM project")
+            return {"CANCELLED"}
+        parts = [obj for obj in context.selected_objects
+                 if obj != rig and _is_cpm_element(obj, import_id)
+                 and obj.cpm_rig_target != rig]
+        if not parts:
+            self.report({"ERROR"}, "Select unassigned CPM parts as well as the active rig")
+            return {"CANCELLED"}
+        if context.object and context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        bone_by_object = {}
+        bpy.ops.object.mode_set(mode="EDIT")
+        for obj in parts:
+            bone = _create_bone(rig.data, obj)
+            bone_by_object[obj.name] = bone.name
+        for obj in parts:
+            bone = rig.data.edit_bones[bone_by_object[obj.name]]
+            parent_name = obj.parent.get("cpm_rig_bone", "") if obj.parent else ""
+            if obj.parent and obj.parent.cpm_rig_target == rig and parent_name:
+                parent_bone = rig.data.edit_bones.get(parent_name)
+                if parent_bone:
+                    bone.parent = parent_bone
+                    bone.use_connect = False
+                    bone.matrix = obj.matrix_world.copy()
+            elif obj.parent and obj.parent.name in bone_by_object:
+                bone.parent = rig.data.edit_bones[bone_by_object[obj.parent.name]]
+                bone.use_connect = False
+                bone.matrix = obj.matrix_world.copy()
+        bpy.ops.object.mode_set(mode="OBJECT")
+        context.view_layer.update()
+        linked = 0
+        for obj in parts:
+            try:
+                _bind_object_to_bone(obj, rig, bone_by_object[obj.name])
+                linked += 1
+            except (RuntimeError, TypeError, ValueError) as exc:
+                self.report({"WARNING"}, obj.name + ": " + str(exc))
+        self.report({"INFO"}, "Added {} part bone(s) to the rig".format(linked))
+        return {"FINISHED"}
+
+
 class CPMRemoveRigLinks(Operator):
     bl_idname = "minecraft.remove_cpm_rig_links"
     bl_label = "Remove Rig Links"
@@ -418,6 +474,7 @@ class CPMRiggingPanel(Panel):
         layout.label(text="Custom rig: create bones, then assign selected parts.")
         layout.operator("minecraft.create_cpm_custom_rig", icon="BONE_DATA")
         layout.operator("minecraft.assign_cpm_parts_to_bone", icon="CONSTRAINT_BONE")
+        layout.operator("minecraft.add_cpm_parts_to_rig", icon="ADD")
         layout.operator("minecraft.bake_cpm_rig_animation", icon="ACTION")
         layout.separator()
         layout.operator("minecraft.remove_cpm_rig_links", icon="UNLINKED")
@@ -429,6 +486,7 @@ CLASSES = (
     CPMGenerateRigFromHierarchy,
     CPMCreateCustomRig,
     CPMAssignPartsToRigBone,
+    CPMAddSelectedPartsToRig,
     CPMBakeRigToAnimation,
     CPMRemoveRigLinks,
     CPMRiggingPanel,
