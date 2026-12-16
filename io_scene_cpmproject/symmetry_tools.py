@@ -103,7 +103,8 @@ def _sync_handler(scene, depsgraph):
     try:
         for mesh in changed_meshes:
             for source in scene.objects:
-                if source.type != "MESH" or source.data != mesh or not source.get(SOURCE_KEY):
+                if (source.type != "MESH" or source.data != mesh
+                        or not source.get(SOURCE_KEY) or not _plane_enabled(scene, source)):
                     continue
                 target = _partner(scene, source)
                 if target and target.type == "MESH" and target.data is not mesh:
@@ -307,7 +308,7 @@ class CPMSymmetryPanel(Panel):
                     icon="MOD_MIRROR")
         layout.operator_menu_enum("minecraft.add_cpm_symmetry_plane", "preset",
                                   text="Add Preset / Custom Plane", icon="EMPTY_AXIS")
-        planes = [obj for obj in bpy.data.objects if obj.get(PLANE_MARKER)]
+        planes = [obj for obj in scene.objects if obj.get(PLANE_MARKER)]
         if planes:
             layout.label(text="Saved Planes (toggle each independently)")
             for plane in sorted(planes, key=lambda item: item.name):
