@@ -8,6 +8,7 @@ evaluated transforms back into the existing Action/component pipeline.
 import bpy
 from bpy.props import EnumProperty
 from bpy.types import Operator, Panel
+from mathutils import Matrix
 
 
 RIG_CONSTRAINT_PREFIX = "CPM Rig: "
@@ -62,7 +63,7 @@ def _new_rig(context, name, import_id, mode):
     data = bpy.data.armatures.new(name)
     rig = bpy.data.objects.new(name, data)
     context.scene.collection.objects.link(rig)
-    rig.matrix_world.identity()
+    rig.matrix_world = Matrix.Identity(4)
     rig["cpm_rig_generated"] = True
     rig["cpm_rig_import_id"] = import_id
     rig["cpm_rig_mode"] = mode
@@ -89,6 +90,8 @@ class CPMGenerateRigFromHierarchy(Operator):
             self.report({"ERROR"}, "No CPM root or child elements were found")
             return {"CANCELLED"}
 
+        if context.object and context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
         rig = _new_rig(context, "CPM Auto Rig", import_id, "AUTO")
         bpy.ops.object.select_all(action="DESELECT")
         rig.select_set(True)
@@ -96,11 +99,9 @@ class CPMGenerateRigFromHierarchy(Operator):
         bpy.ops.object.mode_set(mode="EDIT")
 
         bone_by_object = {}
-        object_by_bone = {}
         for obj in elements:
             bone = _create_bone(rig.data, obj)
-            bone_by_object[obj.name] = bone
-            object_by_bone[bone.name] = obj
+            bone_by_object[obj.name] = bone.name
             if "cpm_store_id" in obj:
                 bone["cpm_store_id"] = int(obj["cpm_store_id"])
             if "cpm_root_index" in obj:
@@ -108,9 +109,9 @@ class CPMGenerateRigFromHierarchy(Operator):
             bone["cpm_target_object"] = obj.name
 
         for obj in elements:
-            bone = bone_by_object[obj.name]
+            bone = rig.data.edit_bones[bone_by_object[obj.name]]
             if obj.parent and obj.parent.name in bone_by_object:
-                bone.parent = bone_by_object[obj.parent.name]
+                bone.parent = rig.data.edit_bones[bone_by_object[obj.parent.name]]
                 bone.use_connect = False
                 bone.matrix = obj.matrix_world.copy()
 
@@ -119,9 +120,9 @@ class CPMGenerateRigFromHierarchy(Operator):
         bound = 0
         failures = []
         for obj in elements:
-            bone = bone_by_object[obj.name]
+            bone_name = bone_by_object[obj.name]
             try:
-                _bind_object_to_bone(obj, rig, bone.name)
+                _bind_object_to_bone(obj, rig, bone_name)
                 bound += 1
             except (RuntimeError, TypeError, ValueError) as exc:
                 failures.append(obj.name + ": " + str(exc))
@@ -143,6 +144,8 @@ class CPMCreateCustomRig(Operator):
         if not import_id:
             self.report({"ERROR"}, "Open or create a CPM project first")
             return {"CANCELLED"}
+        if context.object and context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
         rig = _new_rig(context, "CPM Custom Rig", import_id, "CUSTOM")
         bpy.ops.object.select_all(action="DESELECT")
         rig.select_set(True)
