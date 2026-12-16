@@ -126,7 +126,8 @@ def _mirror_uv_layers(source_obj, target_obj):
 
 def _sync_element_properties(source, target):
     protected = {
-        "cpm_import_id", "cpm_root_id", "cpm_root_index", "cpm_store_id", "cpm_name",
+        "cpm_import_id", "cpm_root_id", "cpm_root_index", "cpm_root_store_id",
+        "cpm_root_dup", "cpm_store_id", "cpm_name", "cpm_source_json",
         "cpm_mesh_baseline", "cpm_face_topology_baseline", "cpm_uv_baseline",
         "cpm_symmetry_pair", "cpm_symmetry_source", "cpm_symmetry_plane",
         "cpm_rig_object", "cpm_rig_bone",
@@ -281,11 +282,12 @@ class CPMCreateMirroredPair(Operator):
         selected = list(context.selected_objects)
         active_import_id = str(scene.get("cpm_import_id", ""))
         if not selected or any(
-            obj.type != "MESH" or not active_import_id
+            not active_import_id
             or str(obj.get("cpm_import_id", "")) != active_import_id
+            or (obj.type != "MESH" and "cpm_root_index" not in obj)
             for obj in selected
         ):
-            self.report({"ERROR"}, "Select CPM child cube parts from the active project.")
+            self.report({"ERROR"}, "Select CPM child parts or complete CPM root systems from the active project.")
             return {"CANCELLED"}
 
         selected_roots = [obj for obj in selected if "cpm_root_index" in obj]
@@ -382,6 +384,7 @@ class CPMCreateMirroredPair(Operator):
                         if source_obj is source_root:
                             duplicate["cpm_root_index"] = len(elements) + len(created_roots)
                             duplicate["cpm_root_store_id"] = str(next_store_id)
+                            duplicate["cpm_root_dup"] = True
                             root_data["storeID"] = next_store_id
                             used_store_ids.add(next_store_id)
                             next_store_id += 1
