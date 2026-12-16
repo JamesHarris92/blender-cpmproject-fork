@@ -36,6 +36,10 @@ try:
     assert "FINISHED" in bpy.ops.minecraft.add_cpm_cube_element(name="Parity Cube",size_x=2,size_y=3,size_z=1)
     cube=bpy.context.view_layer.objects.active
     assert cube and cube.get("cpm_source_json")
+    cube_data=json.loads(cube["cpm_source_json"])
+    cube_data.update({"glow":True,"recolor":True,"singleTex":True,"extrude":True,
+      "faceUV":{"up":{"sx":1,"sy":2,"ex":5,"ey":6,"rot":"0"}}})
+    cube["cpm_source_json"]=json.dumps(cube_data)
     assert texture_sheet_tools._sheet_images(scene).get("skin") is not None
     assert "FINISHED" in bpy.ops.minecraft.fill_cpm_uv_guide()
     uv=os.path.join(tempfile.gettempdir(),"cpm-parity-uv.png")
@@ -122,14 +126,18 @@ try:
     assert "FINISHED" in bpy.ops.minecraft.export_cpm_native_output(mode="BASE64",filepath=os.path.join(tempfile.gettempdir(),"cpm-parity-model.txt"))
     with open(os.path.join(tempfile.gettempdir(),"cpm-parity-model.txt"),encoding="ascii") as f: raw=base64.b64decode(f.read())
     assert raw==model
-    pos=1; types=[]
+    pos=1; types=[]; effect_codes=[]
     while pos<len(model)-2:
         part_type=model[pos]; pos+=1; length,pos=read_varint(model,pos)
         assert pos+length<=len(model)-2
-        types.append(part_type); pos+=length
+        types.append(part_type)
+        if part_type==8 and length: effect_codes.append(model[pos])
+        pos+=length
         if part_type==0: break
     assert pos==len(model)-2 and types[-1]==0 and 21 in types and 22 in types
-    assert types.count(8)==5, "All five CPM item-renderer effects must be serialized"
+    assert effect_codes.count(7)==5, "All five CPM item-renderer effects must be serialized"
+    for effect_code in (0,3,4,5,10):
+        assert effect_code in effect_codes, "Missing CPM render effect {}".format(effect_code)
     print("CPM_PARITY_SMOKE_PASS roots=12 slots=5 template_protocols=5x2 UV=fill+export")
 finally:
     bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
