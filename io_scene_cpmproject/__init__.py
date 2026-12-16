@@ -417,8 +417,8 @@ class CPMElementPropertiesPanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_element_properties"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_model"
 
     @classmethod
     def poll(cls, context):
@@ -2872,8 +2872,8 @@ class CPMAnimationPanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_animation"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_animation"
 
     def draw(self, context):
         layout = self.layout
@@ -3388,8 +3388,8 @@ class CPMAnimationTestPanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_animation_test"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_animation"
 
     def draw(self, context):
         layout = self.layout
@@ -3477,6 +3477,7 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     # Child panels require their parent CPM tools panel to be registered first.
+    studio_workspace.register()
     template_tools.register()
     tag_tools.register()
     project_settings.register()
@@ -3490,7 +3491,6 @@ def register():
     diagnostics.register()
     element_tools.register()
     texture_bake.register()
-    studio_workspace.register()
     symmetry_tools.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
@@ -3498,7 +3498,6 @@ def register():
 
 def unregister():
     symmetry_tools.unregister()
-    studio_workspace.unregister()
     texture_bake.unregister()
     element_tools.unregister()
     diagnostics.unregister()
@@ -3512,6 +3511,7 @@ def unregister():
     project_settings.unregister()
     tag_tools.unregister()
     template_tools.unregister()
+    studio_workspace.unregister()
     try:
         import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
     except (AttributeError, TypeError, ValueError):
