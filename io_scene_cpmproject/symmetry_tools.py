@@ -34,30 +34,75 @@ def _partner(scene, obj):
     return scene.objects.get(name) if name else None
 
 
+def _copy_uv_layers(source_mesh, target_mesh):
+    if len(source_mesh.loops) != len(target_mesh.loops):
+        return
+    for source_layer in source_mesh.uv_layers:
+        target_layer = target_mesh.uv_layers.get(source_layer.name)
+        if target_layer is None:
+            target_layer = target_mesh.uv_layers.new(name=source_layer.name)
+        if len(source_layer.data) != len(target_layer.data):
+            continue
+        for index, source_uv in enumerate(source_layer.data):
+            target_layer.data[index].uv = source_uv.uv
+    if source_mesh.uv_layers.active:
+        active = target_mesh.uv_layers.get(source_mesh.uv_layers.active.name)
+        if active:
+            target_mesh.uv_layers.active_index = list(target_mesh.uv_layers).index(active)
+
+
+def _sync_element_properties(source, target):
+    protected = {
+        "cpm_import_id", "cpm_root_id", "cpm_root_index", "cpm_name",
+        "cpm_mesh_baseline", "cpm_face_topology_baseline", "cpm_uv_baseline",
+        "cpm_symmetry_pair", "cpm_symmetry_source", "cpm_symmetry_plane",
+    }
+    for key in source.keys():
+        if key.startswith("cpm_") and key not in protected:
+            try:
+                value = source[key]
+                if hasattr(value, "to_list"):
+                    value = value.to_list()
+                target[key] = value
+            except (TypeError, ValueError, RuntimeError):
+                continue
+
+
 def _sync_handler(scene, depsgraph):
     global _SYNCING
     if _SYNCING or not scene.cpm_symmetry_enabled:
         return
-    changed = []
+    changed_objects = []
+    changed_meshes = []
     for update in depsgraph.updates:
-        obj = update.id
-        if isinstance(obj, bpy.types.Object) and obj.get(SOURCE_KEY) and obj.name not in changed:
-            changed.append(obj.name)
-    if not changed:
+        datablock = update.id
+        if isinstance(datablock, bpy.types.Object) and datablock.get(SOURCE_KEY):
+            if datablock.name not in changed_objects:
+                changed_objects.append(datablock.name)
+        elif isinstance(datablock, bpy.types.Mesh):
+            changed_meshes.append(datablock)
+    if not changed_objects and not changed_meshes:
         return
     _SYNCING = True
     try:
-        for name in changed:
+        for mesh in changed_meshes:
+            for source in scene.objects:
+                if source.type != "MESH" or source.data != mesh or not source.get(SOURCE_KEY):
+                    continue
+                target = _partner(scene, source)
+                if target and target.type == "MESH" and target.data is not mesh:
+                    _copy_uv_layers(source.data, target.data)
+        for name in changed_objects:
             source = scene.objects.get(name)
             if source is None:
                 continue
             target = _partner(scene, source)
             if target is None:
                 continue
-            reflection = _reflection(_plane_matrix(scene, source))
-            target.matrix_world = reflection @ source.matrix_world
+            target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world
             target.hide_viewport = source.hide_viewport
             target.hide_render = source.hide_render
+            _sync_element_properties(source, target)
     finally:
         _SYNCING = False
 
@@ -123,6 +168,8 @@ class CPMCreateMirroredPair(Operator):
         created = []
         for source in sources:
             target = source.copy()
+            if source.data is not None:
+                target.data = source.data.copy()
             target.name = source.name + "_Mirror"
             context.collection.objects.link(target)
             target.matrix_world = reflection @ source.matrix_world
@@ -211,8 +258,9 @@ class CPMSymmetryPanel(Panel):
         layout.operator("minecraft.set_cpm_symmetry_driver", icon="ARROW_LEFTRIGHT")
         layout.operator("minecraft.detach_cpm_symmetry_pair", icon="UNLINKED")
         layout.label(text="Disable symmetry for independent asymmetrical edits.")
-        layout.label(text="Paired parts share mesh data: vertex and UV edits affect both.")
-        layout.label(text="Transforms are reflected across the active plane.")
+        layout.label(text="Transforms and CPM properties synchronize.")
+        layout.label(text="Compatible UV edits copy to the paired part.")
+        layout.label(text="CPM export still requires supported cube geometry.")
 
 
 CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMSetSymmetryDriver, CPMDetachSymmetryPair, CPMSymmetryPanel)
