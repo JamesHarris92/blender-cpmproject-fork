@@ -376,8 +376,8 @@ class CPMRemoveRigLinks(Operator):
 
 class CPMBakeRigToAnimation(Operator):
     bl_idname = "minecraft.bake_cpm_rig_animation"
-    bl_label = "Bake Rig to Selected CPM Animation"
-    bl_description = "Sample the active rig and write its part transforms into the selected CPM animation"
+    bl_label = "Bake Rig Action to CPM Animation"
+    bl_description = "Convert the active rig Action into standard per-part CPM animation data for the selected clip"
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -796,10 +796,11 @@ class CPMRiggingPanel(Panel):
         layout.operator("minecraft.add_cpm_parts_to_rig", icon="ADD")
         layout.operator("minecraft.apply_cpm_rig_pose", icon="POSE_HLT")
         layout.operator("minecraft.convert_cpm_animation_to_rig", icon="ACTION")
-        layout.operator("minecraft.bake_cpm_rig_animation", icon="EXPORT")
+        layout.operator("minecraft.bake_cpm_rig_animation", text="Bake Rig Action to CPM", icon="EXPORT")
         layout.separator()
         layout.operator("minecraft.remove_cpm_rig_links", icon="UNLINKED")
         layout.label(text="CPM export stores per-part transforms, not arbitrary skinning.")
+        layout.label(text="CPM clips can be converted to rig Actions, edited, then baked back to CPM.")
 
 
 CLASSES = (
