@@ -160,7 +160,15 @@ class CPMCreateMirroredPair(Operator):
         if plane is None:
             self.report({"ERROR"}, "Add or select a symmetry plane first")
             return {"CANCELLED"}
-        selected = [obj for obj in context.selected_objects if obj.type in {"MESH", "EMPTY"}]
+        selected = list(context.selected_objects)
+        active_import_id = str(scene.get("cpm_import_id", ""))
+        if not selected or any(
+            obj.type != "MESH" or not active_import_id
+            or str(obj.get("cpm_import_id", "")) != active_import_id
+            for obj in selected
+        ):
+            self.report({"ERROR"}, "Select CPM child cube parts from the active project.")
+            return {"CANCELLED"}
         if any("cpm_root_index" in obj for obj in selected):
             self.report({"ERROR"}, "Select child parts, not CPM root groups. Root-pair mapping is not implemented yet.")
             return {"CANCELLED"}
