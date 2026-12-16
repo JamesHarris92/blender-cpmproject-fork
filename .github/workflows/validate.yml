@@ -1,7 +1,7 @@
 name: Validate add-on source
 on:
   push:
-    branches: [main, development, rebuild/six-batch]
+    branches: [main, development, rebuild/six-batch, experimental/custom-mesh-obj-export]
   pull_request:
     branches: [main, development]
   workflow_dispatch:
