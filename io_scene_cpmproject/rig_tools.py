@@ -303,7 +303,8 @@ class CPMBakeRigToAnimation(Operator):
                 evaluated = obj.evaluated_get(depsgraph)
                 local_matrix = evaluated.matrix_world.copy()
                 if evaluated.parent:
-                    parent_matrix = evaluated.parent.matrix_world.copy()
+                    parent_evaluated = evaluated.parent.evaluated_get(depsgraph)
+                    parent_matrix = parent_evaluated.matrix_world.copy()
                     local_matrix = evaluated.matrix_parent_inverse.inverted_safe() @ parent_matrix.inverted_safe() @ local_matrix
                 location, rotation, scale = local_matrix.decompose()
                 euler = rotation.to_euler("XYZ")
@@ -315,9 +316,11 @@ class CPMBakeRigToAnimation(Operator):
         scene.frame_set(original_frame, subframe=original_subframe)
         baked_count = 0
         for obj, store_id in targets:
-            base_location = list(obj.get("cpm_import_location", obj.get("cpm_root_base_location", obj.location)))
-            base_rotation = list(obj.get("cpm_import_rotation", obj.get("cpm_root_base_rotation", obj.rotation_euler)))
-            base_scale = list(obj.get("cpm_import_scale", obj.scale))
+            # Bake relative to the model's current rest transform, including
+            # newly-created mirrored parts whose import baseline is inherited.
+            base_location = list(obj.location)
+            base_rotation = list(obj.rotation_euler)
+            base_scale = list(obj.scale)
             for old_action in list(bpy.data.actions):
                 if (old_action.get("cpm_rig_bake")
                     and old_action.get("cpm_animation_file") == animation_path
