@@ -45,6 +45,7 @@ try:
     face_uv = {"up": {"sx": 1, "sy": 2, "ex": 5, "ey": 6, "rot": "0"}}
     merged = texture_bake._merge_face_uv({"faceUV": face_uv}, uv_obj, (64, 64))
     assert merged == face_uv
+    assert texture_bake._merge_face_uv({}, uv_obj, (64, 64)) is None
 
     # Force a failure after the bake images are allocated. Cleanup must not
     # dereference an Image RNA wrapper after removing that datablock.
@@ -63,6 +64,13 @@ try:
     assert bpy.data.images.get("CPM_Bake_Alpha_Temp") is None
     assert bpy.data.images.get("CPM_Baked_Skin") is None
     assert "StructRNA" not in str(result)
+
+    # With the modifier removed, the same untouched non-rectangular imported
+    # UVs are valid bake input and must not be rewritten as an empty faceUV map.
+    uv_obj.modifiers.clear()
+    assert "FINISHED" in bpy.ops.minecraft.bake_cpm_materials_to_skin("EXEC_DEFAULT")
+    baked_source = json.loads(uv_obj["cpm_source_json"])
+    assert "faceUV" not in baked_source
 
     # Root hide_viewport state must export as CPM root show=false.
     assert "FINISHED" in bpy.ops.minecraft.new_cpmproject(skin_type="default")
