@@ -3474,10 +3474,10 @@ def register():
     bpy.types.Scene.cpm_test_effect = EnumProperty(name="Effect", items=_CPM_TEST_EFFECT_ITEMS, default='NONE')
     bpy.types.Scene.cpm_test_parrot_left = BoolProperty(name="Left Parrot", default=False)
     bpy.types.Scene.cpm_test_parrot_right = BoolProperty(name="Right Parrot", default=False)
+    # Register workspace parents before any child panels that target them.
+    studio_workspace.register()
     for cls in classes:
         bpy.utils.register_class(cls)
-    # Child panels require their parent CPM tools panel to be registered first.
-    studio_workspace.register()
     template_tools.register()
     tag_tools.register()
     project_settings.register()
@@ -3511,7 +3511,6 @@ def unregister():
     project_settings.unregister()
     tag_tools.unregister()
     template_tools.unregister()
-    studio_workspace.unregister()
     try:
         import_cpmproject.set_cpm_texture_animation_preview(bpy.context.scene, False)
     except (AttributeError, TypeError, ValueError):
@@ -3535,6 +3534,8 @@ def unregister():
 
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+    # Remove workspace parents only after all child panels have been unregistered.
+    studio_workspace.unregister()
 
 if __name__ == "__main__":
     register()
