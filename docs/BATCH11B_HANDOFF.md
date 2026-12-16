@@ -229,3 +229,18 @@ Implemented:
 Additional verification: nine keymap entries registered in Blender 5.3.0 and were all removed on add-on disable; ZIP package installation/enablement passed after the registration fix.
 
 This is a Batch 11B checkpoint, not 1.0 parity.
+
+
+## Blender 5.3 install and Death Claw reproduction — 2026-12-16
+
+- Reproduced the reported incomplete add-on enablement using the supplied Blender 5.3.0 Linux build and the exact branch package.
+- Root cause: `CPMEditCopyTransform.source_store_id` used `default="KEEP"` on a callback-backed dynamic `EnumProperty`. Blender 5.3 rejects string defaults for callback-backed enum items. Changed the default to index `0`, which selects the first stable item (`KEEP`).
+- Hardened animated-texture editor unregistration so partial registration/disable does not attempt to unregister classes without `bl_rna`.
+- Clean-profile install/enable now registers the Copy Transform operator and the animated-texture, texture-sheet/UV, and main CPM workspace panels. Add-on disable completes without an exception.
+- Imported the supplied Death Claw project successfully: 173 scene objects. Export completed to a 150,566-byte CPM archive; ZIP integrity passed (76 entries).
+- Ran the animated-texture Blender 5.3 smoke fixture after the fixes: PASS. It covers imported skin/cape regions, add/reorder, frame timing/count, bounds and overlap validation, preservation of unknown JSON fields, preview toggle, export, and re-import of the synthetic fixture.
+- Exact branch source fixes: `91ec8545fb302d0ed3bbab1aa86e841dfe7a66ee` and `ba6c50ccde5c27230477faa15b873e0c62d6b22d`.
+- The latest GitHub Actions Blender job could not download Blender from download.blender.org (HTTP 403), so its Blender smoke step did not execute. Local tests above used the user-supplied Blender 5.3.0 archive. The earlier job reached the animated-texture PASS marker but failed during add-on unregistration before the cleanup fix.
+- Death Claw import/export was verified, but a second full Death Claw import in the same process was not completed; do not treat that as a verified fresh-project round-trip yet.
+
+This fixes the concrete Blender 5.3 registration blocker. It does not close the remaining Batch 11B or overall 1.0 parity work.
