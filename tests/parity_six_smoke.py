@@ -32,7 +32,7 @@ try:
     head.select_set(True); bpy.context.view_layer.objects.active=head
     assert "FINISHED" in bpy.ops.minecraft.convert_cpm_model_to_custom()
     assert head.hide_get() and any(c.get("cpm_model_converted_custom") for c in head.children)
-    assert len([r for r in roots if r.get("cpm_model_converted_custom")])==18
+    assert len([r for r in roots if r.get("cpm_model_converted_custom_root")])==18
     assert all(r.hide_get() for r in roots)
     head.hide_set(False)
     for o in bpy.context.selected_objects: o.select_set(False)
@@ -58,7 +58,6 @@ try:
     while ancestor:
         chain.append((ancestor.name,ancestor.get("cpm_root_index"),ancestor.get("cpm_import_id")))
         ancestor=ancestor.parent
-    print("CPM_TEST_TARGET_CHAIN",target_cube.name,chain)
     assert any(item[1] is not None for item in chain)
     from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
     target_export=export_cpmproject.add_child(target_cube,{"skinSize":{"x":64,"y":64}})
