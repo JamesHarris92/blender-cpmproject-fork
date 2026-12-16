@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, development, rebuild/six-batch, experimental/vertex-edit-export]
   pull_request:
-    branches: [main, development]
+    branches: [main, development, rebuild/six-batch]
   workflow_dispatch:
 
 jobs:
