@@ -310,6 +310,9 @@ class CPMTemplatePanel(Panel):
             scene["cpm_template_url"] = ""
         layout.prop(scene, '["cpm_template_url"]', text="Template URL")
         layout.operator(CPMTemplateLoad.bl_idname, icon="IMPORT")
+        layout.operator("minecraft.new_cpm_template", icon="ADD")
+        layout.operator("minecraft.convert_cpm_selection_to_template", icon="FILE_NEW")
+        layout.operator("minecraft.convert_cpm_template_to_model", icon="OUTLINER_OB_MESH")
         layout.operator(CPMTemplateCancelLoad.bl_idname, text="Cancel Load", icon="CANCEL")
         status = scene.get("cpm_template_status", "No template loaded")
         layout.label(text=str(status)[:90])
