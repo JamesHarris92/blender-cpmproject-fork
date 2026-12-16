@@ -13,6 +13,151 @@ ROOTS = (
  ('armor_right_leg','Armor Right Leg',''), ('armor_left_foot','Armor Left Foot',''),
  ('armor_right_foot','Armor Right Foot',''))
 
+
+def _varint(value):
+    value=int(value); out=bytearray()
+    while value & ~0x7f:
+        out.append((value & 0x7f)|0x80); value >>= 7
+    out.append(value); return bytes(out)
+
+def _svarint(value):
+    value=int(value); sign=0x40 if value<0 else 0; value=abs(value)
+    out=bytearray(); b=(value&0x3f)|sign; value >>= 6
+    while value:
+        out.append(b|0x80); b=value&0x7f; value >>= 7
+    out.append(b); return bytes(out)
+
+def _vfloat(value): return _svarint(round(float(value)*682))
+def _vvec(value): return b''.join(_vfloat(v) for v in value)
+def _angle(value):
+    return b''.join(int(round((float(v)%360.0)/360.0*65535)).to_bytes(2,'big') for v in value)
+def _block(kind,payload): return bytes((kind,))+_varint(len(payload))+payload
+def _vec(data,key,default=(0,0,0)):
+    value=data.get(key,default)
+    if isinstance(value,dict): return tuple(float(value.get(k,0)) for k in ('x','y','z'))
+    return tuple(float(v) for v in value)
+def _utf(value):
+    raw=str(value).encode('utf-8')
+    if len(raw)>32767: raise ValueError("CPM model metadata string is too long")
+    return len(raw).to_bytes(2,'big')+raw
+
+def _cube_payload(data,parent_id):
+    pos=_vec(data,'pos'); rot=_vec(data,'rotation'); size=_vec(data,'size')
+    offset=_vec(data,'offset'); mesh_scale=_vec(data,'scale',(1,1,1))
+    tex_size=max(0,min(255,int(data.get('textureSize',1) or 1)))
+    has_mesh=any(abs(v)>0.001 for v in size)
+    textured=has_mesh and bool(data.get('texture',True)) and tex_size!=0
+    hidden=bool(data.get('hidden',False))
+    mesh_scaled=any(abs(v-1)>0.001 for v in mesh_scale)
+    uv_scaled=textured and tex_size!=1
+    mc_scale=float(data.get('mcScale',0) or 0)
+    flags=(int(has_mesh)<<0)|(int(textured)<<1)|(int(hidden)<<2)|(int(mesh_scaled)<<3)|(int(uv_scaled)<<4)|(int(has_mesh and abs(mc_scale)>0.0001)<<5)
+    out=bytearray((flags,)); out.extend(_varint(parent_id)); out.extend(_vvec(pos)); out.extend(_angle(rot))
+    if has_mesh:
+        out.extend(_vvec(size)); out.extend(_vvec(offset))
+        if textured:
+            if uv_scaled: out.append(tex_size)
+            out.extend(_varint(int(data.get('u',0)))); out.extend(_varint(int(data.get('v',0))))
+        else:
+            color=str(data.get('color','ffffff')).lstrip('#')
+            try: rgb=int(color[:6],16)
+            except ValueError: rgb=0xffffff
+            out.extend(((rgb>>16)&255,(rgb>>8)&255,rgb&255))
+        if abs(mc_scale)>0.0001: out.extend(int(max(-32768,min(32767,round(mc_scale*682)))).to_bytes(2,'big',signed=True))
+    if mesh_scaled: out.extend(_vvec(mesh_scale))
+    return bytes(out)
+
+def _root_info(root,create_from=None):
+    data=json.loads(root.get('cpm_source_json','{}'))
+    rid=str(root.get('cpm_root_id','')).lower()
+    player_parts={'head':0,'body':1,'left_arm':2,'right_arm':3,'left_leg':4,'right_leg':5}
+    root_models={'cape':0,'elytra_left':1,'elytra_right':2,'armor_helmet':3,'armor_body':4,
+      'armor_left_arm':5,'armor_right_arm':6,'armor_leggings_body':7,'armor_left_leg':8,
+      'armor_right_leg':9,'armor_left_foot':10,'armor_right_foot':11}
+    is_model=rid in root_models
+    if not is_model and rid not in player_parts: raise ValueError("Unsupported CPM root for native export: "+rid)
+    pos=_vec(data,'pos'); rot=_vec(data,'rotation')
+    hidden=not bool(data.get('show',True)); disable=bool(data.get('disableVanillaAnim',False))
+    transform=any(abs(v)>0.1 for v in pos+rot)
+    flags=(int(hidden)<<0)|(int(create_from is not None)<<1)|(int(is_model)<<2)|(int(transform)<<3)|(int(disable)<<4)
+    out=bytearray((flags,)); out.append(root_models[rid] if is_model else player_parts[rid])
+    if transform: out.extend(_vvec(pos)); out.extend(_angle(rot))
+    if create_from is not None: out.extend(_varint(create_from))
+    return bytes(out)
+
+def _native_model_bytes(scene):
+    iid=str(scene.get('cpm_import_id',''))
+    roots=[o for o in scene.objects if o.get('cpm_import_id')==iid and 'cpm_root_index' in o]
+    if not roots: raise ValueError("No CPM model roots are loaded")
+    roots.sort(key=lambda o:int(o.get('cpm_root_index',0)))
+    cube_records=[]; root_parts=[]; next_id=10; root_parent={}
+    for root in roots:
+        rid=str(root.get('cpm_root_id','')).lower()
+        custom=rid in {v[0] for v in ROOTS}
+        duplicate=bool(root.get('cpm_root_dup',False))
+        if custom or duplicate:
+            fake_id=next_id; next_id+=1; root_parent[root]=fake_id
+            fake_data=json.loads(root.get('cpm_source_json','{}'))
+            fake=dict(pos=fake_data.get('pos',(0,0,0)),rotation=fake_data.get('rotation',(0,0,0)),size=(0,0,0))
+            cube_records.append((fake_id,_cube_payload(fake,6)))
+            root_parts.append(_block(22,_root_info(root,fake_id)))
+        else:
+            root_parent[root]={'head':0,'body':1,'left_arm':2,'right_arm':3,'left_leg':4,'right_leg':5}.get(rid)
+            if root_parent[root] is None: raise ValueError("Unknown root type: "+rid)
+            root_parts.append(_block(22,_root_info(root)))
+    # Stable depth-first order preserves parent-before-child IDs for CPM's cube loader.
+    children=[o for o in scene.objects if o.get('cpm_import_id')==iid and o.type=='MESH' and 'cpm_root_index' not in o and o.get('cpm_source_json')]
+    children.sort(key=lambda o:(o.name_full))
+    id_map={}
+    pending=set(children)
+    while pending:
+        progressed=False
+        for obj in sorted(tuple(pending),key=lambda o:o.name_full):
+            parent=obj.parent
+            if parent in id_map or parent in root_parent:
+                pdata=json.loads(obj.get('cpm_source_json','{}'))
+                pid=id_map[parent] if parent in id_map else root_parent[parent]
+                cid=next_id; next_id+=1; id_map[obj]=cid
+                cube_records.append((cid,_cube_payload(pdata,pid)))
+                pending.remove(obj); progressed=True
+        if not progressed:
+            raise ValueError("A CPM cube has a missing or unsupported parent; native export stopped")
+    cube_records.sort(key=lambda item:item[0])
+    if cube_records:
+        cube_payload=_varint(len(cube_records))+b''.join(payload for _,payload in cube_records)
+        root_parts.insert(0,_block(21,cube_payload))
+    skin_type=0 if str(scene.get('cpm_skin_type','default')).lower()=='slim' else 1
+    parts=[_block(11,bytes((skin_type,)))]
+    from .texture_sheet_tools import _sheet_images
+    import tempfile
+    images=_sheet_images(scene)
+    sheet_ids={'skin':0,'list_icon':1,'cape':2,'elytra':3,'armor1':4,'armor2':5}
+    for sheet in ('skin','list_icon','cape','elytra','armor1','armor2'):
+        img=images.get(sheet)
+        if img is None or sheet not in sheet_ids: continue
+        with tempfile.NamedTemporaryFile(suffix='.png',delete=False) as tmp: temp_path=tmp.name
+        try:
+            old=(img.filepath_raw,img.file_format)
+            try: img.filepath_raw=temp_path; img.file_format='PNG'; img.save()
+            finally: img.filepath_raw,img.file_format=old
+            with open(temp_path,'rb') as stream: png=stream.read()
+        finally:
+            try: os.unlink(temp_path)
+            except OSError: pass
+        w,h=map(int,img.size)
+        payload=bytes((sheet_ids[sheet],))+int(w).to_bytes(2,'big',signed=True)+int(h).to_bytes(2,'big',signed=True)+_varint(len(png))+png
+        parts.append(_block(17,payload))
+    parts.extend(root_parts)
+    parts.append(_block(0,b''))
+    body=b''.join(parts)
+    checksum=sum(body)&0xffff
+    return bytes((0x53,))+body+checksum.to_bytes(2,'big')
+
+def _cpmmodel_file(model_bytes,name,desc=''):
+    # CPM's .cpmmodel container: header, metadata, model payload, optional extras, checksum.
+    body=_utf(name)+_utf(desc)+_varint(len(model_bytes))+model_bytes+_varint(0)+_varint(0)
+    return bytes((0x53,))+body+(sum(body)&0xffff).to_bytes(2,'big')
+
 def _project(scene):
     iid = str(scene.get('cpm_import_id',''))
     name = scene.get('cpmproject_source_text','')
@@ -243,7 +388,17 @@ class CPMExportCPMOutput(Operator):
                 from .generator_template_common import _template_document
                 _,doc=_template_document(context.scene)
                 with open(os.path.abspath(self.filepath),'w',encoding='utf-8') as f: json.dump(doc,f,ensure_ascii=False,indent=2)
-            else: raise ValueError('No compatible CPM PartCollection serializer is available; no invalid .cpmmodel/Base64 output was written.')
+            elif self.mode in {'CPMMODEL','BASE64'}:
+                model_bytes=_native_model_bytes(context.scene)
+                if self.mode=='BASE64':
+                    payload=base64.b64encode(model_bytes).decode('ascii')
+                    with open(os.path.abspath(self.filepath),'w',encoding='ascii') as f: f.write(payload)
+                else:
+                    name=str(context.scene.get('cpm_description_name') or context.scene.get('cpmproject_name') or 'CPM Model')
+                    desc=str(context.scene.get('cpm_description_text') or '')
+                    payload=_cpmmodel_file(model_bytes,name,desc)
+                    with open(os.path.abspath(self.filepath),'wb') as f: f.write(payload)
+            else: raise ValueError('Unsupported CPM export format')
             self.report({'INFO'},'Exported '+self.mode); return {'FINISHED'}
         except Exception as e: self.report({'ERROR'},str(e)[:240]); return {'CANCELLED'}
 
