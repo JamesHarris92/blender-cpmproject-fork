@@ -144,6 +144,139 @@ def _sync_element_properties(source, target):
 
 
 
+
+
+def _sync_mesh_geometry(source_obj, target_obj):
+    """Copy supported box edits into the independent mirrored mesh datablock."""
+    if source_obj.type != "MESH" or target_obj.type != "MESH":
+        return False
+    source_mesh, target_mesh = source_obj.data, target_obj.data
+    if (len(source_mesh.vertices) != len(target_mesh.vertices)
+            or len(source_mesh.edges) != len(target_mesh.edges)
+            or len(source_mesh.polygons) != len(target_mesh.polygons)):
+        return False
+    if any(tuple(poly.vertices) != tuple(target_mesh.polygons[index].vertices)
+           for index, poly in enumerate(source_mesh.polygons)):
+        return False
+    for index, vertex in enumerate(source_mesh.vertices):
+        target_mesh.vertices[index].co = vertex.co
+    target_mesh.update()
+    return True
+
+
+def _sync_geometry_source_json(source_obj, target_obj):
+    """Mirror size/offset edits while retaining the target's unique CPM identity."""
+    try:
+        source_data = json.loads(source_obj.get("cpm_source_json", "{}"))
+        target_data = json.loads(target_obj.get("cpm_source_json", "{}"))
+    except (TypeError, ValueError):
+        return
+    if not isinstance(source_data, dict) or not isinstance(target_data, dict):
+        return
+    for key in ("size", "offset", "mcScale", "faceUV", "rscale", "scale"):
+        if key in source_data:
+            target_data[key] = source_data[key]
+        else:
+            target_data.pop(key, None)
+    if "cpm_store_id" in target_obj:
+        target_data["storeID"] = int(target_obj["cpm_store_id"])
+    if "cpm_name" in target_obj:
+        target_data["name"] = str(target_obj["cpm_name"])
+    target_obj["cpm_source_json"] = json.dumps(
+        target_data, separators=(",", ":"), ensure_ascii=False)
+
+
+def create_mirrored_child(source_obj, context):
+    """Create the counterpart of a newly added child under an already-paired parent."""
+    scene = context.scene
+    parent = source_obj.parent
+    if parent is None or _partner(scene, parent) is None:
+        return None
+    if not _plane_enabled(scene, parent):
+        return None
+
+    paired_parent = _partner(scene, parent)
+    parent_is_driver = bool(parent.get(SOURCE_KEY))
+    driver_parent = parent if parent_is_driver else paired_parent
+    target_parent = paired_parent if parent_is_driver else parent
+    if driver_parent is None or target_parent is None:
+        return None
+
+    # The child just created under the driver remains the driver. If it was
+    # created under the mirrored parent, create the driver-side counterpart.
+    if parent_is_driver:
+        driver_obj = source_obj
+        target_obj = source_obj.copy()
+        if source_obj.data is not None:
+            target_obj.data = source_obj.data.copy()
+        target_obj.name = source_obj.name + "_Mirror"
+        for collection in source_obj.users_collection:
+            collection.objects.link(target_obj)
+        if not source_obj.users_collection:
+            scene.collection.objects.link(target_obj)
+        target_obj.parent = target_parent
+        target_obj.matrix_world = (
+            _reflection(_plane_matrix(scene, parent)) @ source_obj.matrix_world
+            @ _local_geometry_reflection(source_obj))
+    else:
+        target_obj = source_obj
+        driver_obj = source_obj.copy()
+        if source_obj.data is not None:
+            driver_obj.data = source_obj.data.copy()
+        driver_obj.name = source_obj.name + "_MirrorSource"
+        for collection in source_obj.users_collection:
+            collection.objects.link(driver_obj)
+        if not source_obj.users_collection:
+            scene.collection.objects.link(driver_obj)
+        driver_obj.parent = driver_parent
+        driver_obj.matrix_world = (
+            _reflection(_plane_matrix(scene, parent)) @ source_obj.matrix_world
+            @ _local_geometry_reflection(source_obj))
+
+    used_ids = set()
+    for item in scene.objects:
+        if str(item.get("cpm_import_id", "")) != str(source_obj.get("cpm_import_id", "")):
+            continue
+        try:
+            used_ids.add(int(item.get("cpm_store_id", item.get("cpm_root_store_id"))))
+        except (TypeError, ValueError, OverflowError):
+            pass
+    next_id = max(used_ids or {0}) + 1
+    driver_obj["cpm_store_id"] = str(
+        int(driver_obj.get("cpm_store_id", source_obj.get("cpm_store_id", next_id))))
+    if driver_obj is not source_obj:
+        driver_obj["cpm_store_id"] = str(next_id)
+        next_id += 1
+    target_obj["cpm_store_id"] = str(next_id)
+    for obj in (driver_obj, target_obj):
+        obj["cpm_import_id"] = str(source_obj.get("cpm_import_id", ""))
+        obj["cpm_import_location"] = list(obj.location)
+        obj["cpm_import_rotation"] = list(obj.rotation_euler)
+        obj["cpm_import_scale"] = list(obj.scale)
+        obj["cpm_mesh_baseline"] = _cpm_mesh_signature(obj.data)
+        obj[PLANE_KEY] = str(parent.get(PLANE_KEY, ""))
+    driver_obj[PAIR_KEY] = target_obj.name
+    driver_obj[SOURCE_KEY] = True
+    target_obj[PAIR_KEY] = driver_obj.name
+    target_obj[SOURCE_KEY] = False
+    if target_obj is not source_obj and "cpm_name" in driver_obj:
+        target_obj["cpm_name"] = str(driver_obj["cpm_name"]) + " Mirror"
+    if driver_obj is not source_obj and "cpm_name" in target_obj:
+        driver_obj["cpm_name"] = str(target_obj["cpm_name"])
+    for obj in (driver_obj, target_obj):
+        try:
+            data = json.loads(obj.get("cpm_source_json", "{}"))
+            if isinstance(data, dict):
+                data["storeID"] = int(obj["cpm_store_id"])
+                if "cpm_name" in obj:
+                    data["name"] = str(obj["cpm_name"])
+                obj["cpm_source_json"] = json.dumps(data, separators=(",", ":"))
+        except (TypeError, ValueError):
+            pass
+    return target_obj if driver_obj is source_obj else driver_obj
+
+
+
 def _sync_existing_pairs(scene, plane_name=None):
     global _SYNCING
     if _SYNCING or not scene.cpm_symmetry_enabled:
@@ -164,7 +297,9 @@ def _sync_existing_pairs(scene, plane_name=None):
             target.hide_viewport = source.hide_viewport
             target.hide_render = source.hide_render
             _sync_element_properties(source, target)
+            _sync_geometry_source_json(source, target)
             if source.type == "MESH" and target.type == "MESH":
+                _sync_mesh_geometry(source, target)
                 _mirror_uv_layers(source, target)
     finally:
         _SYNCING = False
@@ -205,6 +340,8 @@ def _sync_handler(scene, depsgraph):
                     continue
                 target = _partner(scene, source)
                 if target and target.type == "MESH" and target.data is not mesh:
+                    _sync_mesh_geometry(source, target)
+                    _sync_geometry_source_json(source, target)
                     _mirror_uv_layers(source, target)
         for name in changed_objects:
             source = scene.objects.get(name)
@@ -217,6 +354,7 @@ def _sync_handler(scene, depsgraph):
             target.hide_viewport = source.hide_viewport
             target.hide_render = source.hide_render
             _sync_element_properties(source, target)
+            _sync_geometry_source_json(source, target)
     finally:
         _SYNCING = False
 
