@@ -174,3 +174,5 @@ Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489
 - New duplicated/created child elements inherit the root hierarchy and therefore the same displayed working scale.
 - Scale range is `0.001` to `10.0`; validate import, object editing, animation playback, rig generation, and export/re-import in Blender 5.3. No runtime test has been performed.
 - Commits: `1c34dc8` (project scale anchor/import conversion), `1c696b4` (import dialog adjustment), `9c714b1` (new-project adjustment).
+
+- Follow-up `55a7c8d` moves scale-anchor creation into the import finalization path before CPM animation tracks are built, keeping animation base transforms in unchanged CPM-local coordinates.
