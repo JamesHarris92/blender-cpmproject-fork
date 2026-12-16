@@ -303,7 +303,7 @@ class CPMBakeRigToAnimation(Operator):
                 evaluated = obj.evaluated_get(depsgraph)
                 local_matrix = evaluated.matrix_world.copy()
                 if evaluated.parent:
-                    parent_evaluated = evaluated.parent.evaluated_get(depsgraph)
+                    parent_evaluated = obj.parent.evaluated_get(depsgraph)
                     parent_matrix = parent_evaluated.matrix_world.copy()
                     local_matrix = evaluated.matrix_parent_inverse.inverted_safe() @ parent_matrix.inverted_safe() @ local_matrix
                 location, rotation, scale = local_matrix.decompose()
