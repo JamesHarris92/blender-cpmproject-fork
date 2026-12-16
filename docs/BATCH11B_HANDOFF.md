@@ -281,3 +281,13 @@ Using the supplied Blender 5.3.0 binary and the branch package with the material
 - Android device usability/performance remains the user's device-side test and is not inferred from desktop Blender 5.3 tests.
 
 This is a final-batch verification checkpoint, not yet the 1.0 release declaration. Close the remaining release gates and recheck CI before tagging/package delivery.
+
+
+## Final-batch follow-up — operator registration and lifecycle regression
+
+- Found that `CPMEditOffset` and `CPMEditMCScale` were implemented and displayed in the element inspector, but omitted from `element_tools.CLASSES`; Blender therefore never registered the operators. Added both classes to the registration tuple in commit `adb0224439d87e024832638289e7c76a39af7bd0`.
+- Blender 5.3 local runtime check now passes both operators: offset edits synchronize CPM JSON, Blender location and position baseline independently; MC Scale updates mesh bounds around the original cube center and exports the CPM field.
+- Ran the full New Classic/Slim and recent-project workflow against the supplied Death Claw fixture: import and recent-history tracking, dirty-state detection, New Classic (six roots, four-unit arms), save/export, New Slim (six roots, three-unit arms), Save, open recent, remove recent, and preservation of an unrelated Blender object all passed. Marker: `BATCH11B_NEW_PROJECT_RECENTS_PASS classic_roots=6 slim_roots=6`.
+- The workspace regression's first export assertions were ordered before the later root-scale operation but expected already-scaled values. Corrected the pre-scale expected offset/position/size/MC Scale to the actual pre-root-scale values; later assertions continue to verify the doubled values after Apply Root Scale.
+- Blender 5.3 raises `RuntimeError` for operators that report an ERROR and return CANCELLED. The nonuniform root-scale guard regression now explicitly accepts that Blender behavior and checks the intended rejection message.
+- Exact branch CI is being rerun after these corrections. Do not mark the final suite accepted until the current Blender 5.3 job completes successfully.
