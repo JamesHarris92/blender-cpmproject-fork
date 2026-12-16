@@ -176,3 +176,13 @@ Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489
 - Commits: `1c34dc8` (project scale anchor/import conversion), `1c696b4` (import dialog adjustment), `9c714b1` (new-project adjustment).
 
 - Follow-up `55a7c8d` moves scale-anchor creation into the import finalization path before CPM animation tracks are built, keeping animation base transforms in unchanged CPM-local coordinates.
+
+
+### Full CPM root hierarchy symmetry
+- Root selection is now supported in the mirrored-pair operator. Selecting a CPM root duplicates its complete descendant hierarchy, including the root object and child meshes, while retaining parent relationships and separate mesh data.
+- Every duplicated child receives a new CPM store ID; every duplicated root receives a new root index and root store ID. A cloned root definition is appended to the active source `config.json` Text datablock so the existing exporter serializes it as an additional CPM element.
+- Duplicated root definitions are marked `dup=true`; mirrored roots and descendants receive persistent pair mappings so their transforms synchronize. Root identity, root store IDs, duplicate flags, and source JSON are protected from generic property synchronization.
+- The operation rejects unsupported non-mesh descendants and already-paired hierarchy members, and rolls back created objects and source-side pair metadata if creation fails.
+- Select the root object alone to mirror its entire system; select child meshes to continue using the original individual-part workflow. Mixed root/child selections are intentionally rejected to avoid duplicate overlapping hierarchies.
+- Commits: `8c6437a` (hierarchy duplication/export mapping), `25ebb73` (mesh-backed root handling), `7e36925` (rollback safety), `fa9c622` (empty-root selection and identity protection), `505f487` (UI description and root proxy UV handling).
+- No Blender runtime test has been performed. Validate a mirrored vanilla root, an unknown/custom root, nested child hierarchies, unique store IDs, live pair synchronization, and export/re-import before treating this as verified.
