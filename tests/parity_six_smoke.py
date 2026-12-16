@@ -43,9 +43,40 @@ try:
     assert "FINISHED" in bpy.ops.minecraft.new_cpm_template(name="Parity Template")
     assert "FINISHED" in bpy.ops.minecraft.convert_cpm_selection_to_template()
     assert scene["cpm_template_selected"].startswith("blender://template/")
+    template_url=scene["cpm_template_selected"]
+    template_map=json.loads(scene["cpm_template_loaded"])
+    template_block=bpy.data.texts[template_map[template_url]]
+    template_doc=json.loads(template_block.as_string())
+    assert template_doc["cubes"]
+    first=template_doc["cubes"][0]
+    first.setdefault("data",{})
+    first["color"]="${arg_color}$"
+    first["size"]["x"]="${arg_float1}$"
+    first["offset"]["y"]="${arg_float2}$"
+    first["rotation"]["z"]="${arg_angle}$"
+    first["data"]["hidden"]="${arg_bool}$"
+    template_doc["args"]=[
+      {"name":"arg_color","type":"COLOR","data":{"default":"ffffff"}},
+      {"name":"arg_float1","type":"FLOAT1","data":{"default":1.0}},
+      {"name":"arg_float2","type":"FLOAT2","data":{"default":1.0}},
+      {"name":"arg_angle","type":"ANGLE","data":{"default":0.0}},
+      {"name":"arg_bool","type":"BOOL","data":{"default":False}}]
+    template_block.clear(); template_block.write(json.dumps(template_doc))
+    arg_values={template_url:{
+      "arg_color":{"value":"12abef"},"arg_float1":{"value":2.5},
+      "arg_float2":{"value":3.25},"arg_angle":{"value":45.0},
+      "arg_bool":{"value":True}}}
+    scene["cpm_template_argument_values"]=json.dumps(arg_values)
     assert "FINISHED" in bpy.ops.minecraft.apply_cpm_template()
     generated=[o for o in scene.objects if o.get("cpm_template_key")]
     assert generated
+    generated_first=next(o for o in generated if int(o.get("cpm_template_cube_id",-1))==10000)
+    generated_data=json.loads(generated_first["cpm_source_json"])
+    assert generated_data["color"]=="12abef"
+    assert abs(float(generated_data["size"]["x"])-2.5)<1e-5
+    assert abs(float(generated_data["offset"]["y"])-3.25)<1e-5
+    assert abs(float(generated_data["rotation"]["z"])-45.0)<1e-5
+    assert generated_data["hidden"] is True
     for o in bpy.context.selected_objects: o.select_set(False)
     for o in generated: o.select_set(True)
     assert "FINISHED" in bpy.ops.minecraft.convert_cpm_template_to_model()
