@@ -126,6 +126,28 @@ def _native_model_bytes(scene):
                     if slot not in slot_ids: raise ValueError("Unsupported CPM item-renderer slot: "+slot)
                     effect=bytes((7,))+_varint(cid)+bytes((slot_ids[slot],int(pdata.get('itemRendererSlotID',0))&255))
                     render_effects.append(_block(8,effect))
+                if pdata.get('glow'):
+                    render_effects.append(_block(8,bytes((0,))+_varint(cid)))
+                if pdata.get('recolor'):
+                    color=str(pdata.get('color','ffffff')).lstrip('#')
+                    try: rgb=int(color[:6],16)
+                    except ValueError: rgb=0xffffff
+                    render_effects.append(_block(8,bytes((3,))+_varint(cid)+bytes(((rgb>>16)&255,(rgb>>8)&255,rgb&255))))
+                if pdata.get('singleTex'):
+                    render_effects.append(_block(8,bytes((4,))+_varint(cid)))
+                if pdata.get('faceUV'):
+                    faces=pdata['faceUV']; dirs=('up','down','north','south','east','west')
+                    face_mask=sum(1<<i for i,name in enumerate(dirs) if isinstance(faces.get(name),dict))
+                    payload=bytearray((5,)); payload.extend(_varint(cid)); payload.append(face_mask)
+                    for name in dirs:
+                        face=faces.get(name)
+                        if isinstance(face,dict):
+                            for key in ('sx','sy','ex','ey'): payload.extend(_varint(int(face.get(key,0))))
+                            rot=str(face.get('rot','0')).upper().replace('ROT_','')
+                            payload.append({'0':0,'90':1,'180':2,'270':3}.get(rot,0))
+                    render_effects.append(_block(8,bytes(payload)))
+                if pdata.get('extrude'):
+                    render_effects.append(_block(8,bytes((10,))+_varint(cid)))
                 pending.remove(obj); progressed=True
         if not progressed:
             raise ValueError("A CPM cube has a missing or unsupported parent; native export stopped")
