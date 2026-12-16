@@ -129,6 +129,7 @@ def _sync_element_properties(source, target):
         "cpm_import_id", "cpm_root_id", "cpm_root_index", "cpm_store_id", "cpm_name",
         "cpm_mesh_baseline", "cpm_face_topology_baseline", "cpm_uv_baseline",
         "cpm_symmetry_pair", "cpm_symmetry_source", "cpm_symmetry_plane",
+        "cpm_rig_object", "cpm_rig_bone",
     }
     for key in source.keys():
         if key.startswith("cpm_") and key not in protected:
