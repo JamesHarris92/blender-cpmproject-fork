@@ -41,11 +41,11 @@ def _template_argument_values(scene, url, template):
 
 def _apply_template_values(cube, args, tex_value):
     data = copy.deepcopy(cube)
-    # CPM stores argument references as \${name}$ tokens anywhere in cube JSON.
+    # CPM stores argument references as ${name}$ tokens anywhere in cube JSON.
     # Resolve all six CPM argument types recursively before generating Blender objects.
     replacements = {name: value for name, value in args.items() if name != "__tex"}
     def resolve(value):
-        if isinstance(value, str) and value.startswith("\${") and value.endswith("}$"):
+        if isinstance(value, str) and value.startswith("${") and value.endswith("}$"):
             return copy.deepcopy(replacements.get(value[2:-2], value))
         if isinstance(value, dict):
             return {key: resolve(item) for key, item in value.items()}
