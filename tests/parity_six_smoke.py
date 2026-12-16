@@ -68,12 +68,36 @@ try:
             try: template_tools._resolve_template_link(bad)
             except ValueError: pass
             else: raise AssertionError("Unsafe link accepted: "+bad)
-    # CPM GUI acceptance and native .cpmmodel/Base64 serialization are explicitly
-    # reported as separate blockers; never emit a counterfeit binary model.
-    for mode,ext in (("CPMMODEL",".cpmmodel"),("BASE64",".txt")):
-        path=os.path.join(tempfile.gettempdir(),"cpm-parity-unavailable"+ext)
-        assert "CANCELLED" in bpy.ops.minecraft.export_cpm_native_output(mode=mode,filepath=path)
-        assert not os.path.exists(path)
+    # Validate the native CPM wrapper and raw Base64 model payload.
+    import base64
+    model_path=os.path.join(tempfile.gettempdir(),"cpm-parity-native.cpmmodel")
+    assert "FINISHED" in bpy.ops.minecraft.export_cpm_native_output(mode="CPMMODEL",filepath=model_path)
+    with open(model_path,"rb") as f: wrapped=f.read()
+    assert wrapped[0]==0x53 and len(wrapped)>16
+    assert int.from_bytes(wrapped[-2:],"big")==sum(wrapped[1:-2])&0xffff
+    def read_varint(data,offset):
+        value=shift=0
+        while True:
+            b=data[offset]; offset+=1; value|=(b&127)<<shift
+            if not b&128: return value,offset
+            shift+=7
+    def read_utf(data,offset):
+        size=int.from_bytes(data[offset:offset+2],"big"); offset+=2
+        return data[offset:offset+size].decode("utf-8"),offset+size
+    _,offset=read_utf(wrapped,1); _,offset=read_utf(wrapped,offset)
+    model_len,offset=read_varint(wrapped,offset); model=wrapped[offset:offset+model_len]
+    assert len(model)==model_len and model[0]==0x53
+    assert int.from_bytes(model[-2:],"big")==sum(model[1:-2])&0xffff
+    assert "FINISHED" in bpy.ops.minecraft.export_cpm_native_output(mode="BASE64",filepath=os.path.join(tempfile.gettempdir(),"cpm-parity-model.txt"))
+    with open(os.path.join(tempfile.gettempdir(),"cpm-parity-model.txt"),encoding="ascii") as f: raw=base64.b64decode(f.read())
+    assert raw==model
+    pos=1; types=[]
+    while pos<len(model)-2:
+        part_type=model[pos]; pos+=1; length,pos=read_varint(model,pos)
+        assert pos+length<=len(model)-2
+        types.append(part_type); pos+=length
+        if part_type==0: break
+    assert pos==len(model)-2 and types[-1]==0 and 21 in types and 22 in types
     print("CPM_PARITY_SMOKE_PASS roots=12 slots=5 template_protocols=5x2 UV=fill+export")
 finally:
     bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
