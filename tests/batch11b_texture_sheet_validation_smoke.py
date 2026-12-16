@@ -66,7 +66,7 @@ try:
         "skin": {"customGridSize": True},
         "cape": {"customGridSize": True},
     })
-    config["capeSize"] = {"x": 64, "y": 32}
+    config["capeSize"] = {"x": 64, "y": 64}
     try:
         texture_sheet_tools.validate_and_update_config(scene, config)
         raise AssertionError("Mismatched custom-grid aspect ratio was accepted")
