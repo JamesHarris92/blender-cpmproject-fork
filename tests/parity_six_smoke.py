@@ -68,6 +68,8 @@ try:
     assert template_doc["cubes"]
     first=template_doc["cubes"][0]
     first.setdefault("data",{})
+    original_template_uv=(int(first.get("u",0)),int(first.get("v",0)),int(first.get("textureSize",1)))
+    template_doc["texture"]=True
     first["color"]="${arg_color}$"
     first["size"]["x"]="${arg_float1}$"
     first["offset"]["y"]="${arg_float2}$"
@@ -83,7 +85,7 @@ try:
     arg_values={template_url:{
       "arg_color":{"value":"12abef"},"arg_float1":{"value":2.5},
       "arg_float2":{"value":3.25},"arg_angle":{"value":45.0},
-      "arg_bool":{"value":True}}}
+      "arg_bool":{"value":True},"__tex":{"u":1,"v":2,"ts":2}}}
     scene["cpm_template_argument_values"]=json.dumps(arg_values)
     assert "FINISHED" in bpy.ops.minecraft.apply_cpm_template()
     generated=[o for o in scene.objects if o.get("cpm_template_key")]
@@ -95,6 +97,9 @@ try:
     assert abs(float(generated_data["offset"]["y"])-3.25)<1e-5
     assert abs(float(generated_data["rotation"]["z"])-45.0)<1e-5
     assert generated_data["hidden"] is True
+    assert int(generated_data["u"])==original_template_uv[0]+2
+    assert int(generated_data["v"])==original_template_uv[1]+4
+    assert int(generated_data["textureSize"])==original_template_uv[2]*2
     for o in bpy.context.selected_objects: o.select_set(False)
     for o in generated: o.select_set(True)
     assert "FINISHED" in bpy.ops.minecraft.convert_cpm_template_to_model()
