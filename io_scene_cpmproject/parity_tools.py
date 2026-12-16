@@ -176,33 +176,51 @@ def _sheet(root):
         return 'armor2' if rid in {'armor_leggings_body','armor_left_leg','armor_right_leg'} else 'armor1'
     return 'skin'
 
+ROOT_GROUPS = (
+ ('cape','Cape','Create the CPM cape root'),
+ ('elytra','Elytra','Create both CPM elytra roots'),
+ ('armor','Armor','Create all nine CPM armor roots'),
+)
+_GROUP_MEMBERS = {
+ 'cape': ('cape',),
+ 'elytra': ('elytra_left','elytra_right'),
+ 'armor': ('armor_helmet','armor_body','armor_left_arm','armor_right_arm',
+           'armor_leggings_body','armor_left_leg','armor_right_leg','armor_left_foot','armor_right_foot'),
+}
+
 class CPMAddRootGroup(Operator):
     bl_idname='minecraft.add_cpm_root_group'; bl_label='Add CPM Root Group'; bl_options={'REGISTER','UNDO'}
-    root_type: EnumProperty(name='Root Type',items=ROOTS,default='cape')
+    root_group: EnumProperty(name='Root Group',items=ROOT_GROUPS,default='cape')
     def invoke(self,context,event): return context.window_manager.invoke_props_dialog(self,width=420)
     def execute(self,context):
         try:
             iid,block,doc=_project(context.scene)
-            if any(o.get('cpm_import_id')==iid and o.get('cpm_root_id')==self.root_type for o in context.scene.objects):
-                raise ValueError("This CPM root group already exists")
-            if len(doc['elements'])>=256: raise ValueError("CPM root element limit reached")
-            elem={'id':self.root_type,'show':True,'showInEditor':True,'locked':False,
-                  'pos':{'x':0,'y':0,'z':0},'rotation':{'x':0,'y':0,'z':0},
-                  'dup':False,'disableVanillaAnim':False,'name':'','nameColor':0,
-                  'storeID':_next_store_id(context.scene)}
-            index=len(doc['elements']); doc['elements'].append(elem)
+            members=_GROUP_MEMBERS[self.root_group]
+            existing={str(o.get('cpm_root_id','')).lower() for o in context.scene.objects
+                      if o.get('cpm_import_id')==iid and 'cpm_root_index' in o}
+            missing=[rid for rid in members if rid not in existing]
+            if not missing: raise ValueError("This CPM root group already exists")
+            if len(doc['elements'])+len(missing)>256: raise ValueError("CPM root element limit reached")
+            created=[]
+            for rid in missing:
+                elem={'id':rid,'show':True,'showInEditor':True,'locked':False,
+                      'pos':{'x':0,'y':0,'z':0},'rotation':{'x':0,'y':0,'z':0},
+                      'dup':False,'disableVanillaAnim':False,'name':'','nameColor':0,
+                      'storeID':_next_store_id(context.scene)}
+                index=len(doc['elements']); doc['elements'].append(elem)
+                obj=bpy.data.objects.new(rid,None); obj.empty_display_type='PLAIN_AXES'
+                obj.empty_display_size=.5; context.scene.collection.objects.link(obj)
+                obj['cpm_source_json']=json.dumps(elem,separators=(',',':'))
+                obj['cpm_root_is_group']=True; obj['cpm_unsupported_root']=False
+                obj['cpm_import_id']=iid; obj['cpm_root_index']=index
+                obj['cpm_root_base_location']=list(obj.location); obj['cpm_root_base_rotation']=list(obj.rotation_euler)
+                obj['cpm_root_id']=rid; obj['cpm_root_custom_part']=False; obj['cpm_root_dup']=False
+                obj['cpm_root_store_id']=str(elem['storeID']); obj['cpm_root_show_in_editor']=True
+                obj['cpm_root_locked']=False; obj['cpm_root_disable_vanilla_anim']=False
+                obj['cpm_root_name']=''; obj['cpm_root_name_color']=0; obj['cpm_root_texture_sheet']=_sheet(rid)
+                created.append(obj)
             block.clear(); block.write(json.dumps(doc,ensure_ascii=False,separators=(',',':')))
-            obj=bpy.data.objects.new(self.root_type,None); obj.empty_display_type='PLAIN_AXES'
-            obj.empty_display_size=.5; context.scene.collection.objects.link(obj)
-            obj['cpm_source_json']=json.dumps(elem,separators=(',',':'))
-            obj['cpm_root_is_group']=True; obj['cpm_unsupported_root']=False
-            obj['cpm_import_id']=iid; obj['cpm_root_index']=index
-            obj['cpm_root_base_location']=list(obj.location); obj['cpm_root_base_rotation']=list(obj.rotation_euler)
-            obj['cpm_root_id']=self.root_type; obj['cpm_root_custom_part']=False; obj['cpm_root_dup']=False
-            obj['cpm_root_store_id']=str(elem['storeID']); obj['cpm_root_show_in_editor']=True
-            obj['cpm_root_locked']=False; obj['cpm_root_disable_vanilla_anim']=False
-            obj['cpm_root_name']=''; obj['cpm_root_name_color']=0; obj['cpm_root_texture_sheet']=_sheet(self.root_type)
-            self.report({'INFO'},'Added CPM '+self.root_type.replace('_',' ')+' root')
+            self.report({'INFO'},'Added CPM {} root group ({} root parts)'.format(self.root_group,len(created)))
             return {'FINISHED'}
         except Exception as exc: self.report({'ERROR'},str(exc)[:240]); return {'CANCELLED'}
 
