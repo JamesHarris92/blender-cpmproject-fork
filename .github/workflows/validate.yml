@@ -73,3 +73,10 @@ jobs:
             "$BLENDER" --background --factory-startup --python-exit-code 1 \
               --python "tests/$test" -- "$ADDON_ZIP"
           done
+      - name: Upload CPM native application-acceptance sample
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpm-native-acceptance-sample-${{ github.sha }}
+          path: dist/cpm-parity-native.cpmmodel
+          if-no-files-found: error
