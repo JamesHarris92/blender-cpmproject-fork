@@ -117,6 +117,8 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `6ff18ac` Expose automatic and custom rig creation in guided workflow
 - `19344c2` Add rig-to-CPM animation bake operator
 - `862c0fb` Correct evaluated parent sampling and rig bake rest-transform baselines
+- `2f09433` Validate CPM cube topology and positive scale before mirrored duplication
+- `c68a5a2` Resolve evaluated parent through original object reference during rig bake
 - `657fcef` Mirror cuboid transforms without negative scale and map UVs to reflected faces
 - `546f256` Initialize mirrored UV face mapping when creating paired parts
 - `88098d6` Fix UV update handler and apply scale-safe mirror transform consistently
@@ -136,3 +138,5 @@ Latest source commit: `b30f5fd88c10eba35fd8cf2550c82fd50b792658`.
 Latest symmetry implementation commit: `9e8dfe76b739265dc29c302839ef38ee4ffdff43`.
 
 Latest rigging/symmetry commits are recorded above; this branch remains an unvalidated draft pending Blender 5.3 runtime testing.
+
+Latest rig bake commit: `c68a5a24a97720a563581645ce7724823309f47f`; latest symmetry validation commit: `2f09433a1a0e4bcc24c16b429b98c1f35dbbb1ff`.
