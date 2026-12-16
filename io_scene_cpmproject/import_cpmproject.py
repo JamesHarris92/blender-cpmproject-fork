@@ -1402,7 +1402,6 @@ def load(context,
             cube['cpm_import_id'] = import_id
             if cube.type == 'MESH':
                 cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
-        cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
                 cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
@@ -1702,6 +1701,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
+        cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
         cube['cpm_face_topology_baseline'] = json.dumps(
             [list(poly.vertices) for poly in cube.data.polygons], separators=(',', ':'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))
