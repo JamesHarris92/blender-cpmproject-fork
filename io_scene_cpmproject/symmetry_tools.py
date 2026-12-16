@@ -192,7 +192,7 @@ def _sync_handler(scene, depsgraph):
                     continue
                 target = _partner(scene, source)
                 if target and target.type == "MESH" and target.data is not mesh:
-                    _copy_uv_layers(source.data, target.data)
+                    _mirror_uv_layers(source, target)
         for name in changed_objects:
             source = scene.objects.get(name)
             if source is None:
@@ -200,7 +200,7 @@ def _sync_handler(scene, depsgraph):
             target = _partner(scene, source)
             if target is None or not _plane_enabled(scene, source):
                 continue
-            target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world
+            target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world @ _local_geometry_reflection(source)
             target.hide_viewport = source.hide_viewport
             target.hide_render = source.hide_render
             _sync_element_properties(source, target)
