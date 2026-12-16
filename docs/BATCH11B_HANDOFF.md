@@ -295,7 +295,7 @@ This is a final-batch verification checkpoint, not yet the 1.0 release declarati
 
 ## Final Batch 11B acceptance — Blender 5.3.0 — 2026-12-16
 
-<badge>PASS</badge> Exact-branch GitHub Actions run `49724850950` completed successfully at commit `80ebcef0cfaa440b7264f80e90a2c3894a78b53b`.
+**PASS** Exact-branch GitHub Actions run `49724850950` completed successfully at commit `80ebcef0cfaa440b7264f80e90a2c3894a78b53b`.
 
 - Python syntax/package job: PASS.
 - Blender 5.3.0 integration job: PASS. All six runtime markers were present:
