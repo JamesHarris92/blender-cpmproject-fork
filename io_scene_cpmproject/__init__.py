@@ -2992,6 +2992,9 @@ class ExportCPMProject(Operator, ExportHelper):
             for obj in context.scene.objects if obj.get('cpm_import_id')
         }
         try:
+            if not self.filepath or not str(self.filepath).strip():
+                self.report({'ERROR'}, "Choose a destination file before exporting the CPM project")
+                return {'CANCELLED'}
             for obj in context.scene.objects:
                 if obj.animation_data is None:
                     continue
@@ -3004,7 +3007,12 @@ class ExportCPMProject(Operator, ExportHelper):
             context.scene.frame_set(context.scene.frame_current)
             context.view_layer.update()
             texture_animation_tools.sync_to_scene(context.scene)
-            result = export_cpmproject.load(context, **args)
+            try:
+                result = export_cpmproject.load(context, **args)
+            except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
+                message = str(exc).strip().splitlines()[-1] if str(exc).strip() else exc.__class__.__name__
+                self.report({'ERROR'}, "CPM export failed: " + message[:240])
+                return {'CANCELLED'}
             if "FINISHED" in result:
                 context.scene["cpmproject_last_filepath"] = os.path.abspath(self.filepath)
                 context.scene["cpmproject_name"] = os.path.basename(self.filepath)
