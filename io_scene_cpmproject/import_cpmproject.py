@@ -1429,6 +1429,35 @@ def load(context,
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, import_id)
                 objects.extend(child_objects)
 
+
+    # Keep CPM-native coordinates in each object's local space while displaying
+    # the complete project at a configurable Blender working scale. Parenting
+    # roots (rather than scaling their meshes) preserves UVs, animation channels,
+    # child offsets, and the source JSON used by the exporter.
+    try:
+        working_scale = float(working_scale)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Blender working scale must be a finite number")
+    if not math.isfinite(working_scale) or not 0.001 <= working_scale <= 10.0:
+        raise ValueError("Blender working scale must be between 0.001 and 10")
+    scale_anchor = bpy.data.objects.new(
+        "CPM_Workspace_Scale_" + import_id[:8], None)
+    scale_anchor.empty_display_type = 'CUBE'
+    scale_anchor.empty_display_size = 0.25
+    scale_anchor.location = (0.0, 0.0, 0.0)
+    scale_anchor.rotation_euler = (0.0, 0.0, 0.0)
+    scale_anchor.scale = (working_scale,) * 3
+    scale_anchor["cpm_workspace_scale_anchor"] = True
+    scale_anchor["cpm_import_id"] = import_id
+    context.scene.collection.objects.link(scale_anchor)
+    for root in context.scene.objects:
+        if (root.get("cpm_import_id") == import_id
+                and "cpm_root_index" in root):
+            root.parent = scale_anchor
+            root.matrix_parent_inverse.identity()
+    context.scene["cpm_workspace_scale"] = working_scale
+    context.scene["cpm_workspace_scale_anchor"] = scale_anchor.name
+
     _apply_cpm_template_membership(context.scene, import_id, editable_json_files)
     _import_cpm_animations(context.scene, editable_json_files, import_id)
     _validate_copy_transform_references(context.scene, import_id)
@@ -1633,34 +1662,6 @@ def _import_cpm_animations(scene, editable_json_files, import_id=None):
         except (KeyError, TypeError, ValueError):
             pass
 
-
-    # Keep CPM-native coordinates in each object's local space while displaying
-    # the complete project at a configurable Blender working scale. Parenting
-    # roots (rather than scaling their meshes) preserves UVs, animation channels,
-    # child offsets, and the source JSON used by the exporter.
-    try:
-        working_scale = float(working_scale)
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("Blender working scale must be a finite number")
-    if not math.isfinite(working_scale) or not 0.001 <= working_scale <= 10.0:
-        raise ValueError("Blender working scale must be between 0.001 and 10")
-    scale_anchor = bpy.data.objects.new(
-        "CPM_Workspace_Scale_" + import_id[:8], None)
-    scale_anchor.empty_display_type = 'CUBE'
-    scale_anchor.empty_display_size = 0.25
-    scale_anchor.location = (0.0, 0.0, 0.0)
-    scale_anchor.rotation_euler = (0.0, 0.0, 0.0)
-    scale_anchor.scale = (working_scale,) * 3
-    scale_anchor["cpm_workspace_scale_anchor"] = True
-    scale_anchor["cpm_import_id"] = import_id
-    context.scene.collection.objects.link(scale_anchor)
-    for root in context.scene.objects:
-        if (root.get("cpm_import_id") == import_id
-                and "cpm_root_index" in root):
-            root.parent = scale_anchor
-            root.matrix_parent_inverse.identity()
-    context.scene["cpm_workspace_scale"] = working_scale
-    context.scene["cpm_workspace_scale_anchor"] = scale_anchor.name
 
 
 def parent_without_movement(child_obj, parent_obj):
