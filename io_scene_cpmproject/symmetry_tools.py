@@ -267,7 +267,7 @@ class CPMAddSymmetryPlane(Operator):
 class CPMCreateMirroredPair(Operator):
     bl_idname = "minecraft.create_cpm_mirrored_pair"
     bl_label = "Create Mirrored Part Pair"
-    bl_description = "Duplicate selected CPM parts across the active symmetry plane and link their transforms"
+    bl_description = "Mirror complete CPM root hierarchies or selected child parts across the active symmetry plane"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -391,6 +391,8 @@ class CPMCreateMirroredPair(Operator):
                             duplicate["cpm_source_json"] = json.dumps(root_data, separators=(",", ":"))
                             duplicate["cpm_root_base_location"] = list(source_obj.get("cpm_root_base_location", source_obj.location))
                             duplicate["cpm_root_base_rotation"] = list(source_obj.get("cpm_root_base_rotation", source_obj.rotation_euler))
+                            if source_obj.type == "MESH" and source_obj.data is not None:
+                                _mirror_uv_layers(source_obj, duplicate)
                         elif source_obj.type == "MESH":
                             duplicate["cpm_store_id"] = str(next_store_id)
                             used_store_ids.add(next_store_id)
