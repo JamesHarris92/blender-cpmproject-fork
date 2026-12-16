@@ -178,7 +178,10 @@ class CPMCreateMirroredPair(Operator):
             if source.data is not None:
                 target.data = source.data.copy()
             target.name = source.name + "_Mirror"
-            context.collection.objects.link(target)
+            if source.users_collection:
+                source.users_collection[0].objects.link(target)
+            else:
+                scene.collection.objects.link(target)
             source[PAIR_KEY] = target.name
             source[SOURCE_KEY] = True
             source[PLANE_KEY] = plane.name
