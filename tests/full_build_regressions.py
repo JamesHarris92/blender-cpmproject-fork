@@ -85,8 +85,13 @@ try:
         config = json.loads(archive.read("config.json"))
     assert config["elements"][0]["show"] is False
 
-    # Empty destinations are reported as ordinary operator failures.
-    assert "CANCELLED" in bpy.ops.minecraft.export_cpmproject(filepath="")
+    # Empty destinations are reported cleanly (background Blender raises
+    # RuntimeError for an operator that calls report({'ERROR'}, ...)).
+    try:
+        result = bpy.ops.minecraft.export_cpmproject(filepath="")
+        assert "CANCELLED" in result, result
+    except RuntimeError as exc:
+        assert "Choose a destination file" in str(exc), str(exc)
     print("CPM_FULL_BUILD_REGRESSIONS_PASS root_visibility=bake_cleanup=untouched_uv=root_export=empty_path")
 finally:
     bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
