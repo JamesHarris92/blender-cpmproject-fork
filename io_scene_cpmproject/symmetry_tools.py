@@ -69,7 +69,7 @@ def _copy_uv_layers(source_mesh, target_mesh):
 
 def _sync_element_properties(source, target):
     protected = {
-        "cpm_import_id", "cpm_root_id", "cpm_root_index", "cpm_name",
+        "cpm_import_id", "cpm_root_id", "cpm_root_index", "cpm_store_id", "cpm_name",
         "cpm_mesh_baseline", "cpm_face_topology_baseline", "cpm_uv_baseline",
         "cpm_symmetry_pair", "cpm_symmetry_source", "cpm_symmetry_plane",
     }
@@ -240,6 +240,16 @@ class CPMCreateMirroredPair(Operator):
             self.report({"ERROR"}, "Select at least one CPM child part")
             return {"CANCELLED"}
         reflection = _reflection(plane.matrix_world.copy())
+        used_store_ids = set()
+        for obj in scene.objects:
+            if str(obj.get("cpm_import_id", "")) != active_import_id:
+                continue
+            raw_store_id = obj.get("cpm_store_id", obj.get("cpm_root_store_id"))
+            try:
+                used_store_ids.add(int(raw_store_id))
+            except (TypeError, ValueError):
+                continue
+        next_store_id = max(used_store_ids or {5}) + 1
         created = []
         for source in sources:
             target = source.copy()
@@ -258,6 +268,9 @@ class CPMCreateMirroredPair(Operator):
             target[PLANE_KEY] = plane.name
             if "cpm_name" in source:
                 target["cpm_name"] = str(source["cpm_name"]) + " Mirror"
+            target["cpm_store_id"] = str(next_store_id)
+            used_store_ids.add(next_store_id)
+            next_store_id += 1
             created.append(target)
         # Keep mirrored children under their mirrored parent when that parent
         # was included in the same pair-creation operation.
