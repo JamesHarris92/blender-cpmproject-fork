@@ -25,6 +25,9 @@ from . import model_tree
 from . import diagnostics
 from . import element_tools
 from . import texture_bake
+from . import studio_workspace
+from . import symmetry_tools
+from . import rig_tools
 
 import importlib
 importlib.reload(import_cpmproject)
@@ -42,6 +45,9 @@ importlib.reload(model_tree)
 importlib.reload(diagnostics)
 importlib.reload(element_tools)
 importlib.reload(texture_bake)
+importlib.reload(studio_workspace)
+importlib.reload(symmetry_tools)
+importlib.reload(rig_tools)
 
 class ImportCPMProject(Operator, ImportHelper):
     """Import Minecraft .cpmproject file"""
@@ -70,6 +76,15 @@ class ImportCPMProject(Operator, ImportHelper):
         default=True,
     )
 
+    working_scale: FloatProperty(
+        name="Blender Working Scale",
+        description="Display the complete CPM model at this scale; export retains standard CPM dimensions",
+        default=0.1,
+        min=0.001,
+        max=10.0,
+        precision=3,
+    )
+
     confirmed: BoolProperty(default=False, options={"HIDDEN"})
 
     def invoke(self, context, event):
@@ -86,6 +101,7 @@ class ImportCPMProject(Operator, ImportHelper):
             layout.label(text="Export the current project first if you want to keep it.")
         layout.prop(self, "import_uvs")
         layout.prop(self, "import_textures")
+        layout.prop(self, "working_scale")
 
     def execute(self, context):
         if self.confirmed and not self.filepath:
@@ -413,8 +429,8 @@ class CPMElementPropertiesPanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_element_properties"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_model"
 
     @classmethod
     def poll(cls, context):
@@ -481,6 +497,7 @@ class CPMElementPropertiesPanel(Panel):
         box = layout.box()
         box.label(text="Geometry and Rendering")
         box.operator(CPMCommitBoxGeometry.bl_idname, icon='MESH_CUBE')
+        box.operator(element_tools.CPMApplyPartScaleLocal.bl_idname, icon='FULLSCREEN_ENTER')
         box.operator(CPMRestoreElementUVs.bl_idname, icon='UV')
         box.operator(CPMCenterElementPivot.bl_idname, icon='PIVOT_CURSOR')
         box.operator(CPMApplyScaleProperties.bl_idname, icon='FULLSCREEN_ENTER')
@@ -598,6 +615,7 @@ class CPMAddCubeElement(Operator):
             cube['cpm_extrude'] = False
             cube['cpm_locked'] = False
             cube['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(cube.data)
+            cube['cpm_box_vertex_signs'] = import_cpmproject._cpm_box_corner_signs(cube.data)
             cube['cpm_face_topology_baseline'] = json.dumps(
                 [list(poly.vertices) for poly in cube.data.polygons], separators=(',', ':'))
             cube['cpm_import_location'] = list(cube.location)
@@ -611,6 +629,9 @@ class CPMAddCubeElement(Operator):
             cube['cpm_face_visibility_baseline'] = json.dumps(
                 [not bool(poly.hide) for poly in cube.data.polygons],
                 separators=(',', ':'))
+            # If the selected parent is already paired, create the matching
+            # child under its mirrored parent in the same operation.
+            symmetry_tools.create_mirrored_child(cube, context)
         except Exception as exc:
             if cube is not None:
                 bpy.data.objects.remove(cube, do_unlink=True)
@@ -2868,8 +2889,8 @@ class CPMAnimationPanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_animation"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_animation"
 
     def draw(self, context):
         layout = self.layout
@@ -3384,8 +3405,8 @@ class CPMAnimationTestPanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_animation_test"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_animation"
 
     def draw(self, context):
         layout = self.layout
@@ -3470,9 +3491,11 @@ def register():
     bpy.types.Scene.cpm_test_effect = EnumProperty(name="Effect", items=_CPM_TEST_EFFECT_ITEMS, default='NONE')
     bpy.types.Scene.cpm_test_parrot_left = BoolProperty(name="Left Parrot", default=False)
     bpy.types.Scene.cpm_test_parrot_right = BoolProperty(name="Right Parrot", default=False)
+    # Register workspace parents before any child panels that target them.
+    studio_workspace.register()
+    rig_tools.register()
     for cls in classes:
         bpy.utils.register_class(cls)
-    # Child panels require their parent CPM tools panel to be registered first.
     template_tools.register()
     tag_tools.register()
     project_settings.register()
@@ -3486,11 +3509,14 @@ def register():
     diagnostics.register()
     element_tools.register()
     texture_bake.register()
+    symmetry_tools.register()
 
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
 
 def unregister():
+    rig_tools.unregister()
+    symmetry_tools.unregister()
     texture_bake.unregister()
     element_tools.unregister()
     diagnostics.unregister()
@@ -3527,6 +3553,8 @@ def unregister():
 
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+    # Remove workspace parents only after all child panels have been unregistered.
+    studio_workspace.unregister()
 
 if __name__ == "__main__":
     register()

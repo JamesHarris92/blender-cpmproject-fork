@@ -1,8 +1,8 @@
 # CPM Blender add-on — current handoff
 
-Updated: 2026-12-15  
+Updated: 2026-12-16  
 Repository: `JamesHarris92/blender-cpmproject-fork`  
-Active branch: `rebuild/six-batch`  
+Active continuation branch: `feature/guided-workspace-overhaul` (based on `rebuild/six-batch`)  
 CPM reference: `tom5454/CustomPlayerModels` v0.6.28, commit `d7981b502b64916ca116b74d32d85d797f4e52c8`  
 Blender target: 5.3.0
 
@@ -24,6 +24,7 @@ Minecraft-only runtime integrations (networking, in-game player rendering, serve
 
 - `docs/CPM_FEATURE_MATRIX.md`: live acceptance checklist. A feature is complete only with native Blender editing, export and round-trip verification. Preserved-only fields do not count.
 - `docs/CPM_0.6.28_PARITY_AUDIT.md`: pinned upstream source audit and feature inventory.
+- `docs/BLOCKBENCH_CPM_PLUGIN_PARITY_AUDIT.md`: Blockbench CPM plugin + shared editor feature inventory mapped against the current Blender branch, including the requested Free/Incremental transform snapping specification.
 - `docs/ROADMAP.md`: batch plan and release gates.
 - `docs/BATCH11A_HANDOFF.md`: project/player settings and safety.
 - `docs/BATCH11B_HANDOFF.md`: lifecycle, safety profiles, description/icon, keymaps, texture/UV, model tree and diagnostics.
@@ -68,3 +69,23 @@ The current execution environment did not have the previously used Blender 5.3 b
 7. Reconcile every remaining feature-matrix row and run final exact-artifact import/edit/export/fresh-import tests before calling 1.0 complete.
 
 Do not label 1.0 complete while any required matrix feature remains partial, open or unverified.
+
+
+## Blockbench CPM plugin parity audit — 2026-12-16
+
+- Added `docs/BLOCKBENCH_CPM_PLUGIN_PARITY_AUDIT.md` on `feature/guided-workspace-overhaul`.
+- Inspected the upstream Blockbench integration, codec, import/export conversion, visual hooks, project generator, animation wizard, embedded editor bridge, and shared CPM editor panels for transforms, drawing, hierarchy, UVs, textures, animation and test preview.
+- Compared the feature groups with the existing live matrix and current branch modules. Existing generators (root groups, item-hold positions, parrots, second skin layer, armor layers, UV export, additive-animation repair and model conversion) are credited as implemented rather than re-added to the backlog.
+- Important distinction: the CPM plugin's numeric position panel does not implement the interactive transform snapping. Blockbench's host supplies much of that interaction. Blender CPM Studio's new proposed feature is a native **Free / Incremental** toggle with independent adjustable position and dimension increments, absolute-grid snapping, and mirrored/hierarchy consistency.
+- This was a documentation/audit change only. No addon code was changed and no new Blender runtime tests were run.
+- Audit commit: `2f4918ec5e9cba8eda758af93532ea2178e4d113`.
+
+
+## Corrected Blockbench core-editor audit — 2026-12-16
+
+- User clarified that the requested benchmark is **Blockbench's core application/editor**, not its CPM plugin. The earlier plugin-focused audit was the wrong scope.
+- Replaced `docs/BLOCKBENCH_CPM_PLUGIN_PARITY_AUDIT.md` with a full Blockbench editor comparison covering interface/modes, viewport/navigation, selection, modeling/transforms, hierarchy/pivots, UV tools, texture painting, animation/timeline, display/reference tools and extensibility.
+- The comparison distinguishes native Blender capabilities from CPM Studio integration gaps. It does not propose rebuilding Blender's native editors.
+- Highest-priority candidate gaps include CPM Free/Incremental transform snapping, dedicated vertex snap, inflate/deflate, curated CPM modeling toolbar, paint/palette workflow, UV convenience tools, animation optimize/retarget/merge, and mode-aware workspace presets.
+- Audit source: official Blockbench Overview & Tips and API/module documentation. This is a source/documentation audit; no addon implementation or Blender runtime tests were performed.
+- Corrected audit commit: `818de8859e3ff884337a4174ed4e8026a658586b`.

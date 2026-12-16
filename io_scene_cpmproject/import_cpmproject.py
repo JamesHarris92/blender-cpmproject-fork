@@ -79,6 +79,24 @@ def _cpm_mesh_signature(mesh):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
+
+
+def _cpm_box_corner_signs(mesh):
+    """Record each original CPM cube vertex's low/high side in local mesh axes."""
+    if len(mesh.vertices) != 8:
+        return ""
+    bounds = [
+        ((min(float(v.co[axis]) for v in mesh.vertices)
+          + max(float(v.co[axis]) for v in mesh.vertices)) * 0.5)
+        for axis in range(3)
+    ]
+    signs = [[1 if float(vertex.co[axis]) >= bounds[axis] else -1
+              for axis in range(3)] for vertex in mesh.vertices]
+    if len({tuple(item) for item in signs}) != 8:
+        return ""
+    return json.dumps(signs, separators=(",", ":"))
+
+
 def vec3_div(vec3, num):
     return [vec3[0] / num, vec3[1] / num, vec3[2] / num]
 
@@ -1075,6 +1093,7 @@ def load(context,
          import_uvs = True,               # import face uvs
          import_textures = True,          # import textures into materials
          recenter_to_origin = True,       # recenter model to origin, overrides translate origin
+         working_scale = 0.1,
          **kwargs):
     """Main import function"""
 
@@ -1383,6 +1402,7 @@ def load(context,
             cube['cpm_import_id'] = import_id
             if cube.type == 'MESH':
                 cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
+                cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_base_rotation'] = list(cube.rotation_euler)
@@ -1427,6 +1447,35 @@ def load(context,
             if 'children' in element:
                 child_objects = process_children(element['children'], cube, pos, [0, 0, 0], root_material, skin_size, import_uvs, import_id)
                 objects.extend(child_objects)
+
+
+    # Keep CPM-native coordinates in each object's local space while displaying
+    # the complete project at a configurable Blender working scale. Parenting
+    # roots (rather than scaling their meshes) preserves UVs, animation channels,
+    # child offsets, and the source JSON used by the exporter.
+    try:
+        working_scale = float(working_scale)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Blender working scale must be a finite number")
+    if not math.isfinite(working_scale) or not 0.001 <= working_scale <= 10.0:
+        raise ValueError("Blender working scale must be between 0.001 and 10")
+    scale_anchor = bpy.data.objects.new(
+        "CPM_Workspace_Scale_" + import_id[:8], None)
+    scale_anchor.empty_display_type = 'CUBE'
+    scale_anchor.empty_display_size = 0.25
+    scale_anchor.location = (0.0, 0.0, 0.0)
+    scale_anchor.rotation_euler = (0.0, 0.0, 0.0)
+    scale_anchor.scale = (working_scale,) * 3
+    scale_anchor["cpm_workspace_scale_anchor"] = True
+    scale_anchor["cpm_import_id"] = import_id
+    context.scene.collection.objects.link(scale_anchor)
+    for root in context.scene.objects:
+        if (root.get("cpm_import_id") == import_id
+                and "cpm_root_index" in root):
+            root.parent = scale_anchor
+            root.matrix_parent_inverse.identity()
+    context.scene["cpm_workspace_scale"] = working_scale
+    context.scene["cpm_workspace_scale_anchor"] = scale_anchor.name
 
     _apply_cpm_template_membership(context.scene, import_id, editable_json_files)
     _import_cpm_animations(context.scene, editable_json_files, import_id)
@@ -1633,6 +1682,7 @@ def _import_cpm_animations(scene, editable_json_files, import_id=None):
             pass
 
 
+
 def parent_without_movement(child_obj, parent_obj):
     child_obj.parent = parent_obj
 
@@ -1651,6 +1701,7 @@ def process_children(children, parent, core_pos, rot, material, skin_size, impor
 
         cube = add_cube(pos, offset, rot_euler, size, mcScale, child.get('name', 'CPM Element'))
         cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
+        cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
         cube['cpm_face_topology_baseline'] = json.dumps(
             [list(poly.vertices) for poly in cube.data.polygons], separators=(',', ':'))
         cube['cpm_source_json'] = json.dumps(child, separators=(',', ':'))

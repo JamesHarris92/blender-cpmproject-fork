@@ -499,8 +499,8 @@ class CPMMaterialBakePanel(Panel):
     bl_idname = "VIEW3D_PT_cpmproject_material_bake"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "CPM"
-    bl_parent_id = "VIEW3D_PT_cpmproject_tools"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_appearance"
     bl_options = {"DEFAULT_CLOSED"}
 
     def draw(self, context):
