@@ -76,8 +76,8 @@ def _cube_payload(data,parent_id):
     if mesh_scaled: out.extend(_vvec(mesh_scale))
     return bytes(out)
 
-def _root_info(root,create_from=None):
-    data=json.loads(root.get('cpm_source_json','{}'))
+def _root_info(root,create_from=None,root_data=None):
+    data=root_data if isinstance(root_data,dict) else json.loads(root.get('cpm_source_json','{}'))
     rid=str(root.get('cpm_root_id','')).lower()
     player_parts={'head':0,'body':1,'left_arm':2,'right_arm':3,'left_leg':4,'right_leg':5}
     root_models={'cape':0,'elytra_left':1,'elytra_right':2,'armor_helmet':3,'armor_body':4,
@@ -99,67 +99,97 @@ def _native_model_bytes(scene):
     roots=[o for o in scene.objects if o.get('cpm_import_id')==iid and 'cpm_root_index' in o]
     if not roots: raise ValueError("No CPM model roots are loaded")
     roots.sort(key=lambda o:int(o.get('cpm_root_index',0)))
-    cube_records=[]; root_parts=[]; render_effects=[]; next_id=10; root_parent={}
+    from . import export_cpmproject
+    config_text=bpy.data.texts.get(str(scene.get('cpmproject_source_text','')))
+    try: project_doc=json.loads(config_text.as_string()) if config_text else {}
+    except (TypeError,ValueError): project_doc={}
+    if not isinstance(project_doc,dict): project_doc={}
+    if not isinstance(project_doc.get('skinSize'),dict): project_doc['skinSize']={'x':64,'y':64}
+    root_data={}
     for root in roots:
-        rid=str(root.get('cpm_root_id','')).lower()
-        custom=rid in {v[0] for v in ROOTS}
-        duplicate=bool(root.get('cpm_root_dup',False))
+        data=json.loads(root.get('cpm_source_json','{}'))
+        if not isinstance(data,dict): raise ValueError("Invalid CPM root source data: "+root.name)
+        data['show']=not root.hide_get()
+        base_rotation=root.get('cpm_root_base_rotation')
+        if base_rotation is not None and len(base_rotation)==3:
+            delta=[math.degrees(root.rotation_euler[i]-float(base_rotation[i])) for i in range(3)]
+            if any(abs(v)>1e-5 for v in delta):
+                original=data.get('rotation',{})
+                values=[float(original.get(k,0.0)) for k in ('x','y','z')]
+                data['rotation']=export_cpmproject.to_vec3([values[i]+v for i,v in enumerate(export_cpmproject.inv_zy(delta))])
+        base_location=root.get('cpm_root_base_location')
+        if base_location is not None and len(base_location)==3:
+            delta=[root.location[i]-float(base_location[i]) for i in range(3)]
+            if any(abs(v)>1e-6 for v in delta):
+                original=data.get('pos',{})
+                values=[float(original.get(k,0.0)) for k in ('x','y','z')]
+                data['pos']=export_cpmproject.to_vec3([values[i]+v for i,v in enumerate(export_cpmproject.inv_zy(delta))])
+        root_fields=(('customPart','cpm_root_custom_part',bool),('dup','cpm_root_dup',bool),
+            ('storeID','cpm_root_store_id',int),('showInEditor','cpm_root_show_in_editor',bool),
+            ('locked','cpm_root_locked',bool),('disableVanillaAnim','cpm_root_disable_vanilla_anim',bool),
+            ('name','cpm_root_name',str),('nameColor','cpm_root_name_color',int))
+        for json_key,prop_key,convert in root_fields:
+            if prop_key in root:
+                value=convert(root[prop_key])
+                if json_key in data or value:
+                    data[json_key]=value
+        had_children='children' in data
+        ordered=sorted(root.children,key=lambda obj:(0,int(obj.get('cpm_index',0))) if 'cpm_index' in obj else (1,obj.name))
+        if ordered or had_children: data['children']=[]
+        for child in ordered:
+            child_data=export_cpmproject.add_child(child,project_doc)
+            if child_data is not None: data['children'].append(child_data)
+        root_data[root]=data
+
+    cube_records=[]; root_parts=[]; render_effects=[]; next_id=10
+    root_parent={}
+    slot_ids={'left_hand':0,'right_hand':1,'head':2,'any_slot':3,'tool_slot':4,
+              'left_shoulder':5,'right_shoulder':6,'api_slot':7}
+    def emit_node(data,parent_id):
+        nonlocal next_id
+        cid=next_id; next_id+=1
+        cube_records.append((cid,_cube_payload(data,parent_id)))
+        slot=str(data.get('itemRenderer','')).lower()
+        if slot:
+            if slot not in slot_ids: raise ValueError("Unsupported CPM item-renderer slot: "+slot)
+            effect=bytes((7,))+_varint(cid)+bytes((slot_ids[slot],int(data.get('itemRendererSlotID',0))&255))
+            render_effects.append(_block(8,effect))
+        if data.get('glow'): render_effects.append(_block(8,bytes((0,))+_varint(cid)))
+        if data.get('recolor'):
+            color=str(data.get('color','ffffff')).lstrip('#')
+            try: rgb=int(color[:6],16)
+            except ValueError: rgb=0xffffff
+            render_effects.append(_block(8,bytes((3,))+_varint(cid)+bytes(((rgb>>16)&255,(rgb>>8)&255,rgb&255))))
+        if data.get('singleTex'): render_effects.append(_block(8,bytes((4,))+_varint(cid)))
+        if data.get('faceUV'):
+            faces=data['faceUV']; dirs=('up','down','north','south','east','west')
+            face_mask=sum(1<<i for i,name in enumerate(dirs) if isinstance(faces.get(name),dict))
+            payload=bytearray((5,)); payload.extend(_varint(cid)); payload.append(face_mask)
+            for name in dirs:
+                face=faces.get(name)
+                if isinstance(face,dict):
+                    for key in ('sx','sy','ex','ey'): payload.extend(_varint(int(face.get(key,0))))
+                    rot=str(face.get('rot','0')).upper().replace('ROT_','')
+                    payload.append({'0':0,'90':1,'180':2,'270':3}.get(rot,0))
+            render_effects.append(_block(8,bytes(payload)))
+        if data.get('extrude'): render_effects.append(_block(8,bytes((10,))+_varint(cid)))
+        for child in data.get('children',[]) if isinstance(data.get('children',[]),list) else []:
+            if isinstance(child,dict): emit_node(child,cid)
+    for root in roots:
+        data=root_data[root]; rid=str(root.get('cpm_root_id','')).lower()
+        custom=rid in {v[0] for v in ROOTS}; duplicate=bool(data.get('dup',False))
         if custom or duplicate:
-            fake_id=next_id; next_id+=1; root_parent[root]=fake_id
-            fake_data=json.loads(root.get('cpm_source_json','{}'))
-            fake=dict(pos=fake_data.get('pos',(0,0,0)),rotation=fake_data.get('rotation',(0,0,0)),size=(0,0,0))
+            fake_id=next_id; next_id+=1
+            root_parent[root]=fake_id
+            fake={'pos':data.get('pos',(0,0,0)),'rotation':data.get('rotation',(0,0,0)),'size':(0,0,0)}
             cube_records.append((fake_id,_cube_payload(fake,6)))
-            root_parts.append(_block(22,_root_info(root,fake_id)))
+            root_parts.append(_block(22,_root_info(root,fake_id,data)))
         else:
             root_parent[root]={'head':0,'body':1,'left_arm':2,'right_arm':3,'left_leg':4,'right_leg':5}.get(rid)
             if root_parent[root] is None: raise ValueError("Unknown root type: "+rid)
-            root_parts.append(_block(22,_root_info(root)))
-    # Stable depth-first order preserves parent-before-child IDs for CPM's cube loader.
-    children=[o for o in scene.objects if o.get('cpm_import_id')==iid and o.type=='MESH' and 'cpm_root_index' not in o and o.get('cpm_source_json')]
-    children.sort(key=lambda o:(o.name_full))
-    id_map={}
-    pending=set(children)
-    while pending:
-        progressed=False
-        for obj in sorted(tuple(pending),key=lambda o:o.name_full):
-            parent=obj.parent
-            if parent in id_map or parent in root_parent:
-                pdata=json.loads(obj.get('cpm_source_json','{}'))
-                pid=id_map[parent] if parent in id_map else root_parent[parent]
-                cid=next_id; next_id+=1; id_map[obj]=cid
-                cube_records.append((cid,_cube_payload(pdata,pid)))
-                slot=str(pdata.get('itemRenderer','')).lower()
-                slot_ids={'left_hand':0,'right_hand':1,'head':2,'any_slot':3,'tool_slot':4,
-                          'left_shoulder':5,'right_shoulder':6,'api_slot':7}
-                if slot:
-                    if slot not in slot_ids: raise ValueError("Unsupported CPM item-renderer slot: "+slot)
-                    effect=bytes((7,))+_varint(cid)+bytes((slot_ids[slot],int(pdata.get('itemRendererSlotID',0))&255))
-                    render_effects.append(_block(8,effect))
-                if pdata.get('glow'):
-                    render_effects.append(_block(8,bytes((0,))+_varint(cid)))
-                if pdata.get('recolor'):
-                    color=str(pdata.get('color','ffffff')).lstrip('#')
-                    try: rgb=int(color[:6],16)
-                    except ValueError: rgb=0xffffff
-                    render_effects.append(_block(8,bytes((3,))+_varint(cid)+bytes(((rgb>>16)&255,(rgb>>8)&255,rgb&255))))
-                if pdata.get('singleTex'):
-                    render_effects.append(_block(8,bytes((4,))+_varint(cid)))
-                if pdata.get('faceUV'):
-                    faces=pdata['faceUV']; dirs=('up','down','north','south','east','west')
-                    face_mask=sum(1<<i for i,name in enumerate(dirs) if isinstance(faces.get(name),dict))
-                    payload=bytearray((5,)); payload.extend(_varint(cid)); payload.append(face_mask)
-                    for name in dirs:
-                        face=faces.get(name)
-                        if isinstance(face,dict):
-                            for key in ('sx','sy','ex','ey'): payload.extend(_varint(int(face.get(key,0))))
-                            rot=str(face.get('rot','0')).upper().replace('ROT_','')
-                            payload.append({'0':0,'90':1,'180':2,'270':3}.get(rot,0))
-                    render_effects.append(_block(8,bytes(payload)))
-                if pdata.get('extrude'):
-                    render_effects.append(_block(8,bytes((10,))+_varint(cid)))
-                pending.remove(obj); progressed=True
-        if not progressed:
-            raise ValueError("A CPM cube has a missing or unsupported parent; native export stopped")
+            root_parts.append(_block(22,_root_info(root,None,data)))
+        for child in data.get('children',[]) if isinstance(data.get('children',[]),list) else []:
+            if isinstance(child,dict): emit_node(child,root_parent[root])
     cube_records.sort(key=lambda item:item[0])
     if cube_records:
         cube_payload=_varint(len(cube_records))+b''.join(payload for _,payload in cube_records)
@@ -172,7 +202,7 @@ def _native_model_bytes(scene):
     sheet_ids={'skin':0,'list_icon':1,'cape':2,'elytra':3,'armor1':4,'armor2':5}
     for sheet in ('skin','list_icon','cape','elytra','armor1','armor2'):
         img=images.get(sheet)
-        if img is None or sheet not in sheet_ids: continue
+        if img is None: continue
         with tempfile.NamedTemporaryFile(suffix='.png',delete=False) as tmp: temp_path=tmp.name
         try:
             old=(img.filepath_raw,img.file_format)
@@ -185,11 +215,8 @@ def _native_model_bytes(scene):
         w,h=map(int,img.size)
         payload=bytes((sheet_ids[sheet],))+int(w).to_bytes(2,'big',signed=True)+int(h).to_bytes(2,'big',signed=True)+_varint(len(png))+png
         parts.append(_block(17,payload))
-    parts.extend(root_parts)
-    parts.extend(render_effects)
-    parts.append(_block(0,b''))
-    body=b''.join(parts)
-    checksum=sum(body)&0xffff
+    parts.extend(root_parts); parts.extend(render_effects); parts.append(_block(0,b''))
+    body=b''.join(parts); checksum=sum(body)&0xffff
     return bytes((0x53,))+body+checksum.to_bytes(2,'big')
 
 def _cpmmodel_file(model_bytes,name,desc=''):
