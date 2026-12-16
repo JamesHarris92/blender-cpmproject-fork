@@ -6,6 +6,7 @@ import bpy
 import tempfile
 import math
 import copy
+from mathutils import Vector
 import os
 import base64
 import zlib
@@ -694,10 +695,29 @@ def add_child(child_obj, data, depth=0):
         raise ValueError('CPM export currently supports mesh cube children only: ' + child_obj.name)
     child_obj.update_from_editmode()
     mesh_baseline = child_obj.get('cpm_mesh_baseline', '')
-    if mesh_baseline and mesh_baseline != _cpm_mesh_signature(child_obj.data):
-        raise ValueError('Edit Mode mesh vertex changes are not yet exportable for CPM element: ' + child_obj.name)
+    mesh_changed = bool(mesh_baseline and mesh_baseline != _cpm_mesh_signature(child_obj.data))
     if len(child_obj.data.vertices) != 8 or len(child_obj.data.polygons) != 6 or any(len(poly.vertices) != 4 for poly in child_obj.data.polygons):
-        raise ValueError('CPM export requires an unmodified six-face cube mesh: ' + child_obj.name)
+        raise ValueError('Experimental vertex export requires the original eight-vertex, six-quad topology: ' + child_obj.name)
+    if mesh_changed:
+        # CPM stores cuboids, so fit the edited eight vertices to their local
+        # axis-aligned bounds. This exports resized/offset cuboids, not arbitrary
+        # warped geometry. Preserve the imported baseline center to calculate
+        # the CPM position shift when vertices move asymmetrically.
+        coords = [vertex.co.copy() for vertex in child_obj.data.vertices]
+        mins = [min(v[axis] for v in coords) for axis in range(3)]
+        maxs = [max(v[axis] for v in coords) for axis in range(3)]
+        extents = [maxs[axis] - mins[axis] for axis in range(3)]
+        center = [(mins[axis] + maxs[axis]) * 0.5 for axis in range(3)]
+        baseline_center = list(child_obj.get('cpm_mesh_baseline_center', (0.0, 0.0, 0.0)))
+        if len(baseline_center) != 3:
+            baseline_center = [0.0, 0.0, 0.0]
+        center_delta = Vector([center[i] - float(baseline_center[i]) for i in range(3)])
+        rotated_delta = child_obj.rotation_euler.to_matrix() @ center_delta
+        # Blender mesh axes are CPM X, -CPM Z, CPM Y.
+        cpm_delta = [float(rotated_delta.x), float(rotated_delta.z), -float(rotated_delta.y)]
+        original_size = child_data_size = None
+        # Source JSON is loaded immediately below; size is applied after it.
+
     if any(mod.show_viewport for mod in child_obj.modifiers):
         raise ValueError('Apply or disable modifiers before CPM export: ' + child_obj.name)
     source_json = child_obj.get('cpm_source_json', '')
@@ -707,6 +727,16 @@ def add_child(child_obj, data, depth=0):
         child_data = copy.deepcopy(child_template)
     if not isinstance(child_data, dict):
         child_data = copy.deepcopy(child_template)
+    if mesh_changed:
+        mc_scale = float(child_data.get('mcScale', 0.0) or 0.0)
+        child_data['size'] = to_vec3([
+            max(0.0, extents[0] - mc_scale),
+            max(0.0, extents[2] - mc_scale),
+            max(0.0, extents[1] - mc_scale),
+        ])
+        original_pos = child_data.get('pos', {})
+        pos_values = [float(original_pos.get(k, 0.0)) for k in ('x', 'y', 'z')]
+        child_data['pos'] = to_vec3([pos_values[i] + cpm_delta[i] for i in range(3)])
     # Children are rebuilt from the current Blender hierarchy below.
     had_children = 'children' in child_data
     child_data.pop('children', None)
