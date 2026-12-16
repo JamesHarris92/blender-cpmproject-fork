@@ -129,6 +129,7 @@ try:
         types.append(part_type); pos+=length
         if part_type==0: break
     assert pos==len(model)-2 and types[-1]==0 and 21 in types and 22 in types
+    assert types.count(8)==5, "All five CPM item-renderer effects must be serialized"
     print("CPM_PARITY_SMOKE_PASS roots=12 slots=5 template_protocols=5x2 UV=fill+export")
 finally:
     bpy.ops.preferences.addon_disable(module="blender_cpmproject_addon")
