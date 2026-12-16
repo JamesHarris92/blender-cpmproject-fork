@@ -37,9 +37,18 @@ def _vec(data,key,default=(0,0,0)):
     if isinstance(value,dict): return tuple(float(value.get(k,0)) for k in ('x','y','z'))
     return tuple(float(v) for v in value)
 def _utf(value):
-    raw=str(value).encode('utf-8')
-    if len(raw)>32767: raise ValueError("CPM model metadata string is too long")
-    return len(raw).to_bytes(2,'big')+raw
+    # java.io.DataOutput.writeUTF uses modified UTF-8 over UTF-16 code units.
+    units=str(value).encode('utf-16-be')
+    raw=bytearray()
+    for i in range(0,len(units),2):
+        code=(units[i]<<8)|units[i+1]
+        if 1<=code<=0x7f: raw.append(code)
+        elif code<=0x7ff:
+            raw.extend((0xc0|(code>>6),0x80|(code&0x3f)))
+        else:
+            raw.extend((0xe0|(code>>12),0x80|((code>>6)&0x3f),0x80|(code&0x3f)))
+    if len(raw)>65535: raise ValueError("CPM model metadata string is too long")
+    return len(raw).to_bytes(2,'big')+bytes(raw)
 
 def _cube_payload(data,parent_id):
     pos=_vec(data,'pos'); rot=_vec(data,'rotation'); size=_vec(data,'size')
