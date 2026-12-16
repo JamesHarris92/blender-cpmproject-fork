@@ -31,6 +31,7 @@ Blender's existing panels remain available during the transition. The new worksp
 - Automatic rig generation creates a Blender bone for each CPM root/child object and mirrors the existing parent hierarchy.
 - CPM parts are linked to their bones using Child Of constraints with inverse matrices intended to preserve their rest transforms.
 - Custom rig creation provides an empty armature; selected CPM parts can be assigned to a chosen bone.
+- Existing rigs can be extended with bones for newly created CPM parts, preserving available parent links; this also provides a route to rig mirrored parts created after the initial rig.
 - A first rig-to-CPM bake operator samples the active rig Action over the selected CPM animation's frame count, creates per-element Blender Actions, and inserts missing storeID components into the selected animation document.
 - The bake writes transforms through the existing action/export pipeline; it does not export arbitrary skin deformation, IK solver metadata, or Blender constraints.
 - Rig generation, constraints, custom assignment, and bake have not yet been Blender-runtime tested. Parent/child constraint behavior and coordinate conversion require Blender 5.3 regression validation before acceptance.
@@ -117,6 +118,11 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `6ff18ac` Expose automatic and custom rig creation in guided workflow
 - `19344c2` Add rig-to-CPM animation bake operator
 - `862c0fb` Correct evaluated parent sampling and rig bake rest-transform baselines
+- `bd0dac3` Keep generated bone metadata on CPM objects instead of transient edit bones
+- `b026dd5` Use a persistent object pointer for CPM rig assignments
+- `3c74184` Replace stale rig links on reassignment and distinguish auto rigs from custom rigs
+- `d714b32` Prevent mirrored duplicates inheriting stale armature constraints
+- `5e21d4e` Add workflow to extend an existing rig with newly created CPM parts
 - `2f09433` Validate CPM cube topology and positive scale before mirrored duplication
 - `c68a5a2` Resolve evaluated parent through original object reference during rig bake
 - `657fcef` Mirror cuboid transforms without negative scale and map UVs to reflected faces
@@ -140,3 +146,5 @@ Latest symmetry implementation commit: `9e8dfe76b739265dc29c302839ef38ee4ffdff43
 Latest rigging/symmetry commits are recorded above; this branch remains an unvalidated draft pending Blender 5.3 runtime testing.
 
 Latest rig bake commit: `c68a5a24a97720a563581645ce7724823309f47f`; latest symmetry validation commit: `2f09433a1a0e4bcc24c16b429b98c1f35dbbb1ff`.
+
+Latest rig extension commit: `5e21d4e510bf6f1075a108ecf73d4a583ec98f0d`.
