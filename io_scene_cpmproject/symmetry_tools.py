@@ -1,6 +1,6 @@
 """Editable CPM symmetry planes and linked mirrored-part pairs.
 
-A plane is an Empty whose local X axis is its normal. Mirrored pairs retain
+A plane is an Empty whose local Z axis is its normal; its visible circle lies in the plane. Mirrored pairs retain
 their source/partner relationship in custom properties and are synchronized
 by a guarded depsgraph handler while the scene symmetry switch is enabled.
 """
@@ -58,10 +58,6 @@ def _sync_handler(scene, depsgraph):
             target.matrix_world = reflection @ source.matrix_world
             target.hide_viewport = source.hide_viewport
             target.hide_render = source.hide_render
-            if source.type == "MESH" and target.type == "MESH":
-                # Keep dimensions in step; geometry edits to mesh data are not
-                # destructively mirrored, but transform edits remain linked.
-                target.dimensions = source.dimensions
     finally:
         _SYNCING = False
 
