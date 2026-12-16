@@ -24,11 +24,43 @@ _ACTIVE = {}
 _ALLOWED = {"COLOR", "TEX", "FLOAT1", "FLOAT2", "ANGLE", "BOOL"}
 
 
-def _url(value):
-    parsed = urllib.parse.urlparse(str(value or "").strip())
+def _resolve_template_link(value):
+    """Resolve the five CPM 0.6.28 resource-loader identifiers."""
+    raw = str(value or "").strip()
+    if not raw:
+        raise ValueError("Enter a CPM template link")
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme in {"git", "gh", "p", "pb", "ms"}:
+        loader, path = parsed.scheme, raw.split(":", 1)[1].lstrip("/")
+        parts = path.split("/")
+        if not path or any(part in {".", ".."} for part in parts):
+            raise ValueError("Malformed CPM template resource path")
+        if loader == "git":
+            if len(parts) != 2:
+                raise ValueError("git: links require a GitHub username and Gist ID")
+            return "https://gist.githubusercontent.com/{}/raw".format(path)
+        if loader == "gh":
+            if len(parts) < 4:
+                raise ValueError("gh: links require owner/repository/branch/path")
+            return "https://raw.githubusercontent.com/" + path
+        if loader == "p":
+            if len(parts) != 1:
+                raise ValueError("p: links require a CPM Paste ID")
+            return "https://paste.tom5454.com/raw/" + urllib.parse.quote(path, safe="")
+        if loader == "pb":
+            if len(parts) != 1:
+                raise ValueError("pb: links require a Pastebin ID")
+            return "https://pastebin.com/raw/" + urllib.parse.quote(path, safe="")
+        return "https://cdn-cpmmodels.tom5454.com/content/" + urllib.parse.quote(path, safe="/-._")
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError("Template links must use a valid HTTPS URL")
-    return parsed.geturl()
+        raise ValueError("Template links must use HTTPS or a CPM git:/gh:/p:/pb:/ms: link")
+    if parsed.port not in (None, 443):
+        raise ValueError("Template links may not specify a non-standard HTTPS port")
+    return urllib.parse.urlunsplit(parsed)
+
+
+def _url(value):
+    return _resolve_template_link(value)
 
 
 def _validate_template(data):
@@ -61,14 +93,15 @@ def _validate_template(data):
     return data
 
 
-def _fetch_worker(token, url, cache_dir):
+def _fetch_worker(token, link, cache_dir):
     try:
+        url = _url(link)
         now = time.time()
-        cached = _CACHE.get(url)
+        cached = _CACHE.get(link)
         if cached and now - cached[0] < _CACHE_TTL:
             _RESULTS.put((token, url, cached[1], None))
             return
-        digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
+        digest = hashlib.sha256(link.encode("utf-8")).hexdigest()
         cache_path = os.path.join(cache_dir, digest + ".json") if cache_dir else ""
         if cache_path and os.path.isfile(cache_path):
             try:
@@ -76,8 +109,8 @@ def _fetch_worker(token, url, cache_dir):
                     with open(cache_path, "r", encoding="utf-8") as handle:
                         payload = handle.read()
                     data = _validate_template(json.loads(payload))
-                    _CACHE[url] = (now, data)
-                    _RESULTS.put((token, url, data, None))
+                    _CACHE[link] = (now, data)
+                    _RESULTS.put((token, link, data, None))
                     return
             except (OSError, ValueError, TypeError):
                 pass
@@ -102,7 +135,7 @@ def _fetch_worker(token, url, cache_dir):
                 pass
         _RESULTS.put((token, url, data, None))
     except Exception as exc:
-        _RESULTS.put((token, url, None, str(exc)))
+        _RESULTS.put((token, link, None, str(exc)))
 
 
 def _arg_key(url, name):
@@ -180,7 +213,7 @@ class CPMTemplateLoad(Operator):
     bl_label = "Load External Template"
     bl_options = {"REGISTER"}
 
-    url: StringProperty(name="HTTPS Template URL", maxlen=2048)
+    url: StringProperty(name="CPM link or HTTPS URL", maxlen=2048)
 
     def invoke(self, context, event):
         self.url = context.scene.get("cpm_template_url", "")
@@ -191,16 +224,17 @@ class CPMTemplateLoad(Operator):
 
     def execute(self, context):
         try:
-            url = _url(self.url)
+            link = str(self.url or "").strip()
+            _url(link)
             cache_dir = bpy.utils.user_resource("CONFIG", path="cpmproject/template-cache", create=True)
         except Exception as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
-        context.scene["cpm_template_url"] = url
+        context.scene["cpm_template_url"] = link
         context.scene["cpm_template_status"] = "Loading template…"
-        token = hashlib.sha256((url + str(time.time_ns())).encode("utf-8")).hexdigest()
-        _ACTIVE[token] = url
-        threading.Thread(target=_fetch_worker, args=(token, url, cache_dir), daemon=True).start()
+        token = hashlib.sha256((link + str(time.time_ns())).encode("utf-8")).hexdigest()
+        _ACTIVE[token] = link
+        threading.Thread(target=_fetch_worker, args=(token, link, cache_dir), daemon=True).start()
         if not bpy.app.timers.is_registered(_poll_results):
             bpy.app.timers.register(_poll_results, first_interval=0.25)
         return {"FINISHED"}
