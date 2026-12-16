@@ -11,7 +11,7 @@ import zipfile
 import zlib
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, FloatProperty
 from bpy.types import Operator, Panel
 
 
@@ -426,17 +426,26 @@ class CPMNewProject(Operator):
         default="default",
     )
 
+    working_scale: FloatProperty(
+        name="Blender Working Scale",
+        description="Display the new CPM model at this scale; export retains standard CPM dimensions",
+        default=0.1,
+        min=0.001,
+        max=10.0,
+        precision=3,
+    )
+
     def invoke(self, context, event):
-        has_project = any(obj.get("cpm_import_id") for obj in context.scene.objects)
-        if has_project and project_is_dirty(context):
-            return context.window_manager.invoke_props_dialog(self, width=420)
-        return self.execute(context)
+        return context.window_manager.invoke_props_dialog(self, width=420)
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text="The current CPM project has unsaved changes.", icon="ERROR")
-        layout.label(text="Creating a new model will discard those changes.")
+        has_project = any(obj.get("cpm_import_id") for obj in context.scene.objects)
+        if has_project and project_is_dirty(context):
+            layout.label(text="The current CPM project has unsaved changes.", icon="ERROR")
+            layout.label(text="Creating a new model will discard those changes.")
         layout.prop(self, "skin_type")
+        layout.prop(self, "working_scale")
 
     def execute(self, context):
         scene = context.scene
@@ -450,7 +459,8 @@ class CPMNewProject(Operator):
             except (AttributeError, TypeError, ValueError):
                 pass
             result = import_cpmproject.load(
-                context, filepath=path, import_uvs=True, import_textures=True)
+                context, filepath=path, import_uvs=True, import_textures=True,
+                working_scale=self.working_scale)
             if "FINISHED" not in result:
                 raise RuntimeError("CPM project initializer did not finish")
             current_import_id = str(scene.get("cpm_import_id", ""))
