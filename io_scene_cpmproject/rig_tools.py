@@ -8,7 +8,7 @@ evaluated transforms back into the existing Action/component pipeline.
 import bpy
 import json
 import math
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, PointerProperty
 from bpy.types import Operator, Panel
 from mathutils import Matrix
 
@@ -58,6 +58,7 @@ def _bind_object_to_bone(obj, rig, bone_name):
     constraint.inverse_matrix = bone_world.inverted_safe() @ obj.matrix_world.copy()
     obj["cpm_rig_object"] = rig.name
     obj["cpm_rig_bone"] = bone_name
+    obj.cpm_rig_target = rig
     return constraint
 
 
@@ -214,6 +215,7 @@ class CPMRemoveRigLinks(Operator):
             for key in ("cpm_rig_object", "cpm_rig_bone"):
                 if key in obj:
                     del obj[key]
+            obj.cpm_rig_target = None
         self.report({"INFO"}, "Removed {} rig link(s)".format(removed))
         return {"FINISHED"}
 
@@ -262,7 +264,7 @@ class CPMBakeRigToAnimation(Operator):
         targets = []
         seen_store_ids = set()
         for obj in scene.objects:
-            if obj.get("cpm_rig_object") != rig.name or str(obj.get("cpm_import_id", "")) != import_id:
+            if (obj.cpm_rig_target != rig and obj.get("cpm_rig_object") != rig.name) or str(obj.get("cpm_import_id", "")) != import_id:
                 continue
             raw_id = obj.get("cpm_store_id", obj.get("cpm_root_store_id"))
             try:
@@ -433,6 +435,11 @@ CLASSES = (
 
 
 def register():
+    bpy.types.Object.cpm_rig_target = PointerProperty(
+        name="CPM Rig Target",
+        type=bpy.types.Object,
+        description="Armature that drives this CPM part",
+    )
     for cls in CLASSES:
         bpy.utils.register_class(cls)
 
@@ -440,3 +447,5 @@ def register():
 def unregister():
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
+    if hasattr(bpy.types.Object, "cpm_rig_target"):
+        del bpy.types.Object.cpm_rig_target
