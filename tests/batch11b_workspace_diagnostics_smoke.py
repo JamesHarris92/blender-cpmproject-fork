@@ -214,6 +214,10 @@ try:
     assert "copyTransform" not in json.loads(child["cpm_source_json"])
 
     # Uniform root scale is baked into descendant positions, dimensions and UV overrides.
+    for selected in list(bpy.context.selected_objects):
+        selected.select_set(False)
+    root.select_set(True)
+    bpy.context.view_layer.objects.active = root
     root.scale = (2.0, 2.0, 2.0)
     result = bpy.ops.minecraft.apply_cpm_root_scale("EXEC_DEFAULT")
     assert "FINISHED" in result, result
