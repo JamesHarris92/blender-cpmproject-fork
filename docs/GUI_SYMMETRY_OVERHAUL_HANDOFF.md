@@ -123,6 +123,7 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `3c74184` Replace stale rig links on reassignment and distinguish auto rigs from custom rigs
 - `d714b32` Prevent mirrored duplicates inheriting stale armature constraints
 - `5e21d4e` Add workflow to extend an existing rig with newly created CPM parts
+- `94b7e56` Keep rig assignments independent when mirrored pair properties synchronize
 - `2f09433` Validate CPM cube topology and positive scale before mirrored duplication
 - `c68a5a2` Resolve evaluated parent through original object reference during rig bake
 - `657fcef` Mirror cuboid transforms without negative scale and map UVs to reflected faces
@@ -148,3 +149,5 @@ Latest rigging/symmetry commits are recorded above; this branch remains an unval
 Latest rig bake commit: `c68a5a24a97720a563581645ce7724823309f47f`; latest symmetry validation commit: `2f09433a1a0e4bcc24c16b429b98c1f35dbbb1ff`.
 
 Latest rig extension commit: `5e21d4e510bf6f1075a108ecf73d4a583ec98f0d`.
+
+Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489d9c488`.
