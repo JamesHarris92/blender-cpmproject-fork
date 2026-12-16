@@ -172,14 +172,21 @@ class CPMCreateMirroredPair(Operator):
                 target.data = source.data.copy()
             target.name = source.name + "_Mirror"
             context.collection.objects.link(target)
-            target.matrix_world = reflection @ source.matrix_world
             source[PAIR_KEY] = target.name
             source[SOURCE_KEY] = True
             source[PLANE_KEY] = plane.name
             target[PAIR_KEY] = source.name
             target[SOURCE_KEY] = False
             target[PLANE_KEY] = plane.name
+            if "cpm_name" in source:
+                target["cpm_name"] = str(source["cpm_name"]) + " Mirror"
             created.append(target)
+        # Keep mirrored children under their mirrored parent when that parent
+        # was included in the same pair-creation operation.
+        for source, target in zip(sources, created):
+            if source.parent and _partner(scene, source.parent):
+                target.parent = _partner(scene, source.parent)
+            target.matrix_world = reflection @ source.matrix_world
         bpy.ops.object.select_all(action="DESELECT")
         for obj in created:
             obj.select_set(True)
