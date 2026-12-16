@@ -90,7 +90,7 @@ def _native_model_bytes(scene):
     roots=[o for o in scene.objects if o.get('cpm_import_id')==iid and 'cpm_root_index' in o]
     if not roots: raise ValueError("No CPM model roots are loaded")
     roots.sort(key=lambda o:int(o.get('cpm_root_index',0)))
-    cube_records=[]; root_parts=[]; next_id=10; root_parent={}
+    cube_records=[]; root_parts=[]; render_effects=[]; next_id=10; root_parent={}
     for root in roots:
         rid=str(root.get('cpm_root_id','')).lower()
         custom=rid in {v[0] for v in ROOTS}
@@ -119,6 +119,13 @@ def _native_model_bytes(scene):
                 pid=id_map[parent] if parent in id_map else root_parent[parent]
                 cid=next_id; next_id+=1; id_map[obj]=cid
                 cube_records.append((cid,_cube_payload(pdata,pid)))
+                slot=str(pdata.get('itemRenderer','')).lower()
+                slot_ids={'left_hand':0,'right_hand':1,'head':2,'any_slot':3,'tool_slot':4,
+                          'left_shoulder':5,'right_shoulder':6,'api_slot':7}
+                if slot:
+                    if slot not in slot_ids: raise ValueError("Unsupported CPM item-renderer slot: "+slot)
+                    effect=bytes((7,))+_varint(cid)+bytes((slot_ids[slot],int(pdata.get('itemRendererSlotID',0))&255))
+                    render_effects.append(_block(8,effect))
                 pending.remove(obj); progressed=True
         if not progressed:
             raise ValueError("A CPM cube has a missing or unsupported parent; native export stopped")
@@ -148,6 +155,7 @@ def _native_model_bytes(scene):
         payload=bytes((sheet_ids[sheet],))+int(w).to_bytes(2,'big',signed=True)+int(h).to_bytes(2,'big',signed=True)+_varint(len(png))+png
         parts.append(_block(17,payload))
     parts.extend(root_parts)
+    parts.extend(render_effects)
     parts.append(_block(0,b''))
     body=b''.join(parts)
     checksum=sum(body)&0xffff
