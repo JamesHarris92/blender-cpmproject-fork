@@ -59,7 +59,7 @@ Blender's existing panels remain available during the transition. The new worksp
 - UV-layer coordinate edits are synchronized when compatible loop layouts exist; per-face UV custom-property editing is not yet mirrored.
 - CPM custom-property synchronization covers supported `cpm_*` fields but excludes identity, root indexing, names, and baseline metadata.
 - Driver selection is explicit: choose which side drives the pair before editing that side.
-- The mirrored duplicate operation is currently explicit; automatic interception of every new-part operation is a later integration step.
+- Initial pair creation remains explicit, but adding a new CPM cube beneath an already-paired parent now automatically creates and links its counterpart beneath the mirrored parent.
 - A single pair is assigned to one plane at a time; compound multi-plane mirroring of the same source part is not implemented yet.
 - Preset and custom planes are editable Empty objects; moving/rotating the active plane changes the plane used by new mirrored pairs. Existing pairs use the plane named in their stored relationship.
 - Root-group hierarchy mirroring is still incomplete; selecting a CPM root group is currently rejected by the symmetry operator. Full root/descendant duplication and valid CPM export identities remain required.
@@ -197,3 +197,6 @@ Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489
 - The local scale control is exposed in the selected element's Geometry and Rendering panel.
 - Validation remains source-level only. No Blender 5.3 runtime/GUI test has been run. Specifically validate Edit Mode vertex updates and snapping, local scaling on rotated rectangular parts, nested child creation from both sides of a pair, UV alignment, and export/re-import dimensions before acceptance.
 - Commits: 2fa4183 (local per-part scale operation), e704d43 (UI control), a38e7d8 (mirrored mesh/source geometry synchronization), 84f65bc (automatic mirrored child creation), eababe1 and aa556cf (imported box-corner identity metadata), 30da1a3 (local box vertex constraints), 02b235c (new cube corner metadata).
+
+
+Latest branch head after local geometry and mirrored-child implementation: 4cc99ee4f03c4dbd989577f368a44ec003f1289d.
