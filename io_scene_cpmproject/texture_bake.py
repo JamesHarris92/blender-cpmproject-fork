@@ -231,7 +231,7 @@ class CPMBakeMaterialsToSkin(Operator):
         try:
             from . import export_cpmproject, import_cpmproject, texture_sheet_tools
 
-            settings = texture_sheet_tools._texture_settings(scene)
+            settings = texture_sheet_tools._texture_settings(scene, {})
             skin_settings = settings.get("skin", {})
             if isinstance(skin_settings, dict) and skin_settings.get("anim"):
                 raise ValueError("Animated skin sheets must be baked separately; this operation will not flatten animation frames")
