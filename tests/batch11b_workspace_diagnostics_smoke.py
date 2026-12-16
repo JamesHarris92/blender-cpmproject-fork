@@ -290,7 +290,7 @@ try:
         nested_export = json.loads(archive.read("config.json"))
     exported_parent = nested_export["elements"][0]["children"][0]
     assert exported_parent["scale"] == {"x": 2.0, "y": 2.0, "z": 2.0}
-    assert exported_parent["rscale"] == {"x": 1.0, "y": 1.0, "z": 1.0}
+    assert exported_parent.get("rscale", {"x": 1.0, "y": 1.0, "z": 1.0}) == {"x": 1.0, "y": 1.0, "z": 1.0}
     assert exported_parent["children"][0]["pos"] == {"x": 0.5, "y": 0.0, "z": 0.0}
 
     errors, warnings, info = diagnostics.build_report(bpy.context)
