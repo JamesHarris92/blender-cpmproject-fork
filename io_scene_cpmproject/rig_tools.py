@@ -132,6 +132,101 @@ class CPMGenerateRigFromHierarchy(Operator):
         return {"FINISHED"}
 
 
+class CPMRegenerateRig(Operator):
+    bl_idname = "minecraft.regenerate_cpm_rig"
+    bl_label = "Regenerate Rig"
+    bl_description = "Add newly created CPM parts to the existing generated rig without rebuilding existing bones or animation"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        rig = context.active_object
+        return bool(rig and rig.type == "ARMATURE" and rig.get("cpm_rig_generated"))
+
+    def execute(self, context):
+        rig = context.active_object
+        import_id = _active_import_id(context)
+        if (rig.get("cpm_rig_mode") != "AUTO"
+                or str(rig.get("cpm_rig_import_id", "")) != import_id
+                or not import_id):
+            self.report({"ERROR"}, "Select this project's generated automatic rig")
+            return {"CANCELLED"}
+
+        elements = [obj for obj in context.scene.objects if _is_cpm_element(obj, import_id)]
+        if not elements:
+            self.report({"ERROR"}, "No CPM model elements were found")
+            return {"CANCELLED"}
+
+        if context.object and context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+
+        # Keep every existing bone and Action intact. Only missing element bones
+        # are created, so existing pose animation and assignments remain stable.
+        bone_by_object = {}
+        needs_binding = []
+        conflicts = []
+        for obj in elements:
+            assigned_rig = obj.cpm_rig_target
+            assigned_name = str(obj.get("cpm_rig_bone", ""))
+            if assigned_rig == rig and assigned_name and rig.data.bones.get(assigned_name):
+                bone_by_object[obj.name] = assigned_name
+                continue
+            if assigned_rig and assigned_rig != rig:
+                conflicts.append(obj.name)
+                continue
+            if assigned_name and rig.data.bones.get(assigned_name):
+                # A stale pointer/string can be repaired without making another bone.
+                bone_by_object[obj.name] = assigned_name
+                needs_binding.append(obj)
+                continue
+            needs_binding.append(obj)
+
+        missing = [obj for obj in needs_binding if obj.name not in bone_by_object]
+        if missing:
+            bpy.ops.object.select_all(action="DESELECT")
+            rig.select_set(True)
+            context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode="EDIT")
+            for obj in missing:
+                bone = _create_bone(rig.data, obj)
+                bone_by_object[obj.name] = bone.name
+            # Parent newly created bones to the corresponding CPM parent bone.
+            for obj in missing:
+                bone = rig.data.edit_bones.get(bone_by_object[obj.name])
+                parent = obj.parent
+                parent_name = bone_by_object.get(parent.name, "") if parent else ""
+                if not parent_name and parent:
+                    parent_name = str(parent.get("cpm_rig_bone", ""))
+                parent_bone = rig.data.edit_bones.get(parent_name) if parent_name else None
+                if bone and parent_bone and bone != parent_bone:
+                    bone.parent = parent_bone
+                    bone.use_connect = False
+                    bone.matrix = obj.matrix_world.copy()
+            bpy.ops.object.mode_set(mode="OBJECT")
+            context.view_layer.update()
+
+        linked = 0
+        failures = []
+        for obj in needs_binding:
+            bone_name = bone_by_object.get(obj.name, "")
+            if not bone_name:
+                continue
+            try:
+                _bind_object_to_bone(obj, rig, bone_name)
+                linked += 1
+            except (RuntimeError, TypeError, ValueError) as exc:
+                failures.append(obj.name + ": " + str(exc))
+
+        added = len(missing)
+        message = "Rig updated: {} new bone(s), {} part link(s) refreshed".format(added, linked)
+        if conflicts:
+            message += "; {} part(s) assigned to another rig were skipped".format(len(conflicts))
+        self.report({"INFO"} if not failures else {"WARNING"}, message)
+        if failures:
+            self.report({"WARNING"}, "{} part(s) could not be linked".format(len(failures)))
+        return {"FINISHED"}
+
+
 class CPMCreateCustomRig(Operator):
     bl_idname = "minecraft.create_cpm_custom_rig"
     bl_label = "Create Custom Rig"
@@ -470,6 +565,7 @@ class CPMRiggingPanel(Panel):
         layout = self.layout
         layout.label(text="Automatic rig follows the CPM parent hierarchy.")
         layout.operator("minecraft.generate_cpm_rig", icon="ARMATURE_DATA")
+        layout.operator("minecraft.regenerate_cpm_rig", icon="FILE_REFRESH")
         layout.separator()
         layout.label(text="Custom rig: create bones, then assign selected parts.")
         layout.operator("minecraft.create_cpm_custom_rig", icon="BONE_DATA")
@@ -484,6 +580,7 @@ class CPMRiggingPanel(Panel):
 
 CLASSES = (
     CPMGenerateRigFromHierarchy,
+    CPMRegenerateRig,
     CPMCreateCustomRig,
     CPMAssignPartsToRigBone,
     CPMAddSelectedPartsToRig,
