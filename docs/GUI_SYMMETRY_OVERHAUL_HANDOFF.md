@@ -19,6 +19,8 @@ Blender's existing panels remain available during the transition. The new worksp
 ### Guided workspace
 - Added `studio_workspace.py`.
 - Adds a `CPM Studio` sidebar tab with a stage selector: Start, Model, Appearance, Rigging, Animation, Validate / Export.
+- Existing Project, Project Settings, Description/Icon, Model Tree, Element Properties, Texture/UV, Animated Texture, Animation, Animation Test, and Diagnostics panels have been moved beneath their matching stage panels. Legacy root panel remains available in the original CPM tab during transition.
+- Workspace parent panels register before their children and unregister after them.
 - Adds a Guided Beginner Mode switch.
 - Surfaces existing project creation/open/export, cube creation, pivot, diagnostics, and safety-check operators.
 - Explains the CPM part hierarchy and current animation/export boundary.
@@ -37,7 +39,9 @@ Blender's existing panels remain available during the transition. The new worksp
 ## Important current limitations (do not overstate)
 
 - This is the first usable foundation, not the finished symmetry feature.
-- Linked editing currently synchronizes object transforms and visibility. It does not yet mirror arbitrary mesh datablock edits, topology changes, per-face UV edits, or all CPM custom properties.
+- Vertex/topology editing is intentionally not mirrored: CPM export requires unchanged cube topology, and arbitrary mesh edits are not exportable in the current format.
+- UV-layer coordinate edits are synchronized when compatible loop layouts exist; per-face UV custom-property editing is not yet mirrored.
+- CPM custom-property synchronization covers supported `cpm_*` fields but excludes identity, root indexing, names, and baseline metadata.
 - Driver selection is explicit: choose which side drives the pair before editing that side.
 - The mirrored duplicate operation is currently explicit; automatic interception of every new-part operation is a later integration step.
 - Multiple simultaneous mirror planes and multi-plane symmetry combinations are not implemented yet.
@@ -66,3 +70,25 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `e90c5bb` Add movable CPM symmetry planes and mirrored part pairs
 - `dc19631` Register guided CPM Studio and symmetry tools
 - `465c16c` Allow either side to drive linked symmetry edits
+
+## Follow-up implementation commits
+
+- `e643988` Add staged parent panels for CPM Studio workflow
+- `d36ddd1` Move Model Tree into Model stage
+- `3ce480f` Move Project lifecycle into Start stage
+- `6ab2bed` Move Project Settings into Start stage
+- `6c73883` Move Description/Icon into Start stage
+- `8b27cda` Move Texture/UV into Appearance stage
+- `4f89dd3` Move Animated Texture into Appearance stage
+- `e0295e6` Move Diagnostics into Validate/Export stage
+- `087b80f` Reorganize main panels and fix parent registration lifecycle
+- `b9efbe7` Align visible plane and reflection normal; keep mirrored meshes independent
+- `c815918` Correct panel registration and unregistration ordering
+- `32fb81f` Clarify plane normal and remove redundant dimension writes
+- `8dbd562` Place symmetry controls under Model Structure
+- `ce5068e` Synchronize supported CPM properties and compatible UV edits
+- `d0a12e5` Preserve mirrored child hierarchy and unique part names
+
+## Validation status
+
+No Blender runtime test has been performed yet. CI workflow discovery for the latest commits returned no run associated with the push event; check pull-request event runs or manually run the repository's established Blender 5.3 test workflow before claiming acceptance.
