@@ -160,9 +160,16 @@ class CPMCreateMirroredPair(Operator):
         if plane is None:
             self.report({"ERROR"}, "Add or select a symmetry plane first")
             return {"CANCELLED"}
-        sources = [obj for obj in context.selected_objects if obj.type in {"MESH", "EMPTY"}]
+        selected = [obj for obj in context.selected_objects if obj.type in {"MESH", "EMPTY"}]
+        if any("cpm_root_index" in obj for obj in selected):
+            self.report({"ERROR"}, "Select child parts, not CPM root groups. Root-pair mapping is not implemented yet.")
+            return {"CANCELLED"}
+        if any(_partner(scene, obj) for obj in selected):
+            self.report({"ERROR"}, "One or more selected parts already belong to a mirror pair. Break the old link first.")
+            return {"CANCELLED"}
+        sources = selected
         if not sources:
-            self.report({"ERROR"}, "Select at least one model part")
+            self.report({"ERROR"}, "Select at least one CPM child part")
             return {"CANCELLED"}
         reflection = _reflection(plane.matrix_world.copy())
         created = []
@@ -225,14 +232,13 @@ class CPMSetSymmetryDriver(Operator):
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
-        selected = [obj for obj in context.selected_objects if _partner(context.scene, obj)]
-        if not selected:
-            self.report({"ERROR"}, "Select one side of a linked mirror pair")
+        obj = context.active_object
+        if obj is None or _partner(context.scene, obj) is None:
+            self.report({"ERROR"}, "Make one side of a mirror pair active")
             return {"CANCELLED"}
-        for obj in selected:
-            other = _partner(context.scene, obj)
-            obj[SOURCE_KEY] = True
-            other[SOURCE_KEY] = False
+        other = _partner(context.scene, obj)
+        obj[SOURCE_KEY] = True
+        other[SOURCE_KEY] = False
         return {"FINISHED"}
 
 
