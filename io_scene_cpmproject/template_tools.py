@@ -123,7 +123,7 @@ def _fetch_worker(token, link, cache_dir):
         if len(payload) > _MAX_BYTES:
             raise ValueError("Template exceeds the 4 MiB download limit")
         data = _validate_template(json.loads(payload.decode("utf-8")))
-        _CACHE[url] = (now, data)
+        _CACHE[link] = (now, data)
         if cache_path:
             try:
                 os.makedirs(cache_dir, exist_ok=True)
@@ -133,7 +133,7 @@ def _fetch_worker(token, link, cache_dir):
                 os.replace(temp_path, cache_path)
             except OSError:
                 pass
-        _RESULTS.put((token, url, data, None))
+        _RESULTS.put((token, link, data, None))
     except Exception as exc:
         _RESULTS.put((token, link, None, str(exc)))
 
