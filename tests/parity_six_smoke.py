@@ -109,6 +109,8 @@ try:
             else: raise AssertionError("Unsafe link accepted: "+bad)
     # Validate the native CPM wrapper and raw Base64 model payload.
     import base64
+    scene["cpm_description_name"]="CPM Café 🐈"
+    scene["cpm_description_text"]="Native export UTF test — 東京"
     model_path=os.path.join(tempfile.gettempdir(),"cpm-parity-native.cpmmodel")
     assert "FINISHED" in bpy.ops.minecraft.export_cpm_native_output(mode="CPMMODEL",filepath=model_path)
     with open(model_path,"rb") as f: wrapped=f.read()
@@ -122,8 +124,18 @@ try:
             shift+=7
     def read_utf(data,offset):
         size=int.from_bytes(data[offset:offset+2],"big"); offset+=2
-        return data[offset:offset+size].decode("utf-8"),offset+size
-    _,offset=read_utf(wrapped,1); _,offset=read_utf(wrapped,offset)
+        raw=data[offset:offset+size]; i=0; units=bytearray()
+        while i<len(raw):
+            b=raw[i]; i+=1
+            if b<0x80: code=b
+            elif b&0xe0==0xc0:
+                code=((b&0x1f)<<6)|(raw[i]&0x3f); i+=1
+            else:
+                code=((b&0x0f)<<12)|((raw[i]&0x3f)<<6)|(raw[i+1]&0x3f); i+=2
+            units.extend(code.to_bytes(2,"big"))
+        return units.decode("utf-16-be"),offset+size
+    exported_name,offset=read_utf(wrapped,1); exported_desc,offset=read_utf(wrapped,offset)
+    assert exported_name=="CPM Café 🐈" and exported_desc=="Native export UTF test — 東京"
     model_len,offset=read_varint(wrapped,offset); model=wrapped[offset:offset+model_len]
     assert len(model)==model_len and model[0]==0x53
     assert int.from_bytes(model[-2:],"big")==sum(model[1:-2])&0xffff
