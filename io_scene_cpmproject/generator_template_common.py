@@ -41,14 +41,23 @@ def _template_argument_values(scene, url, template):
 
 def _apply_template_values(cube, args, tex_value):
     data = copy.deepcopy(cube)
-    color = str(data.get('color', 'ffffff'))
-    for name, value in args.items():
-        if isinstance(value, str) and color == '$' + '{' + name + '}$':
-            data['color'] = value.lstrip('#')
+    # CPM stores argument references as \${name}$ tokens anywhere in cube JSON.
+    # Resolve all six CPM argument types recursively before generating Blender objects.
+    replacements = {name: value for name, value in args.items() if name != "__tex"}
+    def resolve(value):
+        if isinstance(value, str) and value.startswith("\${") and value.endswith("}$"):
+            return copy.deepcopy(replacements.get(value[2:-2], value))
+        if isinstance(value, dict):
+            return {key: resolve(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [resolve(item) for item in value]
+        return value
+    data = resolve(data)
+    # CPM's special __tex argument offsets UVs and scales the cube's texture size.
     if isinstance(tex_value, dict):
-        ts = int(tex_value.get('ts', 0) or 0)
+        ts = int(tex_value.get("ts", 0) or 0)
         if ts:
-            data['u'] = int(data.get('u', 0)) + int(tex_value.get('u', 0)) * ts
-            data['v'] = int(data.get('v', 0)) + int(tex_value.get('v', 0)) * ts
-            data['textureSize'] = int(data.get('textureSize', 1)) * ts
+            data["u"] = int(data.get("u", 0)) + int(tex_value.get("u", 0)) * ts
+            data["v"] = int(data.get("v", 0)) + int(tex_value.get("v", 0)) * ts
+            data["textureSize"] = int(data.get("textureSize", 1)) * ts
     return data
