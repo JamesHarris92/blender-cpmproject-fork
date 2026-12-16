@@ -52,8 +52,14 @@ try:
     uv_obj["cpm_import_id"] = "bake-cleanup-regression"
     uv_obj["cpm_source_json"] = json.dumps({"size": {"x": 1, "y": 1, "z": 1}})
     uv_obj.modifiers.new("Force bake preflight failure", "BEVEL")
-    result = bpy.ops.minecraft.bake_cpm_materials_to_skin("EXEC_DEFAULT")
-    assert "CANCELLED" in result, result
+    try:
+        result = bpy.ops.minecraft.bake_cpm_materials_to_skin("EXEC_DEFAULT")
+        assert "CANCELLED" in result, result
+    except RuntimeError as exc:
+        # Blender surfaces an operator's reported ERROR as RuntimeError in
+        # background mode; it must be the intended preflight failure, not a
+        # stale Image RNA wrapper raised by the cleanup path.
+        assert "enabled modifiers" in str(exc), str(exc)
     assert bpy.data.images.get("CPM_Bake_Alpha_Temp") is None
     assert bpy.data.images.get("CPM_Baked_Skin") is None
     assert "StructRNA" not in str(result)
