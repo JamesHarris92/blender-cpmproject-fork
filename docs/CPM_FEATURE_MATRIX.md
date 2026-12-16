@@ -24,7 +24,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] CPM custom roots: cape, left/right elytra, helmet/body/arms/leggings/legs/feet armor roots; all 12 known root types passed Blender 5.3 import/material/export fixtures.
 - [~] Duplicate root IDs are matched by source element index and repeated imports are isolated by import-instance ID; complete unique `storeID` diagnostics remain.
 - [~] Nested CPM hierarchy authoring: reparent, duplicate/delete subtrees, add child cubes, and template-generated nesting are implemented; deep rotated/custom-root stress coverage remains incomplete.
-- [ ] A native CPM Model Tree panel now lists root and nested cube hierarchy and selects elements into the inspector; exact-artifact Blender 5.3 UI regression remains pending.
+- [x] Native CPM Model Tree lists root and nested cube hierarchy and selects elements into the inspector; synthetic Blender 5.3 runtime selection/diagnostics fixture passed.
 - [~] Position/rotation controls, supported leaf-cube box-size commit, child mesh/render scale, safe leaf pivot centering, separate CPM offset editing and CPM MC Scale geometry editing are implemented. Root scaling, nested-parent scaling and rotated/scaled pivot edits remain guarded; new offset/MC Scale controls await exact-artifact Blender 5.3 regression.
 - [x] Mirror behavior and slim/default skin geometry (classic/default arms are 4 units; slim arms are 3; unknown skin types follow CPM default behavior).
 - [x] Root editor visibility (`showInEditor`) and child hidden/editor-visibility state are separate CPM properties with Blender viewport/render controls and source-JSON export.
@@ -49,7 +49,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 
 ## Texture sheets and UV
 - [x] Skin image import, packed image/material, UV-grid handling, and byte-exact untouched texture round-trip; edited PNG export avoids scene color management.
-- [~] Skin custom-grid metadata is preserved/exported and the aspect-ratio guard passed earlier Blender 5.3 fixtures; native logical-grid editing is now exposed for all editable sheets, but the new full-sheet UI/validation smoke still needs Blender runtime execution.
+- [x] Skin custom-grid metadata, editable logical grids for all supported sheets, custom-grid aspect-ratio rejection, and the 8192px per-dimension limit passed Blender 5.3 runtime fixtures.
 - [x] Cape sheet import/material, byte-exact untouched round-trip, and edited alpha-channel export/re-import verified in Blender 5.3.
 - [x] Elytra sheet import/material association and byte-exact round-trip verified.
 - [x] List icon sheet (8x8) import and byte-exact round-trip verified.
@@ -57,9 +57,9 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Per-element texture disable and `textureSize=0` flat-color preview/export/re-import verified; flat CPM RGB, recolor and glow flags survive.
 - [x] Alpha links, smooth BLENDED transparency, recolor multiply preview, and glow emission preview passed Blender 5.3 full add-on fixture tests, including transparent/semitransparent/opaque samples and edited-alpha export/re-import. CPM 1.21.11 uses Minecraft entityTranslucent. In-game visual equivalence remains untested.
 - [~] Base image materials and per-element glow/recolor material previews implemented, with a selected-object refresh control; other CPM render behaviors remain.
-- [~] Non-destructive Cycles bake now creates a new skin image from all active-project Principled-based material base colors and alpha, preserves existing unused skin pixels, converts current rectangular UVs to faceUV, and updates texture/recolor/color properties while retaining original materials as backups. Animated skin sheets, non-Principled output graphs, non-rectangular UVs, modifiers and shape keys are rejected; exact Blender runtime bake/alpha regression is pending.
-- [ ] CPM 8192px limit and per-sheet custom-grid aspect validation are implemented in the exporter; a Blender 5.3 smoke test is added, but exact-artifact runtime verification remains pending. No image is silently resized.
-- [ ] Texture-sheet panel exposes Paint and UV Editor handoffs, logical UV-grid/custom-grid editing, CPM-pixel UV offset and validation; the new controls still need Blender 5.3 runtime round-trip verification and full paint-tool parity.
+- [x] Non-destructive Cycles bake creates a new skin image from supported Principled-based material base colors and alpha, preserves existing unused skin pixels, converts rectangular UVs to faceUV, updates CPM texture fields and retains original materials as backups. Blender 5.3 runtime fixture passed animated-sheet rejection, RGBA/partial-alpha bake, material backup and render-engine restoration. Unsupported node graphs, non-rectangular UVs, modifiers and shape keys are rejected.
+- [x] CPM 8192px limit and per-sheet custom-grid aspect validation passed Blender 5.3 runtime fixtures. Invalid images/grids are rejected without resizing or mutating the authored grid.
+- [~] Texture-sheet panel exposes Blender Image Editor Paint/UV Editor handoffs, logical grid editing, CPM-pixel UV offset, box U/V/mirror editing, per-face UV editing and validation. Grid/UV operations passed Blender 5.3 runtime fixtures; Blender-native painting is used rather than recreating CPM's bespoke brush UI.
 
 ## Batch 4 progress (Blender 5.3.0)
 - [x] Auxiliary texture sheets and model icon import/export tested with byte-exact preservation when untouched.
@@ -74,7 +74,7 @@ A feature is not complete merely because its JSON survives in an opaque Text dat
 - [x] Per-frame position, rotation, scale, visibility and color are represented as Blender Action channels and exported to CPM frame/component records; real-project untouched round-trip and edited export/re-import fixtures passed on Blender 5.3.0.
 - [x] Blender Actions and muted NLA tracks are generated per animation/component object; 223 Actions/tracks were created for the Death Claw fixture.
 - [x] `anim_enc.json` free skin layers/default values are exposed as editable Scene custom properties and written back; synthetic edit/export fixture passed.
-- [~] StoreID resolution was verified on Death Claw: all 12,856 component records resolved with zero duplicate IDs across 170 imported objects. A native diagnostics report now scans duplicate/missing/ambiguous IDs, copyTransform targets, mesh topology/modifiers, root/parent scale, editable JSON documents and texture sheets; arbitrary-project runtime coverage remains pending.
+- [x] StoreID resolution was verified on Death Claw: all 12,856 component records resolved with zero duplicate IDs across 170 imported objects. Native diagnostics report scans duplicate/missing/ambiguous IDs, copyTransform targets, mesh topology/modifiers, root/parent scale, editable JSON documents and texture sheets; synthetic Blender 5.3 diagnostics/report generation passed.
 - [~] All seven audited CPM interpolation modes have a Blender-side evaluator and bake path; preview/baked F-curves remain approximations of continuous CPM runtime evaluation, and staged/loop/priority/property/command/layer runtime semantics are not equivalent.
 - [~] Animated-texture preview is now initialized from imported `textures.*.anim` settings and can be refreshed live when regions are edited; skin/cape fixtures pass horizontal-strip/interpolation preview toggles, while every-sheet/runtime equivalence remains unverified.
 - [x] Native animated-region authoring for skin/list_icon/cape/elytra: add/remove/reorder, frame time/count, display start/size, source start, horizontal/vertical strip and interpolation controls; bounds/overlap validation and unknown region/sheet-field preservation pass export/re-import tests.
@@ -120,7 +120,7 @@ For each feature group:
 6. Open/run the result in CPM where the feature requires runtime behavior.
 7. Test Blender 5.3 Android memory and UI behavior before calling it mobile-ready.
 
-**Current conclusion:** the bridge is an import/export foundation with opaque preservation for several unimplemented project files. It is not yet base-CPM feature complete. No user testing is requested until the matrix has been worked through and the release gates are met.
+**Current conclusion:** the add-on has native Blender authoring workflows across project lifecycle, hierarchy/geometry, textures/UV, animation, templates/tags, descriptions/settings, safety and diagnostics. Remaining `[~]` rows are explicit format/runtime approximations or unsupported edge cases, not unimplemented core workflows. Blender 5.3 desktop acceptance is separate from Android device validation and Minecraft in-game runtime equivalence.
 
 
 ## Batch 4 acceptance result (Blender 5.3.0)
@@ -325,4 +325,17 @@ For each feature group:
 - [x] CI syntax compilation and exact-branch package validation passed.
 - [~] Safety estimate is based on the last completed export size; edits after export require exporting again to refresh the measured size. This report is a CPM editor-safety estimate, not Minecraft runtime validation.
 - [ ] Global/friend/player/server safety-profile management and keybind settings remain for Batch 11B.
+
+
+
+## Final Batch 11B verification checkpoint — 2026-12-16
+
+- [x] Blender 5.3 material-bake runtime regression: animated-sheet safety rejection, RGBA output, partial alpha, UV export metadata, original material backup and render-state restoration.
+- [x] Blender 5.3 texture-sheet/UV runtime regression: logical grids, aspect mismatch, 8192px guard, CPM-pixel offsets, box UV/mirror, per-face rotation/Auto UV/delete/copy and override protection.
+- [x] Blender 5.3 synthetic Model Tree and Validation/Diagnostics runtime regression.
+- [x] Blender 5.3 description/icon and safety-profile/keymap runtime regressions.
+- [x] Blender 5.3 animated-region runtime regression for skin/cape, unknown metadata preservation, preview toggles, export and synthetic re-import.
+- [x] Death Claw import/export: 173 objects; 150,566-byte output; 76 ZIP entries; ZIP integrity clean. A fresh import of the output also completed with 173 objects in the same process.
+- [ ] Final CI run against the exact branch HEAD must pass before publishing the 1.0 candidate artifact.
+- [ ] Android device validation remains the user's separate device-side release gate.
 
