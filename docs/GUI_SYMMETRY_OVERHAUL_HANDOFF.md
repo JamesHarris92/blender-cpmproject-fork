@@ -31,10 +31,11 @@ Blender's existing panels remain available during the transition. The new worksp
 - Automatic rig generation creates a Blender bone for each CPM root/child object and mirrors the existing parent hierarchy.
 - CPM parts are linked to their bones using Child Of constraints with inverse matrices intended to preserve their rest transforms.
 - Custom rig creation provides an empty armature; selected CPM parts can be assigned to a chosen bone.
-- Existing rigs can be extended with bones for newly created CPM parts, preserving available parent links; this also provides a route to rig mirrored parts created after the initial rig.
+- Existing rigs can be extended with bones for newly created CPM parts, preserving available parent links.
+- Added a dedicated `Regenerate Rig` operation for the generated automatic rig. It discovers new CPM elements, creates only missing bones, links the new elements, and preserves existing bones, bone names, animation Actions, and established assignments. Parts assigned to a different rig are skipped rather than silently reassigned.
 - A first rig-to-CPM bake operator samples the active rig Action over the selected CPM animation's frame count, creates per-element Blender Actions, and inserts missing storeID components into the selected animation document.
 - The bake writes transforms through the existing action/export pipeline; it does not export arbitrary skin deformation, IK solver metadata, or Blender constraints.
-- Rig generation, constraints, custom assignment, and bake have not yet been Blender-runtime tested. Parent/child constraint behavior and coordinate conversion require Blender 5.3 regression validation before acceptance.
+- Rig generation, regeneration, constraints, custom assignment, and bake have not yet been Blender-runtime tested. Parent/child constraint behavior and coordinate conversion require Blender 5.3 regression validation before acceptance.
 
 ### Symmetry foundation
 - Added `symmetry_tools.py`.
@@ -59,7 +60,7 @@ Blender's existing panels remain available during the transition. The new worksp
 - The mirrored duplicate operation is currently explicit; automatic interception of every new-part operation is a later integration step.
 - A single pair is assigned to one plane at a time; compound multi-plane mirroring of the same source part is not implemented yet.
 - Preset and custom planes are editable Empty objects; moving/rotating the active plane changes the plane used by new mirrored pairs. Existing pairs use the plane named in their stored relationship.
-- Rig generation and rig-to-CPM animation baking are not implemented by this branch yet.
+- Root-group hierarchy mirroring is still incomplete; selecting a CPM root group is currently rejected by the symmetry operator. Full root/descendant duplication and valid CPM export identities remain required.
 - No Blender runtime/GUI test has been completed for these commits. Do not claim desktop or Android acceptance based on source commits alone.
 
 ## CPM UI inspiration
@@ -73,7 +74,7 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 3. Replace placeholder guidance with context-aware help on selected CPM element type, root type, hierarchy, UV state, and export restrictions.
 4. Extend symmetry from transform-linked pairs to safe mirrored edits of supported CPM cuboids, including geometry dimensions, pivots, UVs, and custom properties; add automatic mirrored creation hooks.
 5. Add mirror-plane list management, per-plane toggles, named presets, and multiple active planes.
-6. Design automatic rig generation from CPM parented structures and a custom rig builder; bake supported motion into the existing CPM animation document pipeline.
+6. Validate automatic rig generation and non-destructive regeneration after adding new CPM elements; bake supported motion into the existing CPM animation document pipeline.
 7. Validate import → edit → symmetry → rig/animation → export → re-import regression cases.
 
 ## Commits
@@ -151,3 +152,5 @@ Latest rig bake commit: `c68a5a24a97720a563581645ce7724823309f47f`; latest symme
 Latest rig extension commit: `5e21d4e510bf6f1075a108ecf73d4a583ec98f0d`.
 
 Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489d9c488`.
+
+154. Automatic rig regeneration added in commit `b0d72a95051e4c46c2621cfbe4a3e8d9746e7d81`; follow-up UI guidance commits: `11d5bf2605af1fea7e5331ff35d46c47aa184663`, `31688e838176afb12ae005b2a8a571210b3af575`.
