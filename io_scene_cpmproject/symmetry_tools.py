@@ -316,9 +316,45 @@ def _plane_enabled_update(plane, context):
     _sync_existing_pairs(context.scene, plane.name)
 
 
+
+
+def _constrain_box_vertices(obj):
+    """Project the eight vertex identities onto local box corners after edits."""
+    if obj.type != "MESH" or "cpm_box_vertex_signs" not in obj:
+        return False
+    try:
+        signs = json.loads(obj.get("cpm_box_vertex_signs", "[]"))
+    except (TypeError, ValueError):
+        return False
+    mesh = obj.data
+    if len(mesh.vertices) != 8 or len(signs) != 8:
+        return False
+    if len(mesh.polygons) != 6 or any(len(poly.vertices) != 4 for poly in mesh.polygons):
+        return False
+    try:
+        signs = [tuple(1 if int(value) > 0 else -1 for value in row) for row in signs]
+    except (TypeError, ValueError):
+        return False
+    if len(set(signs)) != 8 or any(len(row) != 3 for row in signs):
+        return False
+    bounds = [
+        (min(float(vertex.co[axis]) for vertex in mesh.vertices),
+         max(float(vertex.co[axis]) for vertex in mesh.vertices))
+        for axis in range(3)
+    ]
+    if any(high - low <= 1e-6 for low, high in bounds):
+        return False
+    for index, vertex in enumerate(mesh.vertices):
+        for axis in range(3):
+            vertex.co[axis] = bounds[axis][1 if signs[index][axis] > 0 else 0]
+    mesh.update()
+    return True
+
+
+
 def _sync_handler(scene, depsgraph):
     global _SYNCING
-    if _SYNCING or not scene.cpm_symmetry_enabled:
+    if _SYNCING:
         return
     changed_objects = []
     changed_meshes = []
@@ -333,6 +369,12 @@ def _sync_handler(scene, depsgraph):
         return
     _SYNCING = True
     try:
+        for mesh in changed_meshes:
+            for obj in scene.objects:
+                if obj.type == "MESH" and obj.data == mesh:
+                    _constrain_box_vertices(obj)
+        if not scene.cpm_symmetry_enabled:
+            return
         for mesh in changed_meshes:
             for source in scene.objects:
                 if (source.type != "MESH" or source.data != mesh
