@@ -151,6 +151,9 @@ try:
     with open(model_path,"rb") as f: wrapped=f.read()
     assert wrapped[0]==0x53 and len(wrapped)>16
     assert int.from_bytes(wrapped[-2:],"big")==sum(wrapped[1:-2])&0xffff
+    sample_dir=os.path.abspath(os.path.join(os.path.dirname(__file__),"..","dist"))
+    os.makedirs(sample_dir,exist_ok=True)
+    with open(os.path.join(sample_dir,"cpm-parity-native.cpmmodel"),"wb") as f: f.write(wrapped)
     def read_varint(data,offset):
         value=shift=0
         while True:
