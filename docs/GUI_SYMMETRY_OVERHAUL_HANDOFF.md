@@ -200,3 +200,20 @@ Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489
 
 
 Latest branch head after local geometry and mirrored-child implementation: 4cc99ee4f03c4dbd989577f368a44ec003f1289d.
+
+
+### Rig generation safety correction (2026-12-16)
+- Rig binding now snapshots each CPM element's evaluated world transform before creating its Child Of link.
+- After creating the constraint, the operator reapplies the saved world matrix and verifies the evaluated result within a small tolerance. If a link changes the rest transform, that link is removed and the operation fails.
+- Initial automatic rig generation is transactional: if any element cannot be linked without moving, newly-added rig links are removed, original world transforms are restored, and the newly-created armature is deleted.
+- This is a source-level safeguard; Blender 5.3 runtime verification is still outstanding.
+- Commit: `5b789f16cd71afff81c7f424001e19d83e8d47e1`.
+
+### Rigify direction
+- Keep the current lightweight CPM hierarchy rig as a dependable fallback.
+- Add an optional Rigify generation path when the Rigify add-on is installed and enabled. Build its metarig from the CPM hierarchy, using Rigify's single-bone control rig types, then bind CPM elements to the generated controls by stable bone mapping.
+- Preserve the CPM export boundary: the generated controls drive rigid CPM part transforms; this does not turn the model into a skinned/deforming mesh, and baking still targets the existing per-part CPM animation pipeline.
+- If Rigify is unavailable (particularly on Android builds that omit optional Blender add-ons), report that clearly and leave the existing model and rig untouched.
+- Do not replace the current rig generator until the Rigify path has been runtime-tested and verified for hierarchy, rest transforms, regeneration, animation conversion, and export/re-import.
+
+Latest branch head: `5b789f16cd71afff81c7f424001e19d83e8d47e1`.
