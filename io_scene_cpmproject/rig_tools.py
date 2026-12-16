@@ -42,20 +42,47 @@ def _create_bone(armature_data, obj):
     return bone
 
 
-def _bind_object_to_bone(obj, rig, bone_name):
+def _bind_object_to_bone(obj, rig, bone_name, preserve_world=None):
+    """Bind a CPM object without changing its evaluated rest-pose placement."""
     pose_bone = rig.pose.bones.get(bone_name)
     if pose_bone is None:
         raise ValueError("Rig bone does not exist: " + bone_name)
+
+    context = bpy.context
+    context.view_layer.update()
+    depsgraph = context.evaluated_depsgraph_get()
+    if preserve_world is None:
+        preserve_world = obj.evaluated_get(depsgraph).matrix_world.copy()
+    else:
+        preserve_world = preserve_world.copy()
+
     for old in list(obj.constraints):
         if old.name.startswith(RIG_CONSTRAINT_PREFIX):
             obj.constraints.remove(old)
-    bpy.context.view_layer.update()
+
+    context.view_layer.update()
     bone_world = rig.matrix_world @ pose_bone.matrix
     constraint = obj.constraints.new("CHILD_OF")
     constraint.name = RIG_CONSTRAINT_PREFIX + bone_name
     constraint.target = rig
     constraint.subtarget = bone_name
-    constraint.inverse_matrix = bone_world.inverted_safe() @ obj.matrix_world.copy()
+    constraint.inverse_matrix = bone_world.inverted_safe() @ preserve_world
+
+    # Re-apply the exact pre-bind world matrix after the constraint enters the
+    # dependency graph. This compensates for parented CPM parts and avoids
+    # cumulative parent/child constraint evaluation changing the visible mesh.
+    context.view_layer.update()
+    obj.matrix_world = preserve_world
+    context.view_layer.update()
+
+    evaluated_world = obj.evaluated_get(context.evaluated_depsgraph_get()).matrix_world
+    if any(abs(evaluated_world[row][col] - preserve_world[row][col]) > 1.0e-4
+           for row in range(4) for col in range(4)):
+        obj.constraints.remove(constraint)
+        context.view_layer.update()
+        obj.matrix_world = preserve_world
+        raise RuntimeError("Binding changed the part's rest transform; link was rolled back")
+
     obj["cpm_rig_object"] = rig.name
     obj["cpm_rig_bone"] = bone_name
     obj.cpm_rig_target = rig
@@ -115,20 +142,42 @@ class CPMGenerateRigFromHierarchy(Operator):
                 bone.matrix = obj.matrix_world.copy()
 
         bpy.ops.object.mode_set(mode="OBJECT")
-        bpy.context.view_layer.update()
-        bound = 0
-        failures = []
-        for obj in elements:
-            bone_name = bone_by_object[obj.name]
-            try:
-                _bind_object_to_bone(obj, rig, bone_name)
-                bound += 1
-            except (RuntimeError, TypeError, ValueError) as exc:
-                failures.append(obj.name + ": " + str(exc))
+        context.view_layer.update()
 
-        self.report({"INFO"}, "Generated {} bones; linked {} CPM parts".format(len(bone_by_object), bound))
-        if failures:
-            self.report({"WARNING"}, "{} part(s) could not be linked".format(len(failures)))
+        # Snapshot the evaluated model before adding any constraints. Binding is
+        # transactional: if any part would move, remove the new rig and restore
+        # the original object transforms rather than leave a damaged model.
+        depsgraph = context.evaluated_depsgraph_get()
+        rest_world = {
+            obj.name: obj.evaluated_get(depsgraph).matrix_world.copy()
+            for obj in elements
+        }
+        linked = []
+        try:
+            for obj in elements:
+                _bind_object_to_bone(obj, rig, bone_by_object[obj.name],
+                                     preserve_world=rest_world[obj.name])
+                linked.append(obj)
+        except (RuntimeError, TypeError, ValueError) as exc:
+            for obj in linked:
+                for constraint in list(obj.constraints):
+                    if constraint.name.startswith(RIG_CONSTRAINT_PREFIX):
+                        obj.constraints.remove(constraint)
+                for key in ("cpm_rig_object", "cpm_rig_bone"):
+                    if key in obj:
+                        del obj[key]
+                obj.cpm_rig_target = None
+            context.view_layer.update()
+            for obj in elements:
+                obj.matrix_world = rest_world[obj.name]
+            if rig.mode != "OBJECT":
+                bpy.ops.object.mode_set(mode="OBJECT")
+            bpy.data.objects.remove(rig, do_unlink=True)
+            self.report({"ERROR"}, "Rig creation rolled back to protect the model: " + str(exc))
+            return {"CANCELLED"}
+
+        self.report({"INFO"}, "Generated {} bones; linked {} CPM parts without moving the model".format(
+            len(bone_by_object), len(linked)))
         return {"FINISHED"}
 
 
