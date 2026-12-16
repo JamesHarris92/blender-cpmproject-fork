@@ -75,8 +75,12 @@ obj["cpm_base_material"] = source_material.name
 scene["cpm_texture_settings"] = json.dumps({
     "skin": {"anim": [{"frameTime": 100, "frameCount": 2}]}
 })
-result = bpy.ops.minecraft.bake_cpm_materials_to_skin("EXEC_DEFAULT")
-assert "CANCELLED" in result, result
+try:
+    result = bpy.ops.minecraft.bake_cpm_materials_to_skin("EXEC_DEFAULT")
+    assert "CANCELLED" in result, result
+except RuntimeError as exc:
+    # Blender raises RuntimeError when an operator reports an ERROR and returns CANCELLED.
+    assert "Animated skin sheets must be baked separately" in str(exc), exc
 assert obj.data.materials[0] == source_material
 assert not scene.get("cpmproject_skin_image", "")
 
