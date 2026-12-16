@@ -163,3 +163,5 @@ Latest symmetry/rig-link integration commit: `94b7e56d8a8bec78c5587c20d25f012489
 - Apply Pose uses Blender's Apply Pose as Rest Pose operation, then recalculates generated Child Of inverse matrices from saved evaluated object transforms.
 - CPM-to-rig conversion creates a single rig Action and retains original per-part CPM Actions. The source NLA tracks are muted for rig playback; previous mute states are restored if conversion fails.
 - Rig-to-CPM conversion reuses the existing CPM animation export path by creating tagged per-element Actions; validate slot handling, transform-space conversion, frame sampling, and re-import fidelity in Blender 5.3.
+
+- Follow-up commit `04f42d4bade04f1dd6b7828bd004a4451af1d362` isolates rig-to-CPM baking from imported per-part NLA tracks and restores their prior mute states after sampling.
