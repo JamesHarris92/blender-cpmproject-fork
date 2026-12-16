@@ -84,6 +84,44 @@ def _sync_element_properties(source, target):
                 continue
 
 
+
+def _sync_existing_pairs(scene, plane_name=None):
+    global _SYNCING
+    if _SYNCING or not scene.cpm_symmetry_enabled:
+        return
+    _SYNCING = True
+    try:
+        for source in scene.objects:
+            if not source.get(SOURCE_KEY):
+                continue
+            if plane_name and source.get(PLANE_KEY) != plane_name:
+                continue
+            if not _plane_enabled(scene, source):
+                continue
+            target = _partner(scene, source)
+            if target is None:
+                continue
+            target.matrix_world = _reflection(_plane_matrix(scene, source)) @ source.matrix_world
+            target.hide_viewport = source.hide_viewport
+            target.hide_render = source.hide_render
+            _sync_element_properties(source, target)
+            if source.type == "MESH" and target.type == "MESH":
+                _copy_uv_layers(source.data, target.data)
+    finally:
+        _SYNCING = False
+
+
+def _master_symmetry_update(scene, context):
+    if scene.cpm_symmetry_enabled:
+        _sync_existing_pairs(scene)
+
+
+def _plane_enabled_update(plane, context):
+    if not plane.cpm_symmetry_plane_enabled or context.scene is None:
+        return
+    _sync_existing_pairs(context.scene, plane.name)
+
+
 def _sync_handler(scene, depsgraph):
     global _SYNCING
     if _SYNCING or not scene.cpm_symmetry_enabled:
@@ -345,6 +383,7 @@ def register():
         name="Symmetry Plane Enabled",
         description="Enable or suspend mirrored editing for pairs assigned to this plane",
         default=True,
+        update=_plane_enabled_update,
     )
     bpy.types.Object.cpm_symmetry_plane_locked = BoolProperty(
         name="Lock Symmetry Plane",
@@ -354,7 +393,7 @@ def register():
     )
     bpy.types.Scene.cpm_symmetry_enabled = BoolProperty(
         name="Symmetry Enabled", description="Master switch for linked mirrored-part editing",
-        default=False)
+        default=False, update=_master_symmetry_update)
     bpy.types.Scene.cpm_symmetry_plane = PointerProperty(
         name="Active Symmetry Plane", type=bpy.types.Object,
         description="The movable and rotatable plane used for mirrored modeling")
