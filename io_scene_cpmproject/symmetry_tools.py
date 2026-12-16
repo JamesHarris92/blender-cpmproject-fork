@@ -321,6 +321,9 @@ class CPMCreateMirroredPair(Operator):
             reflection = _reflection(plane.matrix_world.copy())
             created_roots = []
             pending_pairs = []
+            created_objects = []
+            paired_sources = []
+            original_config_text = source_text.as_string()
             try:
                 for source_root in selected_roots:
                     if _partner(scene, source_root):
@@ -332,6 +335,7 @@ class CPMCreateMirroredPair(Operator):
                     if source_index < 0 or source_index >= len(elements):
                         raise ValueError("Could not resolve source CPM root " + source_root.name)
                     root_data = json.loads(json.dumps(elements[source_index]))
+                    root_data["dup"] = True
                     root_children = list(source_root.children_recursive)
                     if any(child.type != "MESH" for child in root_children):
                         raise ValueError("Root system contains a non-mesh child that CPM cannot export: " + source_root.name)
@@ -363,6 +367,7 @@ class CPMCreateMirroredPair(Operator):
                         if not source_obj.users_collection:
                             scene.collection.objects.link(duplicate)
                         object_map[source_obj] = duplicate
+                        created_objects.append(duplicate)
 
                     for source_obj, duplicate in object_map.items():
                         duplicate.parent = object_map.get(source_obj.parent, source_obj.parent)
@@ -373,6 +378,7 @@ class CPMCreateMirroredPair(Operator):
                         source_obj[PAIR_KEY] = duplicate.name
                         source_obj[SOURCE_KEY] = True
                         source_obj[PLANE_KEY] = plane.name
+                        paired_sources.append(source_obj)
                         if source_obj is source_root:
                             duplicate["cpm_root_index"] = len(elements) + len(created_roots)
                             duplicate["cpm_root_store_id"] = str(next_store_id)
@@ -406,20 +412,17 @@ class CPMCreateMirroredPair(Operator):
                 source_text.write(json.dumps(source_config, separators=(",", ":")))
                 scene["cpm_symmetry_root_pairs"] = int(scene.get("cpm_symmetry_root_pairs", 0)) + len(created_roots)
             except Exception as exc:
-                # Do not leave a half-created hierarchy or modified source config.
-                for source_obj, duplicate in pending_pairs:
+                # Remove every clone and restore source-side pair metadata if any
+                # part of a multi-root operation fails.
+                for source_obj in paired_sources:
                     source_obj.pop(PAIR_KEY, None)
                     source_obj.pop(SOURCE_KEY, None)
                     source_obj.pop(PLANE_KEY, None)
-                for source_obj in selected_roots:
-                    source_obj.pop(PAIR_KEY, None)
-                    source_obj.pop(SOURCE_KEY, None)
-                    source_obj.pop(PLANE_KEY, None)
-                for root_obj in list(scene.objects):
-                    if root_obj.get("cpm_import_id") == active_import_id and root_obj.get("cpm_root_index", -1) >= len(elements):
-                        if root_obj.get(SOURCE_KEY) is False:
-                            for item in [root_obj] + list(root_obj.children_recursive):
-                                bpy.data.objects.remove(item, do_unlink=True)
+                for duplicate in reversed(created_objects):
+                    if duplicate.name in bpy.data.objects:
+                        bpy.data.objects.remove(duplicate, do_unlink=True)
+                source_text.clear()
+                source_text.write(original_config_text)
                 self.report({"ERROR"}, "Could not mirror CPM root system: " + str(exc)[:180])
                 return {"CANCELLED"}
 
