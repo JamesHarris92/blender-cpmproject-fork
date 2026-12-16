@@ -287,9 +287,147 @@ class CPMCreateMirroredPair(Operator):
         ):
             self.report({"ERROR"}, "Select CPM child cube parts from the active project.")
             return {"CANCELLED"}
-        if any("cpm_root_index" in obj for obj in selected):
-            self.report({"ERROR"}, "Select child parts, not CPM root groups. Root-pair mapping is not implemented yet.")
-            return {"CANCELLED"}
+
+        selected_roots = [obj for obj in selected if "cpm_root_index" in obj]
+        if selected_roots:
+            if len(selected_roots) != len(selected):
+                self.report({"ERROR"}, "Select complete CPM root systems separately from individual child parts.")
+                return {"CANCELLED"}
+            source_text_name = str(scene.get("cpmproject_source_text", ""))
+            source_text = bpy.data.texts.get(source_text_name)
+            if source_text is None:
+                self.report({"ERROR"}, "The active CPM source configuration is unavailable.")
+                return {"CANCELLED"}
+            try:
+                source_config = json.loads(source_text.as_string())
+            except (TypeError, ValueError):
+                self.report({"ERROR"}, "The active CPM source configuration is invalid.")
+                return {"CANCELLED"}
+            elements = source_config.get("elements") if isinstance(source_config, dict) else None
+            if not isinstance(elements, list):
+                self.report({"ERROR"}, "The CPM configuration has no editable root element list.")
+                return {"CANCELLED"}
+
+            used_store_ids = set()
+            for item in scene.objects:
+                if str(item.get("cpm_import_id", "")) != active_import_id:
+                    continue
+                raw_id = item.get("cpm_store_id", item.get("cpm_root_store_id"))
+                try:
+                    used_store_ids.add(int(raw_id))
+                except (TypeError, ValueError):
+                    continue
+            next_store_id = max(used_store_ids or {5}) + 1
+            reflection = _reflection(plane.matrix_world.copy())
+            created_roots = []
+            pending_pairs = []
+            try:
+                for source_root in selected_roots:
+                    if _partner(scene, source_root):
+                        raise ValueError(source_root.name + " already belongs to a mirror pair")
+                    try:
+                        source_index = int(source_root.get("cpm_root_index", -1))
+                    except (TypeError, ValueError):
+                        source_index = -1
+                    if source_index < 0 or source_index >= len(elements):
+                        raise ValueError("Could not resolve source CPM root " + source_root.name)
+                    root_data = json.loads(json.dumps(elements[source_index]))
+                    root_children = list(source_root.children_recursive)
+                    if any(child.type != "MESH" for child in root_children):
+                        raise ValueError("Root system contains a non-mesh child that CPM cannot export: " + source_root.name)
+                    if source_root.type == "MESH" and (
+                        len(source_root.data.vertices) != 8 or len(source_root.data.polygons) != 6
+                        or any(len(poly.vertices) != 4 for poly in source_root.data.polygons)
+                    ):
+                        raise ValueError("Root proxy is not an exportable CPM cube: " + source_root.name)
+                    if any(_partner(scene, item) for item in [source_root] + root_children):
+                        raise ValueError("Every part in a selected root system must be unpaired first: " + source_root.name)
+
+                    object_map = {}
+                    source_objects = [source_root] + root_children
+                    for source_obj in source_objects:
+                        duplicate = source_obj.copy()
+                        if source_obj.data is not None:
+                            duplicate.data = source_obj.data.copy()
+                        duplicate.name = source_obj.name + "_Mirror"
+                        for constraint in list(duplicate.constraints):
+                            if constraint.name.startswith("CPM Rig: "):
+                                duplicate.constraints.remove(constraint)
+                        if hasattr(duplicate, "cpm_rig_target"):
+                            duplicate.cpm_rig_target = None
+                        for rig_key in ("cpm_rig_object", "cpm_rig_bone"):
+                            if rig_key in duplicate:
+                                del duplicate[rig_key]
+                        for collection in source_obj.users_collection:
+                            collection.objects.link(duplicate)
+                        if not source_obj.users_collection:
+                            scene.collection.objects.link(duplicate)
+                        object_map[source_obj] = duplicate
+
+                    for source_obj, duplicate in object_map.items():
+                        duplicate.parent = object_map.get(source_obj.parent, source_obj.parent)
+                        duplicate.matrix_world = reflection @ source_obj.matrix_world @ _local_geometry_reflection(source_obj)
+                        duplicate[PAIR_KEY] = source_obj.name
+                        duplicate[SOURCE_KEY] = False
+                        duplicate[PLANE_KEY] = plane.name
+                        source_obj[PAIR_KEY] = duplicate.name
+                        source_obj[SOURCE_KEY] = True
+                        source_obj[PLANE_KEY] = plane.name
+                        if source_obj.type == "MESH":
+                            duplicate["cpm_store_id"] = str(next_store_id)
+                            used_store_ids.add(next_store_id)
+                            next_store_id += 1
+                            if source_obj.data is not None:
+                                _mirror_uv_layers(source_obj, duplicate)
+                        else:
+                            duplicate["cpm_root_index"] = len(elements) + len(created_roots)
+                            duplicate["cpm_root_store_id"] = str(next_store_id)
+                            root_data["storeID"] = next_store_id
+                            used_store_ids.add(next_store_id)
+                            next_store_id += 1
+                            duplicate["cpm_source_json"] = json.dumps(root_data, separators=(",", ":"))
+                            duplicate["cpm_root_base_location"] = list(source_obj.get("cpm_root_base_location", source_obj.location))
+                            duplicate["cpm_root_base_rotation"] = list(source_obj.get("cpm_root_base_rotation", source_obj.rotation_euler))
+                    duplicate_root = object_map[source_root]
+                    duplicate_root["cpm_root_index"] = len(elements) + len(created_roots)
+                    duplicate_root["cpm_root_store_id"] = str(root_data["storeID"])
+                    duplicate_root["cpm_root_id"] = str(root_data.get("id", source_root.get("cpm_root_id", "")))
+                    duplicate_root["cpm_source_json"] = json.dumps(root_data, separators=(",", ":"))
+                    created_roots.append(root_data)
+                    pending_pairs.append((source_root, duplicate_root))
+                    pending_pairs.extend((item, object_map[item]) for item in root_children)
+
+                # Append cloned root definitions to the source config. Export's
+                # existing root-index mapping will serialize each mirrored tree.
+                source_config["elements"].extend(created_roots)
+                source_text.clear()
+                source_text.write(json.dumps(source_config, separators=(",", ":")))
+                scene["cpm_symmetry_root_pairs"] = int(scene.get("cpm_symmetry_root_pairs", 0)) + len(created_roots)
+            except Exception as exc:
+                # Do not leave a half-created hierarchy or modified source config.
+                for source_obj, duplicate in pending_pairs:
+                    source_obj.pop(PAIR_KEY, None)
+                    source_obj.pop(SOURCE_KEY, None)
+                    source_obj.pop(PLANE_KEY, None)
+                for source_obj in selected_roots:
+                    source_obj.pop(PAIR_KEY, None)
+                    source_obj.pop(SOURCE_KEY, None)
+                    source_obj.pop(PLANE_KEY, None)
+                for root_obj in list(scene.objects):
+                    if root_obj.get("cpm_import_id") == active_import_id and root_obj.get("cpm_root_index", -1) >= len(elements):
+                        if root_obj.get(SOURCE_KEY) is False:
+                            for item in [root_obj] + list(root_obj.children_recursive):
+                                bpy.data.objects.remove(item, do_unlink=True)
+                self.report({"ERROR"}, "Could not mirror CPM root system: " + str(exc)[:180])
+                return {"CANCELLED"}
+
+            bpy.ops.object.select_all(action="DESELECT")
+            for root_obj in [item[1] for item in pending_pairs if "cpm_root_index" in item[1]]:
+                root_obj.select_set(True)
+            context.view_layer.objects.active = pending_pairs[0][1]
+            scene.cpm_symmetry_enabled = True
+            self.report({"INFO"}, "Created {} mirrored CPM root system(s)".format(len(created_roots)))
+            return {"FINISHED"}
         for obj in selected:
             if (len(obj.data.vertices) != 8 or len(obj.data.polygons) != 6
                 or any(len(poly.vertices) != 4 for poly in obj.data.polygons)):
