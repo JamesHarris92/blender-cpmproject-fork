@@ -755,9 +755,13 @@ def apply_cpm_visibility_copy_frame(scene):
     def chain_visible(obj):
         current = obj
         while current is not None:
+            # CPM root "show" controls the vanilla part only. Custom child
+            # geometry remains renderable when that vanilla part is disabled.
+            is_ancestor_root = current is not obj and 'cpm_root_id' in current
             if current not in visibility_cache:
                 visibility_cache[current] = _cpm_object_visibility_value(current, scene)
-            if (not visibility_cache[current] or bool(current.get('cpm_hidden', False))):
+            if ((not is_ancestor_root and not visibility_cache[current])
+                    or bool(current.get('cpm_hidden', False))):
                 return False
             current = current.parent
         return True
