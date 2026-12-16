@@ -54,6 +54,9 @@ try:
     target_data["copyTransform"]=copy_spec
     target_cube["cpm_source_json"]=json.dumps(target_data)
     target_cube["cpm_copy_transform"]=json.dumps(copy_spec)
+    from blender_cpmproject_addon.io_scene_cpmproject import export_cpmproject
+    target_export=export_cpmproject.add_child(target_cube,{"skinSize":{"x":64,"y":64}})
+    assert target_export.get("copyTransform")==copy_spec
     assert texture_sheet_tools._sheet_images(scene).get("skin") is not None
     assert "FINISHED" in bpy.ops.minecraft.fill_cpm_uv_guide()
     uv=os.path.join(tempfile.gettempdir(),"cpm-parity-uv.png")
