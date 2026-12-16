@@ -162,10 +162,11 @@ try:
     with zipfile.ZipFile(output) as archive:
         exported = json.loads(archive.read("config.json"))
     exported_child = exported["elements"][0]["children"][0]
-    assert exported_child["offset"] == {"x": 4.0, "y": 6.0, "z": 8.0}
-    assert exported_child["pos"] == {"x": 2.0, "y": 0.0, "z": 0.0}
-    assert exported_child["size"] == {"x": 2.0, "y": 2.0, "z": 2.0}
-    assert exported_child["mcScale"] == 1.0
+    # This export occurs before root scale is applied below.
+    assert exported_child["offset"] == {"x": 2.0, "y": 3.0, "z": 4.0}
+    assert exported_child["pos"] == {"x": 1.0, "y": 0.0, "z": 0.0}
+    assert exported_child["size"] == {"x": 1.0, "y": 1.0, "z": 1.0}
+    assert exported_child["mcScale"] == 0.5
     assert "faceUV" in exported_child
 
     # ItemRenderer enum exposes CPM's eight ItemSlot values and preserves unknowns.
