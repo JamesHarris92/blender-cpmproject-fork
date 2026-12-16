@@ -373,13 +373,7 @@ class CPMCreateMirroredPair(Operator):
                         source_obj[PAIR_KEY] = duplicate.name
                         source_obj[SOURCE_KEY] = True
                         source_obj[PLANE_KEY] = plane.name
-                        if source_obj.type == "MESH":
-                            duplicate["cpm_store_id"] = str(next_store_id)
-                            used_store_ids.add(next_store_id)
-                            next_store_id += 1
-                            if source_obj.data is not None:
-                                _mirror_uv_layers(source_obj, duplicate)
-                        else:
+                        if source_obj is source_root:
                             duplicate["cpm_root_index"] = len(elements) + len(created_roots)
                             duplicate["cpm_root_store_id"] = str(next_store_id)
                             root_data["storeID"] = next_store_id
@@ -388,6 +382,14 @@ class CPMCreateMirroredPair(Operator):
                             duplicate["cpm_source_json"] = json.dumps(root_data, separators=(",", ":"))
                             duplicate["cpm_root_base_location"] = list(source_obj.get("cpm_root_base_location", source_obj.location))
                             duplicate["cpm_root_base_rotation"] = list(source_obj.get("cpm_root_base_rotation", source_obj.rotation_euler))
+                        elif source_obj.type == "MESH":
+                            duplicate["cpm_store_id"] = str(next_store_id)
+                            used_store_ids.add(next_store_id)
+                            next_store_id += 1
+                            if source_obj.data is not None:
+                                _mirror_uv_layers(source_obj, duplicate)
+                        else:
+                            raise ValueError("Unsupported object in CPM root hierarchy: " + source_obj.name)
                     duplicate_root = object_map[source_root]
                     duplicate_root["cpm_root_index"] = len(elements) + len(created_roots)
                     duplicate_root["cpm_root_store_id"] = str(root_data["storeID"])
