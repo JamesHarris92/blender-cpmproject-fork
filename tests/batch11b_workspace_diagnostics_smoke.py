@@ -167,7 +167,8 @@ try:
     assert exported_child["pos"] == {"x": 1.0, "y": 0.0, "z": 0.0}
     assert exported_child["size"] == {"x": 1.0, "y": 1.0, "z": 1.0}
     assert exported_child["mcScale"] == 0.5
-    assert "faceUV" in exported_child
+    # Per-face UVs are created by the subsequent Apply Root Scale operation.
+    assert "faceUV" not in exported_child
 
     # ItemRenderer enum exposes CPM's eight ItemSlot values and preserves unknowns.
     child_source = json.loads(child["cpm_source_json"])
