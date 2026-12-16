@@ -292,7 +292,7 @@ class CPMMoveAnimatedTextureRegion(Operator):
 
 
 class CPMOpenTextureSheetEditor(Operator):
-    bl_idname = "minecraft.open_cpm_texture_sheet"
+    bl_idname = "minecraft.open_cpm_animated_texture_sheet"
     bl_label = "Open Texture Sheet in Image Editor"
     bl_options = {"REGISTER"}
 
