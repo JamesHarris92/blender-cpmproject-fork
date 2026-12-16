@@ -284,11 +284,19 @@ class CPMAddParrots(Operator):
 class CPMConvertModelToCustom(Operator):
     bl_idname='minecraft.convert_cpm_model_to_custom'; bl_label='Convert Model to Custom'; bl_options={'REGISTER','UNDO'}
     @classmethod
-    def poll(cls,context): return any('cpm_root_index' in o for o in context.selected_objects)
+    def poll(cls,context):
+        iid=str(context.scene.get('cpm_import_id',''))
+        return any(o.get('cpm_import_id')==iid and 'cpm_root_index' in o for o in context.scene.objects)
     def execute(self,context):
         count=0; iid=str(context.scene.get('cpm_import_id',''))
-        for root in context.selected_objects:
-            if 'cpm_root_index' not in root or root.get('cpm_import_id')!=iid or root.get('cpm_model_converted_custom'): continue
+        roots=sorted((o for o in context.scene.objects
+            if o.get('cpm_import_id')==iid and 'cpm_root_index' in o),
+            key=lambda o:int(o.get('cpm_root_index',0)))
+        for root in roots:
+            if root.get('cpm_model_converted_custom') or root.hide_get(): continue
+            try: src=json.loads(root.get('cpm_source_json','{}'))
+            except (TypeError,ValueError): src={}
+            if not bool(src.get('show',True)): continue
             rid=str(root.get('cpm_root_id','')).lower()
             default=import_cpmproject.alex_model.get(rid) or import_cpmproject.cpm_root_model.get(rid)
             if not default: continue
@@ -298,13 +306,11 @@ class CPMConvertModelToCustom(Operator):
                 uv or (0,0),default.get('mcScale',0),True)
             data['mirror']=bool(default.get('mirror',False))
             child=_new_cube(root,data,tuple(context.scene.get('cpm_skin_size',(64,64))),'converted_custom')
-            child['cpm_model_converted_custom']=True; root.hide_set(True)
-            root['cpm_model_converted_custom']=True; root['cpm_root_custom_part']=True
-            try: src=json.loads(root.get('cpm_source_json','{}'))
-            except (TypeError,ValueError): src={}
+            child['cpm_model_converted_custom']=True
+            root.hide_set(True); root['cpm_model_converted_custom']=True; root['cpm_root_custom_part']=True
             src['show']=False; root['cpm_source_json']=json.dumps(src,separators=(',',':'))
             count+=1
-        self.report({'INFO'},'Converted {} vanilla root(s) to custom geometry'.format(count))
+        self.report({'INFO'},'Converted {} vanilla/root parts to custom geometry'.format(count))
         return {'FINISHED'} if count else {'CANCELLED'}
 
 class CPMNewTemplate(Operator):
