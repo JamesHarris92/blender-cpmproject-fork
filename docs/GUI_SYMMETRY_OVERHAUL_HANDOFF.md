@@ -90,9 +90,15 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `d0a12e5` Preserve mirrored child hierarchy and unique part names
 - `5adfb0e` Guard root groups and existing pairs; make driver selection unambiguous
 - `abc5b0a` Link mirrored parts into the source collection
+- `ba0e686` Move material baking into Appearance stage
+- `93d530f` Move model templates into Model stage
+- `d7abf0c` Move tags into Project Setup stage
+- `d26cf86` Move safety profiles into Validate/Export stage
 
 ## Validation status
 
 No Blender runtime test has been performed yet. CI workflow discovery for the latest commits returned no run associated with the push event; check pull-request event runs or manually run the repository's established Blender 5.3 test workflow before claiming acceptance.
 
 Latest source commit after this handoff update: `abc5b0a5f6aa095edfd2e7d72bd587c5effb2266`.
+
+Current branch tip before this documentation update: `d26cf86e6d2e1b04f21e1c965a799aa90cee01f5`.
