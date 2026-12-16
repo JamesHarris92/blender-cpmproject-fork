@@ -44,6 +44,8 @@ try:
     cube_data.update({"glow":True,"recolor":True,"singleTex":True,"extrude":True,
       "faceUV":{"up":{"sx":1,"sy":2,"ex":5,"ey":6,"rot":"0"}}})
     cube["cpm_source_json"]=json.dumps(cube_data)
+    cube["cpm_glow"]=True; cube["cpm_recolor"]=True; cube["cpm_single_tex"]=True; cube["cpm_extrude"]=True
+    cube["cpm_face_uv"]=json.dumps(cube_data["faceUV"])
     assert texture_sheet_tools._sheet_images(scene).get("skin") is not None
     assert "FINISHED" in bpy.ops.minecraft.fill_cpm_uv_guide()
     uv=os.path.join(tempfile.gettempdir(),"cpm-parity-uv.png")
