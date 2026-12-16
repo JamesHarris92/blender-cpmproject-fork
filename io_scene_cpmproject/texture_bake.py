@@ -124,10 +124,23 @@ def _merge_face_uv(source, obj, skin_size):
 
     if not obj.data.uv_layers or obj.data.uv_layers.active is None:
         raise ValueError("{} has no active UV map; bake requires UVs".format(obj.name))
-    if not element_tools._has_cpm_rectangular_uvs(obj, skin_size):
-        raise ValueError("{} has non-rectangular UVs that CPM cannot round-trip; make face UVs rectangular first".format(obj.name))
-    extracted = export_cpmproject.extract_face_uv(obj, skin_size) or {}
     existing = source.get("faceUV", {})
+    # Imported CPM UVs are authoritative source data. If the Blender UV map
+    # still matches its import baseline, retain it rather than rejecting a
+    # valid imported layout using the stricter editable-UV heuristic.
+    baseline = obj.get("cpm_uv_baseline", "")
+    if baseline:
+        try:
+            original_uv = json.loads(baseline)
+            current_uv = [[round(float(value), 8) for value in loop.uv]
+                          for loop in obj.data.uv_layers.active.data]
+            if current_uv == original_uv:
+                return dict(existing) if isinstance(existing, dict) else {}
+        except (TypeError, ValueError, ReferenceError):
+            pass
+    if not element_tools._has_cpm_rectangular_uvs(obj, skin_size):
+        raise ValueError("{} has non-rectangular edited UVs that CPM cannot round-trip; make face UVs rectangular first".format(obj.name))
+    extracted = export_cpmproject.extract_face_uv(obj, skin_size) or {}
     if existing is None:
         existing = {}
     if not isinstance(existing, dict):
@@ -225,6 +238,7 @@ class CPMBakeMaterialsToSkin(Operator):
         }
         color_image = None
         alpha_image = None
+        alpha_image_name = None
         base_material = None
         committed = False
 
@@ -259,6 +273,7 @@ class CPMBakeMaterialsToSkin(Operator):
             alpha_image = bpy.data.images.new(
                 "CPM_Bake_Alpha_Temp", width=width, height=height,
                 alpha=True, float_buffer=True)
+            alpha_image_name = alpha_image.name
             new_images.append(alpha_image)
             _copy_alpha_to_temp_image(color_image, alpha_image)
 
@@ -420,12 +435,25 @@ class CPMBakeMaterialsToSkin(Operator):
             for material in list(temp_materials):
                 if material.users == 0:
                     bpy.data.materials.remove(material)
+            # Removed Blender datablocks invalidate their RNA wrappers. Resolve
+            # temporary images by saved names rather than dereferencing wrappers.
+            if alpha_image_name is None:
+                try:
+                    alpha_image_name = alpha_image.name if alpha_image is not None else None
+                except ReferenceError:
+                    pass
             if not committed:
                 for image in new_images:
-                    if image is not None and image.name in bpy.data.images and image.users == 0:
-                        bpy.data.images.remove(image)
-            if alpha_image is not None and alpha_image.name in bpy.data.images and alpha_image.users == 0:
-                bpy.data.images.remove(alpha_image)
+                    try:
+                        image_name = image.name if image is not None else None
+                    except ReferenceError:
+                        image_name = None
+                    candidate = bpy.data.images.get(image_name) if image_name else None
+                    if candidate is not None and candidate.users == 0:
+                        bpy.data.images.remove(candidate)
+            alpha_candidate = bpy.data.images.get(alpha_image_name) if alpha_image_name else None
+            if alpha_candidate is not None and alpha_candidate.users == 0:
+                bpy.data.images.remove(alpha_candidate)
             scene.render.engine = old_engine
             for key, value in bake_props.items():
                 setattr(bake, key, value)
