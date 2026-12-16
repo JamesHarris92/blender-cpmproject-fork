@@ -1,5 +1,5 @@
 """CPM 0.6.28 parity operations: roots, generators, templates, UV and exports."""
-import bpy, json, math, os, base64
+import bpy, json, math, os, base64, struct
 from bpy.types import Operator
 from bpy.props import EnumProperty, StringProperty
 from . import import_cpmproject
@@ -141,7 +141,7 @@ def _native_model_bytes(scene):
             if child_data is not None: data['children'].append(child_data)
         root_data[root]=data
 
-    cube_records=[]; root_parts=[]; render_effects=[]; next_id=10
+    cube_records=[]; root_parts=[]; render_effects=[]; copy_specs=[]; store_to_id={}; next_id=10
     root_parent={}
     slot_ids={'left_hand':0,'right_hand':1,'head':2,'any_slot':3,'tool_slot':4,
               'left_shoulder':5,'right_shoulder':6,'api_slot':7}
@@ -149,6 +149,10 @@ def _native_model_bytes(scene):
         nonlocal next_id
         cid=next_id; next_id+=1
         cube_records.append((cid,_cube_payload(data,parent_id)))
+        if 'storeID' in data:
+            try: store_to_id[int(data['storeID'])]=cid
+            except (TypeError,ValueError): pass
+        if isinstance(data.get('copyTransform'),dict): copy_specs.append((cid,data['copyTransform']))
         slot=str(data.get('itemRenderer','')).lower()
         if slot:
             if slot not in slot_ids: raise ValueError("Unsupported CPM item-renderer slot: "+slot)
@@ -190,6 +194,18 @@ def _native_model_bytes(scene):
             root_parts.append(_block(22,_root_info(root,None,data)))
         for child in data.get('children',[]) if isinstance(data.get('children',[]),list) else []:
             if isinstance(child,dict): emit_node(child,root_parent[root])
+    for to_id,spec in copy_specs:
+        try: from_id=store_to_id[int(spec.get('storeID'))]
+        except (KeyError,TypeError,ValueError):
+            raise ValueError("CPM copyTransform references a missing source storeID")
+        flags=0
+        for bit,key in enumerate(('px','py','pz','rx','ry','rz','sx','sy','sz','cv','r','additive')):
+            if bool(spec.get(key,False)): flags|=1<<bit
+        multiply=float(spec.get('multiply',1.0) or 1.0)
+        if abs(multiply-1.0)>0.01: flags|=1<<14
+        payload=bytearray((14,)); payload.extend(_varint(from_id)); payload.extend(_varint(to_id)); payload.extend(_varint(flags))
+        if flags&(1<<14): payload.extend(struct.pack('>f',multiply))
+        render_effects.append(_block(8,bytes(payload)))
     cube_records.sort(key=lambda item:item[0])
     if cube_records:
         cube_payload=_varint(len(cube_records))+b''.join(payload for _,payload in cube_records)
