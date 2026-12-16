@@ -121,7 +121,9 @@ class CPMStudioHomePanel(Panel):
             box.label(text="CPM animation ultimately stores per-part transforms.")
             box.label(text="A Blender rig will be an authoring control layer,")
             box.label(text="with supported motion baked into CPM part transforms.")
-            box.label(text="Automatic and custom rig builders are planned next.")
+            box.operator("minecraft.generate_cpm_rig", text="Generate Rig from Model", icon="ARMATURE_DATA")
+            box.operator("minecraft.create_cpm_custom_rig", text="Create Custom Rig", icon="BONE_DATA")
+            box.label(text="Use the Rig Builder panel for bone assignment and rig links.")
 
         elif section == "ANIM":
             box = layout.box()
