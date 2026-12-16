@@ -715,8 +715,6 @@ def add_child(child_obj, data, depth=0):
         rotated_delta = child_obj.rotation_euler.to_matrix() @ center_delta
         # Blender mesh axes are CPM X, -CPM Z, CPM Y.
         cpm_delta = [float(rotated_delta.x), float(rotated_delta.z), -float(rotated_delta.y)]
-        original_size = child_data_size = None
-        # Source JSON is loaded immediately below; size is applied after it.
 
     if any(mod.show_viewport for mod in child_obj.modifiers):
         raise ValueError('Apply or disable modifiers before CPM export: ' + child_obj.name)
