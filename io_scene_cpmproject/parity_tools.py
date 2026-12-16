@@ -363,7 +363,7 @@ class CPMConvertModelToCustom(Operator):
             data['mirror']=bool(default.get('mirror',False))
             child=_new_cube(root,data,tuple(context.scene.get('cpm_skin_size',(64,64))),'converted_custom')
             child['cpm_model_converted_custom']=True
-            root.hide_set(True); root['cpm_model_converted_custom']=True; root['cpm_root_custom_part']=True
+            root.hide_set(True); root['cpm_model_converted_custom_root']=True
             src['show']=False; root['cpm_source_json']=json.dumps(src,separators=(',',':'))
             count+=1
         self.report({'INFO'},'Converted {} vanilla/root parts to custom geometry'.format(count))
