@@ -14,6 +14,61 @@ SECTIONS = (
 )
 
 
+
+class CPMStudioStagePanel(Panel):
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "CPM Studio"
+    bl_parent_id = "VIEW3D_PT_cpm_studio_home"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text=self.stage_help, icon=self.stage_icon)
+
+
+class CPMStudioStartStage(CPMStudioStagePanel):
+    bl_label = "1 · Project Setup"
+    bl_idname = "VIEW3D_PT_cpm_studio_start"
+    stage_help = "Create, open, save and configure a CPM project."
+    stage_icon = "FILE_FOLDER"
+
+
+class CPMStudioModelStage(CPMStudioStagePanel):
+    bl_label = "2 · Model Structure"
+    bl_idname = "VIEW3D_PT_cpm_studio_model"
+    stage_help = "Build parts, edit pivots and organize the model tree."
+    stage_icon = "OUTLINER"
+
+
+class CPMStudioAppearanceStage(CPMStudioStagePanel):
+    bl_label = "3 · Appearance"
+    bl_idname = "VIEW3D_PT_cpm_studio_appearance"
+    stage_help = "Paint skins, edit UVs and configure animated textures."
+    stage_icon = "IMAGE_DATA"
+
+
+class CPMStudioRigStage(CPMStudioStagePanel):
+    bl_label = "4 · Rigging"
+    bl_idname = "VIEW3D_PT_cpm_studio_rigging"
+    stage_help = "Prepare a rig for authoring CPM-compatible movement."
+    stage_icon = "ARMATURE_DATA"
+
+
+class CPMStudioAnimationStage(CPMStudioStagePanel):
+    bl_label = "5 · Animation"
+    bl_idname = "VIEW3D_PT_cpm_studio_animation"
+    stage_help = "Author, preview and bake CPM animation clips."
+    stage_icon = "ACTION"
+
+
+class CPMStudioExportStage(CPMStudioStagePanel):
+    bl_label = "6 · Validate and Export"
+    bl_idname = "VIEW3D_PT_cpm_studio_export"
+    stage_help = "Run compatibility checks before exporting."
+    stage_icon = "EXPORT"
+
+
 class CPMStudioHomePanel(Panel):
     bl_label = "CPM Studio"
     bl_idname = "VIEW3D_PT_cpm_studio_home"
@@ -84,7 +139,7 @@ class CPMStudioHomePanel(Panel):
             box.operator("minecraft.export_cpmproject", text="Export CPM Project", icon="EXPORT")
 
 
-CLASSES = (CPMStudioHomePanel,)
+CLASSES = (CPMStudioHomePanel, CPMStudioStartStage, CPMStudioModelStage, CPMStudioAppearanceStage, CPMStudioRigStage, CPMStudioAnimationStage, CPMStudioExportStage)
 
 
 def register():
