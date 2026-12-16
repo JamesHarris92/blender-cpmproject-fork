@@ -615,6 +615,7 @@ class CPMAddCubeElement(Operator):
             cube['cpm_extrude'] = False
             cube['cpm_locked'] = False
             cube['cpm_mesh_baseline'] = import_cpmproject._cpm_mesh_signature(cube.data)
+            cube['cpm_box_vertex_signs'] = import_cpmproject._cpm_box_corner_signs(cube.data)
             cube['cpm_face_topology_baseline'] = json.dumps(
                 [list(poly.vertices) for poly in cube.data.polygons], separators=(',', ':'))
             cube['cpm_import_location'] = list(cube.location)
