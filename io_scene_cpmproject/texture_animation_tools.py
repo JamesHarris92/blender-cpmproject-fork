@@ -392,4 +392,8 @@ def unregister():
         if hasattr(bpy.types.Scene, name):
             delattr(bpy.types.Scene, name)
     for cls in reversed(CLASSES):
-        bpy.utils.unregister_class(cls)
+        if hasattr(cls, "bl_rna"):
+            try:
+                bpy.utils.unregister_class(cls)
+            except RuntimeError:
+                pass
