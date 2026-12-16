@@ -26,6 +26,15 @@ Blender's existing panels remain available during the transition. The new worksp
 - Explains the CPM part hierarchy and current animation/export boundary.
 - Existing legacy panels remain registered.
 
+### Rigging foundation
+- Added `rig_tools.py`.
+- Automatic rig generation creates a Blender bone for each CPM root/child object and mirrors the existing parent hierarchy.
+- CPM parts are linked to their bones using Child Of constraints with inverse matrices intended to preserve their rest transforms.
+- Custom rig creation provides an empty armature; selected CPM parts can be assigned to a chosen bone.
+- A first rig-to-CPM bake operator samples the active rig Action over the selected CPM animation's frame count, creates per-element Blender Actions, and inserts missing storeID components into the selected animation document.
+- The bake writes transforms through the existing action/export pipeline; it does not export arbitrary skin deformation, IK solver metadata, or Blender constraints.
+- Rig generation, constraints, custom assignment, and bake have not yet been Blender-runtime tested. Parent/child constraint behavior and coordinate conversion require Blender 5.3 regression validation before acceptance.
+
 ### Symmetry foundation
 - Added `symmetry_tools.py`.
 - Adds movable/rotatable Empty-based mirror planes. The plane's local X axis is its normal.
@@ -102,6 +111,15 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `938f75d` Add saved plane list and independent per-plane toggles
 - `b30f5fd` Respect per-plane switches for UV synchronization and scope plane list to scene
 - `9e8dfe7` Resynchronize linked parts when master or individual plane symmetry is re-enabled
+- `94948e1` Add automatic and custom CPM rig builders
+- `ec425b7` Fix rig bone references across Blender mode changes and initialize armature transform
+- `2f4e9d6` Register automatic and custom CPM rig tools
+- `6ff18ac` Expose automatic and custom rig creation in guided workflow
+- `19344c2` Add rig-to-CPM animation bake operator
+- `862c0fb` Correct evaluated parent sampling and rig bake rest-transform baselines
+- `657fcef` Mirror cuboid transforms without negative scale and map UVs to reflected faces
+- `546f256` Initialize mirrored UV face mapping when creating paired parts
+- `88098d6` Fix UV update handler and apply scale-safe mirror transform consistently
 
 ## Validation status
 
@@ -116,3 +134,5 @@ Current source commits after this documentation update: `478ee3ebfcf49e8d8041a94
 Latest source commit: `b30f5fd88c10eba35fd8cf2550c82fd50b792658`.
 
 Latest symmetry implementation commit: `9e8dfe76b739265dc29c302839ef38ee4ffdff43`.
+
+Latest rigging/symmetry commits are recorded above; this branch remains an unvalidated draft pending Blender 5.3 runtime testing.
