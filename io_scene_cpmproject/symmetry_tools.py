@@ -301,6 +301,7 @@ class CPMCreateMirroredPair(Operator):
             target = source.copy()
             if source.data is not None:
                 target.data = source.data.copy()
+                _mirror_uv_layers(source, target)
             target.name = source.name + "_Mirror"
             if source.users_collection:
                 source.users_collection[0].objects.link(target)
