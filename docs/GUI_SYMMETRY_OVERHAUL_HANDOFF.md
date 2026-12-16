@@ -32,6 +32,7 @@ Blender's existing panels remain available during the transition. The new worksp
 - Presets: vertical YZ, vertical XZ, horizontal XY, diagonal 45°, and custom orientation.
 - Plane can be locked against accidental viewport selection or unlocked for free movement and rotation.
 - Scene-level master symmetry toggle. Turning it off pauses synchronization without deleting geometry or pair links.
+- Multiple saved planes can coexist in one scene, each with its own enabled toggle; new pairs use the active plane and existing pairs remain assigned to their original plane.
 - Create Mirrored Part Pair duplicates selected active-project CPM child cube parts across the active plane and records a persistent partner relationship.
 - Transform edits on the designated driver side synchronize to the partner while symmetry is enabled.
 - User can designate either side as the driver, detach the pair, or disable the master toggle for asymmetrical work.
@@ -45,7 +46,7 @@ Blender's existing panels remain available during the transition. The new worksp
 - CPM custom-property synchronization covers supported `cpm_*` fields but excludes identity, root indexing, names, and baseline metadata.
 - Driver selection is explicit: choose which side drives the pair before editing that side.
 - The mirrored duplicate operation is currently explicit; automatic interception of every new-part operation is a later integration step.
-- Multiple simultaneous mirror planes and multi-plane symmetry combinations are not implemented yet.
+- A single pair is assigned to one plane at a time; compound multi-plane mirroring of the same source part is not implemented yet.
 - Preset and custom planes are editable Empty objects; moving/rotating the active plane changes the plane used by new mirrored pairs. Existing pairs use the plane named in their stored relationship.
 - Rig generation and rig-to-CPM animation baking are not implemented by this branch yet.
 - No Blender runtime/GUI test has been completed for these commits. Do not claim desktop or Android acceptance based on source commits alone.
@@ -97,6 +98,8 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `d26cf86` Move safety profiles into Validate/Export stage
 - `478ee3e` Restrict mirror-pair creation to active-project CPM child cubes
 - `487ba6a` Add lock and unlock control for movable symmetry planes
+- `938f75d` Add saved plane list and independent per-plane toggles
+- `b30f5fd` Respect per-plane switches for UV synchronization and scope plane list to scene
 
 ## Validation status
 
@@ -107,3 +110,5 @@ Latest source commit after this handoff update: `abc5b0a5f6aa095edfd2e7d72bd587c
 Current branch tip before this documentation update: `d26cf86e6d2e1b04f21e1c965a799aa90cee01f5`.
 
 Current source commits after this documentation update: `478ee3ebfcf49e8d8041a94d9d08d2d0d493696d`, `487ba6a2a86c68cadf8d3d5221af513adf631fa9`.
+
+Latest source commit: `b30f5fd88c10eba35fd8cf2550c82fd50b792658`.
