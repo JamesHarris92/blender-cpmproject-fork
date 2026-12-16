@@ -228,8 +228,12 @@ try:
     assert abs(float(child["cpm_mc_scale"]) - 1.0) < 1e-5
     assert list(child["cpm_import_location"]) == [4.0, 8.0, -6.0]
     root.scale = (2.0, 1.0, 1.0)
-    result = bpy.ops.minecraft.apply_cpm_root_scale("EXEC_DEFAULT")
-    assert "CANCELLED" in result
+    try:
+        result = bpy.ops.minecraft.apply_cpm_root_scale("EXEC_DEFAULT")
+        assert "CANCELLED" in result
+    except RuntimeError as exc:
+        # Blender 5.3 raises when an operator reports ERROR and returns CANCELLED.
+        assert "Only uniform CPM root scaling" in str(exc), exc
     assert tuple(float(value) for value in root.scale) == (2.0, 1.0, 1.0)
     root.scale = (1.0, 1.0, 1.0)
 
