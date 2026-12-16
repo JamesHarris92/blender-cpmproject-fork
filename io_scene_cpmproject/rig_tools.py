@@ -441,28 +441,40 @@ class CPMBakeRigToAnimation(Operator):
         original_frame = scene.frame_current
         original_subframe = scene.frame_subframe
         samples = {obj.name: [] for obj, _store_id in targets}
+        source_track_states = []
+        for obj, _store_id in targets:
+            if obj.animation_data is None:
+                continue
+            for track in obj.animation_data.nla_tracks:
+                if any(strip.action and strip.action.get("cpm_animation_file") == animation_path
+                       for strip in track.strips):
+                    source_track_states.append((track, bool(track.mute)))
+                    track.mute = True
 
-        for index in range(len(frames)):
-            ratio = 0.0 if len(frames) <= 1 else index / float(len(frames) - 1)
-            rig_frame = rig_start + (rig_end - rig_start) * ratio
-            whole = int(math.floor(rig_frame))
-            scene.frame_set(whole, subframe=rig_frame - whole)
-            depsgraph = context.evaluated_depsgraph_get()
-            for obj, _store_id in targets:
-                evaluated = obj.evaluated_get(depsgraph)
-                local_matrix = evaluated.matrix_world.copy()
-                if evaluated.parent:
-                    parent_evaluated = obj.parent.evaluated_get(depsgraph)
-                    parent_matrix = parent_evaluated.matrix_world.copy()
-                    local_matrix = evaluated.matrix_parent_inverse.inverted_safe() @ parent_matrix.inverted_safe() @ local_matrix
-                location, rotation, scale = local_matrix.decompose()
-                euler = rotation.to_euler("XYZ")
-                samples[obj.name].append((
-                    1.0 if len(frames) <= 1 else 1.0 + (cpm_end - 1.0) * ratio,
-                    tuple(location), tuple(euler), tuple(scale),
-                ))
-
-        scene.frame_set(original_frame, subframe=original_subframe)
+        try:
+            for index in range(len(frames)):
+                ratio = 0.0 if len(frames) <= 1 else index / float(len(frames) - 1)
+                rig_frame = rig_start + (rig_end - rig_start) * ratio
+                whole = int(math.floor(rig_frame))
+                scene.frame_set(whole, subframe=rig_frame - whole)
+                depsgraph = context.evaluated_depsgraph_get()
+                for obj, _store_id in targets:
+                    evaluated = obj.evaluated_get(depsgraph)
+                    local_matrix = evaluated.matrix_world.copy()
+                    if evaluated.parent:
+                        parent_evaluated = obj.parent.evaluated_get(depsgraph)
+                        parent_matrix = parent_evaluated.matrix_world.copy()
+                        local_matrix = evaluated.matrix_parent_inverse.inverted_safe() @ parent_matrix.inverted_safe() @ local_matrix
+                    location, rotation, scale = local_matrix.decompose()
+                    euler = rotation.to_euler("XYZ")
+                    samples[obj.name].append((
+                        1.0 if len(frames) <= 1 else 1.0 + (cpm_end - 1.0) * ratio,
+                        tuple(location), tuple(euler), tuple(scale),
+                    ))
+        finally:
+            scene.frame_set(original_frame, subframe=original_subframe)
+            for track, muted in source_track_states:
+                track.mute = muted
         baked_count = 0
         for obj, store_id in targets:
             # Bake relative to the model's current rest transform, including
