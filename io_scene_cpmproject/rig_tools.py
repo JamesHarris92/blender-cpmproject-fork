@@ -655,6 +655,7 @@ class CPMConvertAnimationToRig(Operator):
 
         targets = []
         relevant_tracks = []
+        disabled_constraints = []
         for obj in scene.objects:
             if str(obj.get("cpm_import_id", "")) != import_id:
                 continue
@@ -664,18 +665,25 @@ class CPMConvertAnimationToRig(Operator):
             animation_data = obj.animation_data
             if animation_data is None:
                 continue
+            has_clip = False
             for track in animation_data.nla_tracks:
                 if any(strip.action and strip.action.get("cpm_animation_file") == animation_path
                        for strip in track.strips):
                     relevant_tracks.append((track, bool(track.mute)))
                     track.mute = False
-                    for strip in track.strips:
-                        if strip.action and strip.action.get("cpm_animation_file") == animation_path:
-                            targets.append((obj, bone_name))
-                            break
-        # De-duplicate objects if an NLA track contains multiple matching strips.
-        targets = list({obj.name: (obj, bone) for obj, bone in targets}.values())
+                    has_clip = True
+            if has_clip:
+                targets.append((obj, bone_name))
+            for constraint in obj.constraints:
+                if constraint.type == "CHILD_OF" and constraint.target == rig:
+                    disabled_constraints.append((constraint, bool(constraint.mute)))
+                    constraint.mute = True
+
         if not targets:
+            for track, muted in relevant_tracks:
+                track.mute = muted
+            for constraint, muted in disabled_constraints:
+                constraint.mute = muted
             self.report({"ERROR"}, "No imported CPM animation tracks match rigged parts")
             return {"CANCELLED"}
 
@@ -688,8 +696,10 @@ class CPMConvertAnimationToRig(Operator):
                     if strip.action and strip.action.get("cpm_animation_file") == animation_path:
                         ranges.append((float(strip.frame_start), float(strip.frame_end)))
         if not ranges:
-            for track, _muted in relevant_tracks:
-                track.mute = True
+            for track, muted in relevant_tracks:
+                track.mute = muted
+            for constraint, muted in disabled_constraints:
+                constraint.mute = muted
             self.report({"ERROR"}, "The selected CPM animation has no active frame range")
             return {"CANCELLED"}
 
@@ -699,8 +709,25 @@ class CPMConvertAnimationToRig(Operator):
         original_subframe = scene.frame_subframe
         old_action = rig.animation_data.action if rig.animation_data else None
         old_slot = getattr(rig.animation_data, "action_slot", None) if rig.animation_data else None
+        samples = {obj.name: {} for obj, _bone in targets}
         action = None
+
         try:
+            # First sample the source CPM object Actions with rig constraints muted.
+            # This prevents the current rig pose from feeding back into the source.
+            for frame in range(start, end + 1):
+                scene.frame_set(frame)
+                context.view_layer.update()
+                depsgraph = context.evaluated_depsgraph_get()
+                for obj, bone_name in targets:
+                    evaluated = obj.evaluated_get(depsgraph)
+                    samples[obj.name][frame] = rig.matrix_world.inverted_safe() @ evaluated.matrix_world
+
+            for track, muted in relevant_tracks:
+                track.mute = muted
+            for constraint, muted in disabled_constraints:
+                constraint.mute = muted
+
             if rig.animation_data is None:
                 rig.animation_data_create()
             action = bpy.data.actions.new(("CPM_Rig_" + animation_path.replace("/", "_").replace(".json", ""))[:63])
@@ -710,18 +737,15 @@ class CPMConvertAnimationToRig(Operator):
             slot = action.slots.new("OBJECT", rig.name[:60])
             rig.animation_data.action = action
             rig.animation_data.action_slot = slot
-
             rig.rotation_mode = "QUATERNION"
+
             for frame in range(start, end + 1):
                 scene.frame_set(frame)
-                depsgraph = context.evaluated_depsgraph_get()
                 for obj, bone_name in targets:
                     pose_bone = rig.pose.bones.get(bone_name)
                     if pose_bone is None:
                         continue
-                    evaluated = obj.evaluated_get(depsgraph)
-                    armature_space = rig.matrix_world.inverted_safe() @ evaluated.matrix_world
-                    pose_bone.matrix = armature_space
+                    pose_bone.matrix = samples[obj.name][frame]
                     pose_bone.rotation_mode = "QUATERNION"
                     pose_bone.keyframe_insert(data_path="location", frame=frame, group=bone_name)
                     pose_bone.keyframe_insert(data_path="rotation_quaternion", frame=frame, group=bone_name)
@@ -729,15 +753,13 @@ class CPMConvertAnimationToRig(Operator):
 
             action["cpm_rig_action_frame_start"] = start
             action["cpm_rig_action_frame_end"] = end
-            # Keep the original per-part animation data in the project, but mute
-            # those tracks so the new rig Action is the sole playback driver.
-            for track, _muted in relevant_tracks:
-                track.mute = True
             scene.frame_set(original_frame, subframe=original_subframe)
             context.view_layer.update()
         except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
             for track, muted in relevant_tracks:
                 track.mute = muted
+            for constraint, muted in disabled_constraints:
+                constraint.mute = muted
             if rig.animation_data:
                 rig.animation_data.action = old_action
                 if old_slot is not None:
