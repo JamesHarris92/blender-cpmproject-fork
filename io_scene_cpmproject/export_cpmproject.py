@@ -1418,7 +1418,7 @@ def load(context,
                     root_mesh_baseline = root_object.get('cpm_mesh_baseline', '')
                     if root_mesh_baseline and root_mesh_baseline != _cpm_mesh_signature(root_object.data):
                         raise ValueError('Root proxy mesh edits are not yet exportable for CPM element: ' + root_object.name)
-                root_visible = not root_object.hide_get()
+                root_visible = not root_object.hide_get() and not bool(root_object.hide_viewport)
                 if 'show' in element or not root_visible:
                     element['show'] = root_visible
                 base_rotation = root_object.get('cpm_root_base_rotation')
