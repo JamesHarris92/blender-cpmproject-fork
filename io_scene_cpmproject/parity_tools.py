@@ -200,7 +200,8 @@ def _native_model_bytes(scene):
             raise ValueError("CPM copyTransform references a missing source storeID")
         flags=0
         for bit,key in enumerate(('px','py','pz','rx','ry','rz','sx','sy','sz','cv','r','additive')):
-            if bool(spec.get(key,False)): flags|=1<<bit
+            value=spec.get('color',False) if key=='r' and 'r' not in spec else spec.get(key,False)
+            if bool(value): flags|=1<<bit
         multiply=float(spec.get('multiply',1.0) or 1.0)
         if abs(multiply-1.0)>0.01: flags|=1<<14
         payload=bytearray((14,)); payload.extend(_varint(from_id)); payload.extend(_varint(to_id)); payload.extend(_varint(flags))
