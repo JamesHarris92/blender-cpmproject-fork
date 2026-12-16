@@ -32,7 +32,11 @@ try:
     head.select_set(True); bpy.context.view_layer.objects.active=head
     assert "FINISHED" in bpy.ops.minecraft.convert_cpm_model_to_custom()
     assert head.hide_get() and any(c.get("cpm_model_converted_custom") for c in head.children)
+    assert len([r for r in roots if r.get("cpm_model_converted_custom")])==18
+    assert all(r.hide_get() for r in roots)
     head.hide_set(False)
+    for o in bpy.context.selected_objects: o.select_set(False)
+    head.select_set(True); bpy.context.view_layer.objects.active=head
     assert "FINISHED" in bpy.ops.minecraft.add_cpm_cube_element(name="Parity Cube",size_x=2,size_y=3,size_z=1)
     cube=bpy.context.view_layer.objects.active
     assert cube and cube.get("cpm_source_json")
