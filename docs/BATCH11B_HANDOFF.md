@@ -244,3 +244,40 @@ This is a Batch 11B checkpoint, not 1.0 parity.
 - Death Claw import/export was verified, but a second full Death Claw import in the same process was not completed; do not treat that as a verified fresh-project round-trip yet.
 
 This fixes the concrete Blender 5.3 registration blocker. It does not close the remaining Batch 11B or overall 1.0 parity work.
+
+
+## Final batch / 1.0 verification pass — 2026-12-16
+
+### Runtime defects found and fixed
+- Material baking called `texture_sheet_tools._texture_settings(scene)` after the helper had been extended to require the project config argument. It now passes an empty config object; the scene's imported `cpm_texture_settings` remains the authoritative per-sheet settings source.
+- The material-bake rejection smoke now handles Blender 5.3's behavior of raising `RuntimeError` when an operator reports an ERROR and returns CANCELLED.
+- The texture-grid aspect-ratio regression fixture previously used a 64x32 grid against a 128x64 image, which is a valid matching ratio. It now uses 64x64 to exercise the intended rejection path and asserts the invalid grid remains unchanged.
+
+Commits:
+- Source fix: `c03f1832ba1b90ceee56a1a9ed2e5dae45d71fc6`
+- Material-bake test fix: `dabf2383f931ee06a755680d7937786a85470e5a`
+- Aspect-ratio fixture correction: `ff08d030e5b66ee9ff5aa453e8b92aeb263972a7`
+- Invalid-grid unchanged-state assertion correction: `abd49a1069b59f7bff221e85de8c0022909c063c`
+
+### Blender 5.3.0 local runtime results
+Using the supplied Blender 5.3.0 binary and the branch package with the material-bake source fix:
+- Material bake: PASS. Animated-skin rejection leaves the original material and scene image references intact; successful Cycles bake creates a 64x64 RGBA skin, preserves partial alpha, updates CPM texture/faceUV data, retains the original material backup, and restores the render engine.
+- Texture sheets/UV: PASS. Custom logical grids, invalid aspect rejection, 8192px limit, CPM-pixel UV offsets, box U/V/mirror editing, per-face UV edit/rotation/Auto UV/delete/copy, and protection of existing faceUV overrides.
+- Model tree/diagnostics: PASS. Synthetic hierarchy selection and diagnostics report generation completed with no unexpected errors.
+- Description/icon: PASS. Description metadata and unknown fields survive edits/export; 256x256 icon replacement/edit/removal and invalid-size rejection work.
+- Safety profiles/keymaps: PASS. Custom profile create/edit/remove and all nine keymaps register and unregister.
+- Animated texture regions: PASS on the prior exact-package run; skin/cape region authoring, unknown-field preservation, preview toggle, export and synthetic re-import completed.
+- Death Claw: import 173 objects; export 150,566 bytes; ZIP integrity clean with 76 entries. A fresh import of that export also completed with 173 objects in the same Blender process. This confirms the earlier apparent re-import hang was slow animation serialization/import work, not a deadlock; no full semantic-diff claim is made from this run.
+
+### Automated CI status
+- Python syntax/package job passes.
+- The Blender 5.3 CI job now downloads Blender successfully; previous failures were genuine test-fixture defects described above. The run for `abd49a1069b59f7bff221e85de8c0022909c063c` is the current full-suite run and must be checked before declaring the final package accepted.
+
+### Remaining 1.0 boundaries
+- Blender-native painting uses Blender's Image Editor paint workflow; it is not a clone of CPM's bespoke brush UI.
+- Arbitrary mesh topology is rejected because CPM model elements serialize as supported cube geometry; rotated/scaled pivot editing and arbitrary untracked parent scale remain guarded.
+- Continuous Minecraft runtime arbitration/rendering (property/command effects, priority/mustFinish sequencing, held items/effects/parrots) remains a preview approximation or external CPM runtime check.
+- Live remote template fetch and embedded template texture preview remain separate verification/preview limitations.
+- Android device usability/performance remains the user's device-side test and is not inferred from desktop Blender 5.3 tests.
+
+This is a final-batch verification checkpoint, not yet the 1.0 release declaration. Close the remaining release gates and recheck CI before tagging/package delivery.
