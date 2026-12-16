@@ -133,9 +133,13 @@ try:
     # Per-face UV data is protected unless the user explicitly replaces it.
     box_source["faceUV"] = {"north": {"sx": 0, "sy": 0, "ex": 1, "ey": 1, "rot": 0}}
     box_obj["cpm_source_json"] = json.dumps(box_source)
-    result = bpy.ops.minecraft.edit_cpm_box_uv(
-        "EXEC_DEFAULT", u=4, v=5, mirror=False)
-    assert "CANCELLED" in result
+    try:
+        result = bpy.ops.minecraft.edit_cpm_box_uv(
+            "EXEC_DEFAULT", u=4, v=5, mirror=False)
+        assert "CANCELLED" in result
+    except RuntimeError as exc:
+        # Blender 5.3 raises when an operator reports ERROR and returns CANCELLED.
+        assert "per-face UV overrides" in str(exc), exc
     result = bpy.ops.minecraft.edit_cpm_box_uv(
         "EXEC_DEFAULT", u=4, v=5, mirror=False, replace_face_uv=True)
     assert "FINISHED" in result, result
