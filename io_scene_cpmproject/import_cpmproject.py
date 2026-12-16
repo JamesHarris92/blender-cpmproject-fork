@@ -79,6 +79,24 @@ def _cpm_mesh_signature(mesh):
     return hashlib.sha256(json.dumps(payload, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
+
+
+def _cpm_box_corner_signs(mesh):
+    """Record each original CPM cube vertex's low/high side in local mesh axes."""
+    if len(mesh.vertices) != 8:
+        return ""
+    bounds = [
+        ((min(float(v.co[axis]) for v in mesh.vertices)
+          + max(float(v.co[axis]) for v in mesh.vertices)) * 0.5)
+        for axis in range(3)
+    ]
+    signs = [[1 if float(vertex.co[axis]) >= bounds[axis] else -1
+              for axis in range(3)] for vertex in mesh.vertices]
+    if len({tuple(item) for item in signs}) != 8:
+        return ""
+    return json.dumps(signs, separators=(",", ":"))
+
+
 def vec3_div(vec3, num):
     return [vec3[0] / num, vec3[1] / num, vec3[2] / num]
 
@@ -1384,6 +1402,8 @@ def load(context,
             cube['cpm_import_id'] = import_id
             if cube.type == 'MESH':
                 cube['cpm_mesh_baseline'] = _cpm_mesh_signature(cube.data)
+        cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
+                cube['cpm_box_vertex_signs'] = _cpm_box_corner_signs(cube.data)
             cube['cpm_root_index'] = root_index
             cube['cpm_root_base_location'] = list(cube.location)
             cube['cpm_root_base_rotation'] = list(cube.rotation_euler)
