@@ -31,7 +31,8 @@ Blender's existing panels remain available during the transition. The new worksp
 - Adds movable/rotatable Empty-based mirror planes. The plane's local X axis is its normal.
 - Presets: vertical YZ, vertical XZ, horizontal XY, diagonal 45°, and custom orientation.
 - Plane can be locked against accidental viewport selection or unlocked for free movement and rotation.
-- Scene-level master symmetry toggle. Turning it off pauses synchronization without deleting geometry or pair links.
+- Scene-level master symmetry toggle. Turning it off pauses synchronization without deleting geometry or pair links; turning it back on immediately reconciles linked partners from their current driver.
+- Re-enabling an individual plane also immediately reconciles the pairs assigned to it.
 - Multiple saved planes can coexist in one scene, each with its own enabled toggle; new pairs use the active plane and existing pairs remain assigned to their original plane.
 - Create Mirrored Part Pair duplicates selected active-project CPM child cube parts across the active plane and records a persistent partner relationship.
 - Transform edits on the designated driver side synchronize to the partner while symmetry is enabled.
@@ -100,6 +101,7 @@ The CPM editor's major stages (Model, Texture, Animation), hierarchy tree, conte
 - `487ba6a` Add lock and unlock control for movable symmetry planes
 - `938f75d` Add saved plane list and independent per-plane toggles
 - `b30f5fd` Respect per-plane switches for UV synchronization and scope plane list to scene
+- `9e8dfe7` Resynchronize linked parts when master or individual plane symmetry is re-enabled
 
 ## Validation status
 
@@ -112,3 +114,5 @@ Current branch tip before this documentation update: `d26cf86e6d2e1b04f21e1c965a
 Current source commits after this documentation update: `478ee3ebfcf49e8d8041a94d9d08d2d0d493696d`, `487ba6a2a86c68cadf8d3d5221af513adf631fa9`.
 
 Latest source commit: `b30f5fd88c10eba35fd8cf2550c82fd50b792658`.
+
+Latest symmetry implementation commit: `9e8dfe76b739265dc29c302839ef38ee4ffdff43`.
