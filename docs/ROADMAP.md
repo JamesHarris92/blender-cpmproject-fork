@@ -70,9 +70,9 @@ The feature matrix has since been reconciled against this audit and the Batch 7�
 - [x] Batch 9 — Blender animation authoring implementation and desktop regression accepted.
 - [x] Batch 10 — implementation and Blender 5.3.0 desktop regression checkpoint packaged; one live HTTPS verification remains blocked by DNS in the execution environment.
 - [x] Batch 11A — project/player settings and CPM safety report implemented and desktop-smoke-tested.
-- [ ] Batch 11B — full authoring UI, broader keybind parity, diagnostics, optimization and final release gates; the core workflow/settings slices below are implemented.
+- [x] Batch 11B — final authoring workflow, diagnostics and Blender 5.3 desktop acceptance completed for the 1.0 candidate. Android validation remains a separate device-side gate.
   - [x] Global safety profile preferences: built-in OFF/LOW/MEDIUM/HIGH profiles, custom profile create/edit/delete, persistence and CPM workspace controls; Minecraft identity-specific overrides remain out of Blender scope.
-  - [~] Nine configurable Blender keymap entries for CPM cube creation, deletion, visibility, locking, pivot centering and animation frame/component copy-paste; unsupported runtime-only bindings are excluded.
+  - [x] Nine configurable Blender keymap entries for CPM cube creation, deletion, visibility, locking, pivot centering and animation frame/component copy-paste; camera navigation, mouse gestures and transform gizmos use Blender-native controls.
   - [x] Fixed add-on enable-time registration failure caused by iterating `bpy.data.scenes` while Blender restricts data access.
 
 Batch 9 final test details, installable artifact hash and explicit runtime-preview limitations are recorded in BATCH9_HANDOFF.md. This is a Blender 5.3.0 desktop/headless result; Android install/performance validation remains an explicit release gate, not an inferred pass.
@@ -93,18 +93,23 @@ Batch 9 final test details, installable artifact hash and explicit runtime-previ
 - CPM-style MEDIUM/LOW/NONE safety estimate using animated texture metadata, CPM texture dimensions, model element count and measured compressed export size.
 - Unknown project property fields remain preserved through edits and export.
 
-**11B (remaining parity work):**
-- [x] Global OFF/LOW/MEDIUM/HIGH and editable custom safety profiles in Blender add-on preferences; Minecraft friend/player/server overrides remain runtime-specific.
-- [~] Nine configurable Blender-native CPM authoring keymaps for supported geometry, visibility, lock, pivot and animation copy/paste operations.
-- [x] Native description editor for name, description, camera and CPM copy protection; full JSON edit view and validated 256x256 icon replace/edit/remove workflow.
-- [~] New classic/slim project creation with six vanilla roots and editable 64x64 skin; Open, Save, Save As, persistent recent-project history and dirty-state confirmation are implemented. Opaque preserved archive payload blocks are excluded from the fast fingerprint.
-- Broader keybind parity beyond the nine implemented Blender-native shortcuts.
-- Broader lifecycle polish and a decision on whether opaque preserved archive payload edits need a separate detection path; authorable CPM state already triggers dirty warnings.
-- A discoverable Blender-native workspace for model tree, properties, texture/UV, animation, templates, tags, settings, validation and export.
-- Texture-sheet panel and UV authoring controls: image paint/UV Editor handoff, per-sheet logical grid/custom-grid editing, CPM-pixel UV offset and 8192px/aspect validation are implemented; exact-artifact Blender runtime regression is still pending.
-- A native Model Tree and Validation/Diagnostics panels are implemented, with hierarchy selection and checks for storeIDs/copyTransform, mesh topology/modifiers, scale, texture sheets and editable documents; exact-artifact Blender 5.3 regression remains pending.
-- Complete actionable validation/diagnostics and recovery behavior, plus measured optimization of import/export, redraw and memory.
-- Release gates and package/handoff; Android device validation remains the user's device-side test and must not be inferred from desktop results.
+**11B (final batch — desktop acceptance complete):**
+- [x] Global OFF/LOW/MEDIUM/HIGH and editable custom safety profiles.
+- [x] Nine configurable Blender-native CPM authoring keymaps; Blender-native navigation and transform gizmos cover camera/mouse/editor transform controls.
+- [x] New Classic/Slim, Open/Recent, Save/Save As, dirty-state protection and recent-project persistence; Death Claw-backed lifecycle regression passed.
+- [x] Native description/camera/copy-protection editor, full JSON editor, and 256x256 icon replace/edit/remove.
+- [x] Texture-sheet and UV workflow: logical grids, custom-grid validation, 8192px guard, CPM-pixel offsets, box U/V/mirror, per-face UV/rotation/Auto UV/delete/copy, Paint/UV Editor handoffs.
+- [x] Native Model Tree and Validation/Diagnostics panels; hierarchy selection and synthetic error reporting passed.
+- [x] Material-to-skin Cycles bake with alpha, UV metadata and non-destructive material backup.
+- [x] Blender 5.3.0 exact-branch CI passed all six Batch 11B integration fixtures; exact installable artifact and digest are recorded in BATCH11B_HANDOFF.md.
+
+**Documented 1.0 boundaries (not hidden as completed features):**
+- Live external HTTPS template retrieval has worker/cache/mock coverage but was not verified against a live remote endpoint in the restricted test environment; embedded template texture payloads are preserved but not all decoded into Blender preview materials.
+- Blender's Image Editor provides the paint workflow; CPM's bespoke brush UI is not recreated.
+- Arbitrary mesh topology, modifiers, shape keys, nonuniform root scale and rotated/scaled pivot editing remain guarded/rejected.
+- Blender animation preview approximates Minecraft runtime arbitration and side effects; priority/mustFinish sequencing, property/command effects and actual held-item/effect/parrot rendering are not simulated.
+- Opaque preserved archive payload text is byte-preserved but excluded from the fast dirty-state fingerprint; authorable CPM state is fingerprinted.
+- Android install, usability, memory and performance remain the user's device-side release gate.
 
 The 1.0 acceptance target is CPM 0.6.28 **Blender authoring parity** for project-editor features, not merely saved-data preservation. Minecraft runtime integrations (networking, player rendering, server plugins and mod-loader integration) are explicitly outside the add-on parity target.
 
