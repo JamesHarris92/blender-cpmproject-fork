@@ -168,6 +168,25 @@ class CPMDetachSymmetryPair(Operator):
         return {"FINISHED"}
 
 
+
+class CPMSetSymmetryDriver(Operator):
+    bl_idname = "minecraft.set_cpm_symmetry_driver"
+    bl_label = "Make Selected Side the Driver"
+    bl_description = "Choose which side of a mirror pair drives synchronized edits"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        selected = [obj for obj in context.selected_objects if _partner(context.scene, obj)]
+        if not selected:
+            self.report({"ERROR"}, "Select one side of a linked mirror pair")
+            return {"CANCELLED"}
+        for obj in selected:
+            other = _partner(context.scene, obj)
+            obj[SOURCE_KEY] = True
+            other[SOURCE_KEY] = False
+        return {"FINISHED"}
+
+
 class CPMSymmetryPanel(Panel):
     bl_label = "Model Symmetry"
     bl_idname = "VIEW3D_PT_cpm_model_symmetry"
@@ -194,12 +213,13 @@ class CPMSymmetryPanel(Panel):
         else:
             layout.label(text="Add a plane to begin.", icon="INFO")
         layout.operator("minecraft.create_cpm_mirrored_pair", icon="DUPLICATE")
+        layout.operator("minecraft.set_cpm_symmetry_driver", icon="ARROW_LEFTRIGHT")
         layout.operator("minecraft.detach_cpm_symmetry_pair", icon="UNLINKED")
         layout.label(text="Disable symmetry for independent asymmetrical edits.")
         layout.label(text="Mirror links currently synchronize object transforms.")
 
 
-CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMDetachSymmetryPair, CPMSymmetryPanel)
+CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMSetSymmetryDriver, CPMDetachSymmetryPair, CPMSymmetryPanel)
 
 
 def register():
