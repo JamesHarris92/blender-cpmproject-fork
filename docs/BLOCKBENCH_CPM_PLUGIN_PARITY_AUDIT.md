@@ -37,7 +37,7 @@ This is a Blockbench-integration feature audit, not a replacement for `CPM_FEATU
 | Blockbench CPM capability | Blender CPM Studio status | Notes |
 |---|---|---|
 | Vanilla player roots and custom CPM roots | Implemented | Six vanilla roots and all 12 known custom root types are supported. |
-| Create root groups / armor / cape / elytra / item-hold / parrot groups | Partial | Root support and helper operators exist; audit exact one-click creation coverage and root defaults. |
+| Create root groups / armor / cape / elytra / item-hold / parrot groups | Implemented | Root-group creation, item-hold positions and parrot positions have dedicated operators. |
 | Create cube elements | Implemented | CPM cube creation with dimensions, hierarchy and fresh storeID. |
 | Nested groups/cubes | Implemented | Model Tree and nested hierarchy import/export. |
 | Select hierarchy elements | Implemented | Native CPM Model Tree selects objects into the inspector. |
@@ -94,7 +94,7 @@ This is a Blockbench-integration feature audit, not a replacement for `CPM_FEATU
 | Box UV editing | Implemented | CPM-pixel UV controls, mirror and grid tools exist. |
 | Per-face UV editing | Implemented | Face rectangles, rotation, Auto UV, delete/copy and hidden-face handling exist. |
 | UV move/resize/rotate in viewport | Partial | UV Editor handoff and native controls exist; compare interaction parity and usability. |
-| UV map export | Partial | Blender export/UV workflow exists; verify output options match CPM's layered/selected options. |
+| UV map export | Implemented/Needs verification | A dedicated UV-map export operator exists; compare layered/selected output options and resulting image layout. |
 | 3D paint mode | Host equivalent / Partial | Blender Texture Paint exists; CPM-aware sheet selection, active-element behavior and mobile usability need polish. |
 | 2D paint editor | Host equivalent / Partial | Blender Image Editor exists; CPM-specific handoff is present. |
 | Pen/brush | Host equivalent | Blender brush tools can supply this; ensure the active CPM image and UVs are correctly connected. |
@@ -103,7 +103,7 @@ This is a Blockbench-integration feature audit, not a replacement for `CPM_FEATU
 | Color picker | Host equivalent | Blender picker can be reused. |
 | Brush size and alpha | Host equivalent | Blender brush controls; expose helpful CPM Studio shortcuts/presets if needed. |
 | Palette / color controls | Partial | CPM color and recolor controls exist; a project palette workflow is not confirmed. |
-| Skin layers / second layer generation | Partial | Existing generator code and texture support exist; verify full one-click authoring parity. |
+| Skin layers / second layer generation | Implemented | Vanilla skin-layer generation, second-layer creation and armor-layer generation have dedicated operators. |
 | Animated texture regions | Implemented/Partial | Native region authoring and preview exist for skin/list icon/cape/elytra; verify all sheets and CPM runtime equivalence. |
 | Texture reset/default armor generation and stitching | Partial | Imported/default sheets and associations exist; CPM-generated/default-sheet behavior needs comparison. |
 | Material-to-CPM texture bake | Implemented | Non-destructive bake for supported Principled workflows; unsupported node graphs are rejected. |
@@ -169,7 +169,7 @@ The missing work is not to rebuild those systems. It is to make them CPM-aware, 
 3. **Template execution** — fetch/import, typed arguments, generate/regenerate geometry, template textures and stable storeID assignment.
 4. **Texture authoring polish** — CPM-aware paint handoff, reset/default sheet behavior, paint/fill/eraser workflows, UV interaction parity.
 5. **Animation preview fidelity** — clearly identify approximations and close the remaining gaps between Blender preview and CPM runtime.
-6. **CPM-specific quick tools** — item-hold positions, parrot groups, second skin layer, armor layers, UV export and conversion helpers.
+6. **CPM-specific quick tools** — most core generators already exist (root groups, item-hold positions, parrots, second skin layer, armor layers, UV export, additive-animation repair and model conversion); audit exact defaults, UX and parity rather than rebuilding them.
 7. **Workflow polish** — complete stage panels, contextual actions, keymaps, warnings and beginner/advanced presentation.
 
 ## 9. Source files inspected
