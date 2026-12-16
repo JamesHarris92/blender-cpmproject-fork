@@ -7,7 +7,7 @@ by a guarded depsgraph handler while the scene symmetry switch is enabled.
 import bpy
 from bpy.props import BoolProperty, EnumProperty, PointerProperty, StringProperty
 from bpy.types import Operator, Panel
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 
 _SYNCING = False
@@ -25,7 +25,7 @@ def _plane_matrix(scene, obj):
 
 
 def _reflection(plane_matrix):
-    mirror_local = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+    mirror_local = Matrix.Diagonal((1.0, 1.0, -1.0, 1.0))
     return plane_matrix @ mirror_local @ plane_matrix.inverted_safe()
 
 
@@ -90,12 +90,14 @@ class CPMAddSymmetryPlane(Operator):
         empty.empty_display_type = "CIRCLE"
         empty.empty_display_size = 2.0
         empty.show_in_front = True
-        if self.preset == "VERTICAL_Y":
-            empty.rotation_euler[2] = 1.57079632679
-        elif self.preset == "HORIZONTAL":
-            empty.rotation_euler[1] = 1.57079632679
-        elif self.preset == "DIAGONAL_XY":
-            empty.rotation_euler[2] = 0.78539816339
+        normals = {
+            "VERTICAL_X": Vector((1.0, 0.0, 0.0)),
+            "VERTICAL_Y": Vector((0.0, 1.0, 0.0)),
+            "HORIZONTAL": Vector((0.0, 0.0, 1.0)),
+            "DIAGONAL_XY": Vector((1.0, 1.0, 0.0)).normalized(),
+        }
+        if self.preset in normals:
+            empty.rotation_euler = normals[self.preset].to_track_quat("Z", "Y").to_euler()
         scene.cpm_symmetry_plane = empty
         scene.cpm_symmetry_enabled = True
         for obj in context.selected_objects:
@@ -125,12 +127,9 @@ class CPMCreateMirroredPair(Operator):
         created = []
         for source in sources:
             target = source.copy()
-            if source.data is not None:
-                target.data = source.data.copy()
             target.name = source.name + "_Mirror"
             context.collection.objects.link(target)
             target.matrix_world = reflection @ source.matrix_world
-            pair_id = source.get(PAIR_KEY, "") or source.name + "__mirror"
             source[PAIR_KEY] = target.name
             source[SOURCE_KEY] = True
             source[PLANE_KEY] = plane.name
@@ -216,7 +215,8 @@ class CPMSymmetryPanel(Panel):
         layout.operator("minecraft.set_cpm_symmetry_driver", icon="ARROW_LEFTRIGHT")
         layout.operator("minecraft.detach_cpm_symmetry_pair", icon="UNLINKED")
         layout.label(text="Disable symmetry for independent asymmetrical edits.")
-        layout.label(text="Mirror links currently synchronize object transforms.")
+        layout.label(text="Paired parts share mesh data: vertex and UV edits affect both.")
+        layout.label(text="Transforms are reflected across the active plane.")
 
 
 CLASSES = (CPMAddSymmetryPlane, CPMCreateMirroredPair, CPMSetSymmetryDriver, CPMDetachSymmetryPair, CPMSymmetryPanel)
