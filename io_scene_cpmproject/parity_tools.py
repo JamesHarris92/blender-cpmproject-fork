@@ -1,5 +1,5 @@
 """CPM 0.6.28 parity operations: roots, generators, templates, UV and exports."""
-import bpy, json, math, os
+import bpy, json, math, os, base64
 from bpy.types import Operator
 from bpy.props import EnumProperty, StringProperty
 from . import import_cpmproject
