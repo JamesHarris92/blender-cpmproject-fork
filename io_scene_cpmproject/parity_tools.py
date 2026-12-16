@@ -27,10 +27,10 @@ def _svarint(value):
         out.append(b|0x80); b=value&0x7f; value >>= 7
     out.append(b); return bytes(out)
 
-def _vfloat(value): return _svarint(round(float(value)*682))
+def _vfloat(value): return _svarint(int(float(value)*682))
 def _vvec(value): return b''.join(_vfloat(v) for v in value)
 def _angle(value):
-    return b''.join(int(round((float(v)%360.0)/360.0*65535)).to_bytes(2,'big') for v in value)
+    return b''.join(int((float(v)%360.0)/360.0*65535).to_bytes(2,'big') for v in value)
 def _block(kind,payload): return bytes((kind,))+_varint(len(payload))+payload
 def _vec(data,key,default=(0,0,0)):
     value=data.get(key,default)
@@ -63,7 +63,7 @@ def _cube_payload(data,parent_id):
             try: rgb=int(color[:6],16)
             except ValueError: rgb=0xffffff
             out.extend(((rgb>>16)&255,(rgb>>8)&255,rgb&255))
-        if abs(mc_scale)>0.0001: out.extend(int(max(-32768,min(32767,round(mc_scale*682)))).to_bytes(2,'big',signed=True))
+        if abs(mc_scale)>0.0001: out.extend(int(max(-32768,min(32767,int(mc_scale*682)))).to_bytes(2,'big',signed=True))
     if mesh_scaled: out.extend(_vvec(mesh_scale))
     return bytes(out)
 
@@ -393,7 +393,6 @@ class CPMExportCPMOutput(Operator):
     def invoke(self,context,event): return context.window_manager.invoke_props_dialog(self,width=420)
     def draw(self,context):
         self.layout.prop(self,'mode'); self.layout.prop(self,'filepath')
-        if self.mode in {'CPMMODEL','BASE64'}: self.layout.label(text='Requires CPM PartCollection binary serialization.',icon='ERROR')
     def execute(self,context):
         try:
             if self.mode=='SKIN_PNG':
