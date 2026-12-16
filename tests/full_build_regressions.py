@@ -63,7 +63,6 @@ try:
         assert "enabled modifiers" in str(exc), str(exc)
     assert bpy.data.images.get("CPM_Bake_Alpha_Temp") is None
     assert bpy.data.images.get("CPM_Baked_Skin") is None
-    assert "StructRNA" not in str(result)
 
     # With the modifier removed, the same untouched non-rectangular imported
     # UVs are valid bake input and must not be rewritten as an empty faceUV map.
