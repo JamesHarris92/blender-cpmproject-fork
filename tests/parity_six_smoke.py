@@ -7,6 +7,18 @@ assert "FINISHED" in bpy.ops.preferences.addon_install(filepath=addon_zip,overwr
 assert "FINISHED" in bpy.ops.preferences.addon_enable(module="blender_cpmproject_addon")
 try:
     from blender_cpmproject_addon.io_scene_cpmproject import template_tools, texture_sheet_tools
+    resolver_cases={
+      "git:tom5454/abcdef123456":"https://gist.githubusercontent.com/tom5454/abcdef123456/raw",
+      "gh:tom5454/CustomPlayerModels/main/templates/demo.json":"https://raw.githubusercontent.com/tom5454/CustomPlayerModels/main/templates/demo.json",
+      "p:abcdef123456":"https://paste.tom5454.com/raw/abcdef123456",
+      "pb:AbCd1234":"https://pastebin.com/raw/AbCd1234",
+      "ms:templates/demo.json":"https://cdn-cpmmodels.tom5454.com/content/templates/demo.json"}
+    for link,expected in resolver_cases.items():
+        assert template_tools._resolve_template_link(link)==expected,(link,template_tools._resolve_template_link(link))
+    assert template_tools._resolve_template_link("https://example.com/template.json")=="https://example.com/template.json"
+    try: template_tools._resolve_template_link("gh:owner/repo/main/../private.json")
+    except ValueError: pass
+    else: raise AssertionError("Traversal-style CPM links must be rejected")
     scene=bpy.context.scene
     assert "FINISHED" in bpy.ops.minecraft.new_cpmproject(skin_type="default")
     root_ids=("cape","elytra_left","elytra_right","armor_helmet","armor_body","armor_left_arm","armor_right_arm",
